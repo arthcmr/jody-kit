@@ -119,6 +119,7 @@ For your own data, pass `items`, `order` and `onChange` (controlled mode) instea
 | `npm run test:all` | typecheck, lint, unit, stories, build, package checks, static builds, e2e, visual, scenarios, consumers |
 | `npm run new:component -- Name [module]`, `npm run new:widget -- Name` | Scaffold source, test, story and a feature map row |
 | `node scripts/shot.mjs <story-id> [--theme dark]` | Screenshot a story from the running Storybook |
+| `node scripts/figma/export-tokens.mjs` and the other `scripts/figma` steps | Publish tokens and components to Figma from code (see `docs/figma-sync.md`) |
 
 Visual baselines exist for macOS and Linux (`*-darwin.png` and `*-linux.png`). The Linux ones were made with the workspace's Chromium 158, not the Chromium the installed Playwright expects, so they may need regenerating in the Playwright Docker image. See [docs/10-status.md](docs/10-status.md).
 

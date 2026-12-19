@@ -14,3 +14,7 @@ consumers/*/src/subpaths.gen.js
 
 # stray screenshots from local checks
 /*.png
+
+# Figma sync working files (scripts/figma): regenerated on each run
+scripts/figma/out/
+scripts/figma/calls/

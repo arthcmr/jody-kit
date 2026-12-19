@@ -2,6 +2,16 @@
 
 All notable changes to jody-kit. Dates in US Pacific Time. Semantic versioning; `0.x` until jody-app runs on the kit.
 
+## Unreleased: Figma sync (Dec 19, 2026)
+
+Decisions JK-77 and JK-78 in [docs/08-decisions.md](docs/08-decisions.md); method in [docs/figma-sync.md](docs/figma-sync.md). No runtime code changes.
+
+### Added
+
+- `stories/figma`: the specimens published to Figma (`figma-specimens--primitives`, `--components`, one story per person, `--cross`), generated from the card registry, each with a play function that checks the marking contract.
+- `scripts/figma`: token export and check, the DOM serialiser and its preview, the chunker, and the builder library that runs inside Figma.
+- Token export: names and scopes for the phase 3 tokens (`state/...`, `attention/...`, `viz/plan`, `heat/...`, `figure/size`).
+
 ## Unreleased: executive cards, shared follow-up (Dec 19, 2026)
 
 Decisions JK-74 to JK-76 in [docs/08-decisions.md](docs/08-decisions.md). Nothing is removed; every new option is optional and the defaults draw as before except where noted.

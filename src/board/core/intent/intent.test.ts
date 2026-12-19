@@ -94,6 +94,12 @@ describe('resolveIntent precedence: dock > drop/nest > tab > join > unlink > non
     ).toMatchObject({ kind: 'dock', side: 'left' });
     expect(resolveIntent(ctx({ canDock: true, pointer: { x: 30, y: 10 } }))).toBeNull();
   });
+  it('the edge dock is as wide as the lead docks (dockWidthFor its dock capability)', () => {
+    const at = { canDock: true, viewport: { w: 1200, h: 800 }, pointer: { x: 30, y: 10 } };
+    // b is 150 wide: its own width clamped to 280; a declared width wins
+    expect(resolveIntent(ctx({ ...at, dockCap: () => ({}) }))).toMatchObject({ rect: { w: 280 } });
+    expect(resolveIntent(ctx({ ...at, dockCap: () => ({ width: 360 }) }))).toMatchObject({ rect: { w: 360 } });
+  });
 });
 
 describe('helpers', () => {
@@ -102,6 +108,7 @@ describe('helpers', () => {
     expect(edgeDock({ x: 44, y: 0 }, vp, settings)).toMatchObject({ side: 'left', rect: { x: 0, w: 420, h: 800 } });
     expect(edgeDock({ x: 1160, y: 0 }, vp, settings)).toMatchObject({ side: 'right', rect: { x: 780 } });
     expect(edgeDock({ x: 600, y: 0 }, vp, settings)).toBeNull();
+    expect(edgeDock({ x: 44, y: 0 }, vp, settings, 300)).toMatchObject({ rect: { w: 300 } });
   });
   it('findContainer: topmost accepting container under the middle, with a margin', () => {
     const a = card('k1', 0, 0, 100, 100);
@@ -143,6 +150,9 @@ describe('commitIntent', () => {
       { op: 'patch', id: 'b', set: { dock: { side: 'left', col: 0, row: 0, w: 420 } } },
     ]);
     expect(commitIntent(dockI, cctx({ leadId: 'zz' }))).toEqual([]);
+    expect(commitIntent(dockI, cctx({ dockCap: () => ({}) }))).toEqual([
+      { op: 'patch', id: 'b', set: { dock: { side: 'left', col: 0, row: 0, w: 280 } } },
+    ]);
     expect(commitIntent(dockI, cctx({ dockOps: () => [{ op: 'remove', id: 'x' }] }))).toEqual([
       { op: 'remove', id: 'x' },
     ]);

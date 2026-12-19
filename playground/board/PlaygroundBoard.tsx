@@ -19,6 +19,8 @@ import {
   type Item,
   type MemoryBoardStore,
   type Tool,
+  type DragMode,
+  type WheelMode,
 } from 'jody-kit/board';
 import { FullBoard, type FullBoardProps } from 'jody-kit/board/full';
 import type { LinkSetServices } from 'jody-kit/items';
@@ -77,6 +79,66 @@ export interface PlaygroundBoardProps extends PlaygroundChrome {
   'aria-label'?: string;
   /** Extra screen layers (they can use the board hooks). */
   children?: ReactNode;
+  /** Click and drag on the empty board at the start (the mode control changes it). Default 'select'. */
+  dragMode?: DragMode;
+  /** What the mouse wheel does at the start (the mode control changes it). Default 'scroll'. */
+  wheelMode?: WheelMode;
+  /** Show the small drag mode and wheel mode control in the bottom-left corner (default true). */
+  modeControls?: boolean;
+}
+
+/** The playground's drag mode and wheel mode switches (C4: `Board` props, state kept here). */
+function ModeControls({
+  dragMode,
+  wheelMode,
+  onDrag,
+  onWheel,
+}: {
+  dragMode: DragMode;
+  wheelMode: WheelMode;
+  onDrag: (m: DragMode) => void;
+  onWheel: (m: WheelMode) => void;
+}) {
+  const pick = (on: boolean) =>
+    `rounded-md px-2 py-1 ${on ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-paper-3 hover:text-ink'}`;
+  return (
+    <div
+      data-jk-interactive=""
+      data-testid="mode-controls"
+      className="absolute bottom-3 left-3 z-[60] flex flex-col gap-1 rounded-xl border border-line bg-paper p-1.5 text-[12px] shadow-pop"
+    >
+      <div role="radiogroup" aria-label="Click and drag" className="flex items-center gap-1">
+        <span className="px-1 text-ink-2">Drag</span>
+        {(['select', 'pan'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={dragMode === m}
+            className={pick(dragMode === m)}
+            onClick={() => onDrag(m)}
+          >
+            {m === 'select' ? 'Select' : 'Pan'}
+          </button>
+        ))}
+      </div>
+      <div role="radiogroup" aria-label="Mouse wheel" className="flex items-center gap-1">
+        <span className="px-1 text-ink-2">Wheel</span>
+        {(['scroll', 'zoom'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={wheelMode === m}
+            className={pick(wheelMode === m)}
+            onClick={() => onWheel(m)}
+          >
+            {m === 'scroll' ? 'Scroll' : 'Zoom'}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export interface PlaygroundBoardHandle {
@@ -108,8 +170,14 @@ export const PlaygroundBoard = forwardRef<PlaygroundBoardHandle, PlaygroundBoard
       edges,
       menu,
       dock,
+      dragMode: dragMode0 = 'select',
+      wheelMode: wheelMode0 = 'scroll',
+      modeControls = true,
+      children,
       ...rest
     } = props;
+    const [dragMode, setDragMode] = useState<DragMode>(dragMode0);
+    const [wheelMode, setWheelMode] = useState<WheelMode>(wheelMode0);
     // made once per board: a reset remounts the board with a new key
     const [store] = useState(() => createMemoryStore(items));
     const [runtime, setRuntime] = useState<BoardRuntime | null>(null);
@@ -175,11 +243,18 @@ export const PlaygroundBoard = forwardRef<PlaygroundBoardHandle, PlaygroundBoard
           edges={edges}
           menu={menu}
           dock={dock}
+          dragMode={dragMode}
+          wheelMode={wheelMode}
           onReady={(rt) => {
             setRuntime(rt);
             onReady?.(rt);
           }}
-        />
+        >
+          {children}
+          {modeControls && (
+            <ModeControls dragMode={dragMode} wheelMode={wheelMode} onDrag={setDragMode} onWheel={setWheelMode} />
+          )}
+        </FullBoard>
       </ChipsHostProvider>
     );
   },

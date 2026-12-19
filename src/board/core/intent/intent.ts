@@ -25,7 +25,8 @@
 // The original read the DOM (`elementsFromPoint` for the files widget, header hit tests for tabs, viewport size for
 // docking) and module stores (`dropStep`, `dropDay`, `frameHover`, `dockPreview`); here every target is found by an
 // injected resolver, so this module stays pure.
-import type { Box, DockRef, InteractionSettings, Intent, Item, Op, Point, Side } from '../types';
+import type { Box, Capabilities, DockRef, InteractionSettings, Intent, Item, Op, Point, Side } from '../types';
+import { dockWidthFor } from '../dock/docking';
 import { insideBox, midOf, patchesToOps, type FoldOpts } from '../glue/box';
 import type { JoinOpts, JoinPreview } from '../glue/join';
 import { joinOps } from '../glue/join';
@@ -55,6 +56,11 @@ export interface IntentCtx {
   canDock?: boolean;
   /** Dock solver (lib/docking.js `dockTarget` + `previewRect`). Default: `edgeDock` at settings.dockEdge. */
   dock?: (pointer: Point) => DockIntent | null;
+  /**
+   * The `dock` capability of an item (`caps(item).dock`), for its sidebar width (`dockWidthFor`). Omitted: every card
+   * declares `settings.dockWidth`.
+   */
+  dockCap?: (item: Item) => Capabilities['dock'] | undefined;
   /** Container resolver: a drop target or nesting parent under `middle` (the dragged card's middle point). */
   container?: (middle: Point) => DropIntent | NestIntent | null;
   /** Tab resolver: another card's header under the pointer. */
@@ -73,19 +79,27 @@ export function edgeDock(
   pointer: Point,
   viewport: { w: number; h: number },
   s: Pick<InteractionSettings, 'dockEdge' | 'dockWidth'>,
+  width: number = s.dockWidth,
 ): DockIntent | null {
   if (pointer.x <= s.dockEdge)
-    return { kind: 'dock', side: 'left', col: 0, row: 0, rect: { x: 0, y: 0, w: s.dockWidth, h: viewport.h } };
+    return { kind: 'dock', side: 'left', col: 0, row: 0, rect: { x: 0, y: 0, w: width, h: viewport.h } };
   if (pointer.x >= viewport.w - s.dockEdge)
     return {
       kind: 'dock',
       side: 'right',
       col: 0,
       row: 0,
-      rect: { x: viewport.w - s.dockWidth, y: 0, w: s.dockWidth, h: viewport.h },
+      rect: { x: viewport.w - width, y: 0, w: width, h: viewport.h },
     };
   return null;
 }
+
+/** The sidebar width of `item` (`dockWidthFor`); without a `dockCap` the settings' width stands in as declared. */
+const widthOf = (
+  item: Item | undefined,
+  s: Pick<InteractionSettings, 'dockWidth'>,
+  dockCap?: (item: Item) => Capabilities['dock'] | undefined,
+): number => (item ? dockWidthFor(item, dockCap ? dockCap(item) : { width: s.dockWidth }) : s.dockWidth);
 
 /**
  * The topmost container whose box (grown by `margin`) holds `middle` and that `accepts` it. `candidates` are ordered
@@ -113,7 +127,16 @@ export function resolveIntent(ctx: IntentCtx): Intent | null {
     const d = ctx.dock
       ? ctx.dock(ctx.pointer)
       : ctx.viewport
-        ? edgeDock(ctx.pointer, ctx.viewport, ctx.settings)
+        ? edgeDock(
+            ctx.pointer,
+            ctx.viewport,
+            ctx.settings,
+            widthOf(
+              ctx.items.find((o) => o.id === ctx.leadId),
+              ctx.settings,
+              ctx.dockCap,
+            ),
+          )
         : null;
     if (d) return d;
   }
@@ -144,6 +167,8 @@ export interface CommitCtx extends JoinOpts, FoldOpts {
   tearOff?: boolean;
   /** Writes a dock (lib/docking.js `applyDock` re-numbers the other windows). Default: the lead's `dock` only. */
   dockOps?: (intent: DockIntent, items: readonly Item[]) => Op[];
+  /** The `dock` capability of an item, for the default dock write's width (`dockWidthFor`). */
+  dockCap?: (item: Item) => Capabilities['dock'] | undefined;
   /** Writes a drop: the target's `DropTarget.drop(dragged, at, ctx)`. Required for drop intents. */
   dropOps?: (intent: DropIntent, items: readonly Item[]) => Op[];
   /** Writes a nest (the parent's NestSpec layout). Default: the lead's `parent`. */
@@ -177,7 +202,12 @@ export function commitIntent(intent: Intent | null, ctx: CommitCtx): Op[] {
     case 'dock': {
       if (ctx.dockOps) return [...pre, ...ctx.dockOps(intent, items)];
       const lead = items.find((o) => o.id === ctx.leadId);
-      const dock: DockRef = { side: intent.side, col: intent.col, row: intent.row, w: ctx.settings.dockWidth };
+      const dock: DockRef = {
+        side: intent.side,
+        col: intent.col,
+        row: intent.row,
+        w: widthOf(lead, ctx.settings, ctx.dockCap),
+      };
       return lead ? [...pre, ...patchesToOps({ [lead.id]: { dock } })] : pre;
     }
     case 'drop':

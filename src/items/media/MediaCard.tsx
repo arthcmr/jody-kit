@@ -88,6 +88,8 @@ export const MediaCard = forwardRef<HTMLDivElement, MediaCardProps>(function Med
         if (d.kind === 'pdf') setActive(true);
         onOpen?.(item);
         if (lightbox) setOpen(true);
+        // the card opened its viewer: claim the double-click so the board does not also centre it (D-109)
+        if (d.kind === 'pdf' || onOpen || lightbox) e.preventDefault();
       }}
     >
       <div data-jk-part="body" className={d.voice ? 'h-[76px] shrink-0' : 'min-h-0 flex-1'}>

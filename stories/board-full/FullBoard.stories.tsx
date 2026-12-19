@@ -4,7 +4,7 @@ import { createMemoryStore, type BoardRuntime, type Item, type MemoryBoardStore 
 import { FullBoard, type FullBoardProps } from 'jody-kit/board/full';
 import { dataWidgets, cardWidgets } from 'jody-kit/widgets';
 import { FIXED_NOW } from 'jody-kit/fixtures';
-import { boardOf, center, drag, itemOf } from '../board/play';
+import { boardOf, center, drag, itemOf, moveTo, press, release } from '../board/play';
 
 const meta: Meta = {
   title: 'Board full/FullBoard',
@@ -54,7 +54,8 @@ const items = (): Item[] => [
   sticky('s2', 280, 40, 'Follow up on the venue quote', 'pink'),
   widget('widget-kpi', 'kpi', 40, 260),
   doc('doc-a', 300, 380, 'Roadmap'),
-  doc('doc-b', 640, 60, 'Survey'),
+  // clear of the right dock window (it covers the board's right 368 px)
+  doc('doc-b', 480, 720, 'Survey'),
   { id: 'line', type: 'edge', x: 0, y: 0, w: 0, h: 0, data: { from: 'doc-a', to: 'doc-b' } },
   widget('widget-links', 'docked-links', 0, 0, { dock: { side: 'left', col: 0, row: 0, w: 340 } }),
   slack('docked-slack', { dock: { side: 'right', col: 0, row: 0, w: 360 } }),
@@ -130,6 +131,13 @@ export const Default: Story = {
         [...root.querySelectorAll('[data-jk="edge-layer"] .jk-edge-line')].map((p) => p.getAttribute('d')).join('|');
       const d0 = line();
       await expect(d0).not.toBe('');
+      // the bars and menus of the steps before have gone: the press lands on the card
+      await waitFor(() => {
+        const bb = itemOf(root, 'doc-b').getBoundingClientRect();
+        const h = document.elementFromPoint(bb.left + 40, bb.top + 14);
+        expect(h?.closest('[data-jk="board-item"]')?.getAttribute('data-id')).toBe('doc-b');
+      });
+      await frame();
       const b = itemOf(root, 'doc-b').getBoundingClientRect();
       const from = { x: b.left + 40, y: b.top + 14 };
       await drag(root, from, { x: from.x - 120, y: from.y + 40 });
@@ -223,5 +231,147 @@ export const Lean: Story = {
     await expect(
       root.querySelector('[data-jk="minimap"], [data-jk="zoom-controls"], [data-jk="dock-layer"]'),
     ).toBeNull();
+  },
+};
+
+// ------------------------------------------------------------------ docking, sections and steps (sync to jody-app 12424b6)
+
+const CAM1 = { x: 0, y: 0, z: 1 };
+const section = (id: string, x: number, y: number, w: number, h: number, title: string): Item => ({
+  id,
+  type: 'area',
+  x,
+  y,
+  w,
+  h,
+  by: 'you',
+  data: { title, stroke: 'grey' },
+});
+
+/**
+ * D-97: any card docks and is drawn as itself at the window's size. The side handle of a docked window sizes its width
+ * (the board's own handle, through the dock hit test); the window follows the pointer at once.
+ */
+export const DockedCardResize: Story = {
+  render: () => (
+    <Demo
+      dock={{ mode: 'sidebars' }}
+      defaultCamera={CAM1}
+      make={() => [
+        sticky('s1', 80, 80, 'Pick the venue'),
+        { ...doc('d', 0, 0, 'Notes'), dock: { side: 'right', col: 0, row: 0, w: 320 } },
+      ]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const root = boardOf(canvasElement);
+    const win = await waitFor(() => {
+      const w = root.querySelector('[data-jk="docked"][data-id="d"]') as HTMLElement | null;
+      expect(w).not.toBeNull();
+      return w!;
+    });
+    // the card itself, not a panel round it
+    await expect(win.querySelector('[data-jk="dock-panel"]')).toBeNull();
+    await expect(win.querySelector('.jk-dock-card')).not.toBeNull();
+    const r = win.getBoundingClientRect();
+    const from = { x: r.left + 2, y: r.top + r.height / 2 };
+    await press(root, from);
+    await waitFor(() => expect(rt!.getState().pressed).toMatchObject({ kind: 'dock', id: 'd', zone: 'w' }));
+    await moveTo(root, { x: from.x - 30, y: from.y });
+    await moveTo(root, { x: from.x - 60, y: from.y });
+    await release(root, { x: from.x - 60, y: from.y });
+    await waitFor(() => expect(store!.getItem('d')!.dock!.w).toBe(Math.round(r.width + 60)));
+  },
+};
+
+/** D-94, D-95: a card held over the dock sits in its slot, small enough to fit with room to spare. */
+export const DockSlot: Story = {
+  render: () => <Demo dock={{ mode: 'sidebars' }} defaultCamera={CAM1} make={() => [doc('d', 300, 160, 'Roadmap')]} />,
+  play: async ({ canvasElement }) => {
+    const root = boardOf(canvasElement);
+    const r = root.getBoundingClientRect();
+    const c = center(itemOf(root, 'd').querySelector('[data-jk-part="header"]') ?? itemOf(root, 'd'));
+    let seen = 0;
+    await drag(root, c, { x: r.left + 6, y: r.top + r.height / 2 }, 'mouse', 12, () => {
+      if (document.documentElement.classList.contains('jk-docking'))
+        seen = Number(document.documentElement.style.getPropertyValue('--jd-dock-s'));
+    });
+    await expect(seen).toBeGreaterThanOrEqual(0.2);
+    await expect(seen).toBeLessThanOrEqual(1);
+    await waitFor(() => expect(store!.getItem('d')!.dock?.side).toBe('left'));
+  },
+};
+
+/** C6, D-96, D-100: a card dropped into a section from outside takes the first free place there; one already inside moves freely. */
+export const OrganizeOnDrop: Story = {
+  render: () => (
+    <Demo
+      dock={false}
+      defaultCamera={CAM1}
+      make={() => [section('sec', 60, 120, 640, 420, 'This week'), sticky('in', 760, 160, 'Book the room')]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const root = boardOf(canvasElement);
+    const from = center(itemOf(root, 'in'));
+    let sectioning = false;
+    await drag(root, from, { x: from.x - 360, y: from.y + 180 }, 'mouse', 12, () => {
+      sectioning ||= document.documentElement.classList.contains('jk-sectioning');
+    });
+    await expect(sectioning).toBe(true);
+    await waitFor(() => expect(store!.getItem('in')).toMatchObject({ x: 60 + 48, y: 120 + 48 }));
+    rt!.select([]);
+  },
+};
+
+/** D-95, D-97: a note held over a task sits in its step slot; the slot is drawn under it and the steps below part. */
+export const StepDropSlot: Story = {
+  render: () => (
+    <Demo
+      dock={false}
+      defaultCamera={CAM1}
+      make={() => [
+        { ...sticky('task', 120, 120, 'Plan the offsite'), w: 160, h: 112 },
+        {
+          ...sticky('st0', 120, 240, 'Venue'),
+          w: 160,
+          h: 44,
+          parent: { id: 'task', order: 0 },
+          data: { text: 'Venue', size: 'small', color: 'butter' },
+        },
+        sticky('note', 520, 160, 'Catering'),
+      ]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const root = boardOf(canvasElement);
+    const from = center(itemOf(root, 'note'));
+    const task = itemOf(root, 'task').getBoundingClientRect();
+    let slot = false;
+    let stepping = false;
+    await drag(root, from, { x: task.left + task.width / 2, y: task.bottom + 10 }, 'mouse', 12, () => {
+      slot ||= !!root.querySelector('[data-jk-part="step-slot"] [data-jk="drop-slot"]');
+      stepping ||= document.documentElement.classList.contains('jk-stepping');
+    });
+    await expect(slot).toBe(true);
+    await expect(stepping).toBe(true);
+    await waitFor(() => expect(store!.getItem('note')!.parent?.id).toBe('task'));
+    rt!.select([]);
+  },
+};
+
+/** D-99: the SectionBar sits above the selected section, at its top middle. */
+export const SectionBarAbove: Story = {
+  render: () => <Demo dock={false} defaultCamera={CAM1} make={() => [section('sec', 160, 260, 600, 360, 'Launch')]} />,
+  play: async ({ canvasElement }) => {
+    rt!.select(['sec']);
+    const bar = await waitFor(() => {
+      const b = document.querySelector('[data-jk="section-bar"]') as HTMLElement | null;
+      expect(b).not.toBeNull();
+      return b!;
+    });
+    const s = boardOf(canvasElement).querySelector('[data-jk="board-item"][data-id="sec"]')!.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    await expect(b.bottom).toBeLessThanOrEqual(s.top + 1);
   },
 };

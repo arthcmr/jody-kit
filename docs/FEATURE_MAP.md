@@ -1,6 +1,6 @@
 # Feature map
 
-Every public export group by subpath, with its story ids, its test files and its status. Derived from `src/*/index.ts`, `stories/` and the test files on Dec 18, 2026 (PT). A component missing here, or without a story or test, is a bug (docs/03 section 9). `npm run new:component` and `npm run new:widget` append a row (they write to the old table format, so fold new rows into the tables below).
+Every public export group by subpath, with its story ids, its test files and its status. Derived from `src/*/index.ts`, `stories/` and the test files on Dec 18, 2026 (PT), and brought up to jody-app `12424b6` (D-93 to D-123) in the sync on the same day. A component missing here, or without a story or test, is a bug (docs/03 section 9). `npm run new:component` and `npm run new:widget` append a row (they write to the old table format, so fold new rows into the tables below).
 
 How to read it:
 
@@ -8,7 +8,7 @@ How to read it:
 - Test files are Vitest files next to the source (relative to the module folder) unless a path is given. "none found" means no test file names the export (it may be exercised indirectly; see docs/10-status.md).
 - Status: **done** (source, story and test exist), **partial** (something is missing or approximated, the note says what), **not built**.
 - A passing test or story is not claimed here: this map records that a test or story exists. Whether they pass on a given day is `npm test` and `npm run test:stories`.
-- Totals: 152 story files, 185 unit test files, 481 source files in `src` (non-test).
+- Totals: 158 story files (`*.stories.tsx` under `stories/`), 195 unit test files (`*.test.ts` and `*.test.tsx` outside `e2e/`), 510 source files in `src` (`.ts` and `.tsx`, tests excluded), counted with `git ls-files` on Dec 18, 2026 (PT). The figures before the sync (152, 185 and 481) were counted another way, so not every difference is a new file.
 
 ## Foundations
 
@@ -105,11 +105,12 @@ How to read it:
 | Export | Story id | Tests | Status |
 | :-- | :-- | :-- | :-- |
 | `AppShell`, `BreakpointProvider`, `useBreakpoint`, `useViewportBreakpoint` | `navigation-appshell` | `AppShell.test.tsx` | done (`BreakpointProvider` and `useViewportBreakpoint` have no direct test) |
-| `TopBar`, `TopBarBrand`, `ModeSwitch`, `ViewSwitch`, `ZoomControl`, `PageSwitcher`, `AvatarMenu`, `SidebarToggle`, `TimerChip`, `MusicChip`, `NavLink` | `navigation-topbar` | `TopBar.test.tsx` | partial (the Planning to Focus mode transition is not ported) |
+| `TopBar`, `TopBarBrand`, `ModeSwitch`, `ViewSwitch`, `ZoomControl`, `PageSwitcher`, `AvatarMenu`, `SidebarToggle`, `TimerChip`, `MusicChip`, `NavLink` | `navigation-topbar` | `TopBar.test.tsx`, `TimerChip.test.tsx` | partial (the Planning to Focus mode transition is not ported) |
+| `ChipDockSpot`, `inChipDockSpot`, `CHIP_DRAG_THRESHOLD`, `ChipKind`, `ChipDragPoint` (drag a timer or music chip onto the board, and the dashed spot that puts it back, D-122) | `navigation-topbar` (`ChipsDraggable`, `DockSpot`) | `TimerChip.test.tsx` | done |
 | `Dock`, `Gallery`, `GalleryPanel` | `navigation-dock` | `Dock.test.tsx`, `Gallery.test.tsx` | done |
 | `Sidebar`, `DockPanel` | `navigation-panels` | `DockPanel.test.tsx` | done |
 | `Inspector`, `ListView` | `navigation-panels` | `Inspector.test.tsx`, `ListView.test.tsx` | done |
-| `TimerPanel`, `PagesPanel`, `ShortcutsModal` | `navigation-panels` | `TimerPanel.test.tsx`, `PagesPanel.test.tsx`, `ShortcutsModal.test.tsx` | done |
+| `TimerPanel` (with +1, +5 and +10 minutes: `onAddMinutes`, labels `addMinutes`, `addMinutesAria`), `PagesPanel`, `ShortcutsModal` | `navigation-panels` (`TimerAndMusic`, `TimerOnly`, `MusicOnly`) | `TimerPanel.test.tsx`, `chipBodies.test.tsx`, `PagesPanel.test.tsx`, `ShortcutsModal.test.tsx` | done |
 
 ## `jody-kit/icons`
 
@@ -151,18 +152,18 @@ How to read it:
 
 | Export | Story id | Tests | Status |
 | :-- | :-- | :-- | :-- |
-| `Board` (store or controlled `items`, `order`, `onChange`) | `board-board`, `board-board-with-handles` | `Board.test.tsx`, `pressed.test.tsx`, `e2e/board/board.spec.ts`, `e2e/playground/*.spec.ts` | done |
+| `Board` (store or controlled `items`, `order`, `onChange`; `dragMode` `'select'` or `'pan'` and `wheelMode` `'scroll'` or `'zoom'`, applied at once; the root carries `data-drag-mode`) | `board-board`, `board-board-with-handles`, `board-modes-and-moving-around`, `board-cursor-rules` | `Board.test.tsx`, `pressed.test.tsx`, `session.test.tsx`, `e2e/board/board.spec.ts`, `e2e/playground/*.spec.ts` | done |
 | `useBoardRuntime`, `useCamera`, `useSelection` | `board-board`, `board-chrome-mini-map` | `Board.test.tsx` (`useSelection`) | done |
 | `useBoardState`, `useItem`, `createControlledStore`, `createBoardRuntime`, `ItemErrorBoundary` | none direct | none found | partial |
 | `createMemoryStore`, `defineWidget`, presets `card`, `zone`, `note`, `media`, `acceptKinds` | `board-board` | `Board.test.tsx`, `core/model/registry.test.ts` | done |
-| Keymap (`DEFAULT_KEYMAP`, `matchKey`, `matchChord`) | none | none found for `keymap.ts` | partial |
-| `MiniMap` | `board-chrome-mini-map` | `chrome/chrome.test.tsx` | done |
+| Keymap (`DEFAULT_KEYMAP` with E to fold and C to centre, `matchKey`, `matchChord`, `parseChord`, `hintFor`, `withHint`) | none | `withHint` in `Board.test.tsx`; none found for the rest of `keymap.ts` | partial |
+| `MiniMap` | `board-chrome-mini-map` | `chrome/chrome.test.tsx` | done (off by default in `FullBoard`, JK-59) |
 | `SelectionBar` | `board-chrome-selection-bar` | `chrome/chrome.test.tsx` | done |
 | `ZoomControls` | `board-chrome-zoom-controls` | `chrome/chrome.test.tsx` | done |
 | `BoardContextMenu` | `board-chrome-context-menu` | `chrome/chrome.test.tsx` | done |
 | `EdgesLayer` | `board-chrome-edges` | `chrome/chrome.test.tsx` | done |
 | `ChromeMenu` | `board-chrome-all-chrome` | `chrome/chrome.test.tsx` (not named directly) | partial |
-| Touch (pan, pinch, tap, long press) | none | no touch e2e found (`e2e/board` runs on three projects, touch flows not written) | partial (code in `session.ts`, unverified) |
+| Touch (pan, pinch, tap, long press) | none | `e2e/scenarios/touch.spec.ts` (seven touch flows: pan, pinch, tap, long-press drag, drop in a Kanban column, docked sheet, zoom buttons; tagged `@scenario`) | partial (code in `session.ts`; no unit test drives touch) |
 
 ## `jody-kit/board/core`
 
@@ -170,46 +171,46 @@ Pure TypeScript, no React or DOM. One folder per concern.
 
 | Folder | Holds | Tests | Status |
 | :-- | :-- | :-- | :-- |
-| `geometry` | camera, grid, snapping, spatial index | `camera`, `geom`, `grid`, `snap`, `spatial` | done |
-| `model` | registry and presets, settings, store with undo | `registry`, `settings`, `store` | done |
-| `glue`, `splits`, `resize`, `assist`, `intent` | link and group, split solver, resize, drag assist, move intent | one test file each | done |
-| `dock`, `tabs`, `nest`, `drop`, `edges`, `hit`, `place` | docking, tabs, nesting, drop protocol, arrows and ports, hit testing, placement and packing | one test file each (`docking`, `tabs`, `nest`, `protocol`+`convert`, `edges`, `hitTest`, `place`) | done |
-| `layout` | Kanban cells, flow (Links), stack (steps), free, calendar, matrix | `cells`, `flow`, `stack`, `free`, `calendar`, `matrix` | done |
+| `geometry` | camera, grid, snapping, spatial index; mouse pan glide (`startGlide`, `glideStep`, `releaseVelocity`, `trimTrail`, `cubicBezier`), edge pan (`edgeSpeed`, `edgePanVelocity`), wheel intent (`wheelIntent`, `mouseLike`, `isPinch`, `WheelMode`) | `camera`, `geom`, `grid`, `snap`, `spatial`, `glide`, `wheel` | done |
+| `model` | registry and presets (`card`, `zone`, `note`, `media`, `STICKY_MIN_ZOOM`, `NO_DOCK_TYPES`, `DOCKABLE_TYPES`, `SOLID_TYPES`, `PARITY_TABLE` at 12424b6), settings (preset v02 look, glide, edge pan, section grip and corner keys), store with undo | `registry`, `settings`, `store` | done |
+| `glue`, `splits`, `resize`, `assist`, `intent` | link and group, split solver (the second card keeps its size on a seam, Cmd opens the lock, D-123), resize and docked-window resize (`dockResize.ts`), drag assist (`solid` zones), move intent | one test file each | done |
+| `dock`, `tabs`, `nest`, `drop`, `edges`, `hit`, `place` | docking (`DOCK.maxCols`, `dockWidthFor`, `dockColumnCount`, `floatOps` to the nearest free spot), tabs, nesting, drop protocol, arrows and ports, hit testing (`dockHitTest`, `hitBandsAt`), placement and packing (`placeIn`, `PasteState`, `mainNoteOps`) | one test file each (`docking`, `tabs`, `nest`, `protocol`+`convert`, `edges`, `hitTest`, `place`) | done |
+| `layout` | Kanban cells, flow (Links), stack (steps), free (with `organizeOps`, the drop-in placement for sections), calendar (year, month, week and day views: `VIEWS`, `calViewOf`, `daysOf`, `stepAnchor`, `setViewOps`), matrix | `cells`, `flow`, `stack`, `free`, `calendar`, `matrix` | done |
 | Golden fixtures recorded from jody-app's engine, property tests | | none | not built |
 
 ## `jody-kit/board/handles`, `boot`, `compat`
 
 | Export | Story id | Tests | Status |
 | :-- | :-- | :-- | :-- |
-| `HandlesOverlay`, `createOverlay`, `HandlesRuntimeProvider`, cursor cache, `createFakeRuntime` | `board-handles`, `board-board-with-handles` | `HandlesOverlay.test.tsx`, `overlay.test.ts`, `dom.test.ts`, `core/*.test.ts`, `testing/fakeRuntime.test.ts` | done (the engine is not checked against jody-app goldens) |
+| `HandlesOverlay`, `createOverlay`, `HandlesRuntimeProvider`, cursor cache, `createFakeRuntime`. The overlay draws the corner set a card declares (`caps.handles.set`: card, fold, sticky, section), grey corners, the held card's blue corners and the open lock on a seam under Cmd; it honours `resize.noEdges` and `handles.minZoom`, and clips round docked windows (`dockClipPath`, internal to `overlay.ts`). No rotate zone, handle or cursor | `board-handles` (`GreyCorners`, `CornerSets`, `Held`, `Seams`), `board-board-with-handles`, `board-handles-fullboard-strictmode` | `HandlesOverlay.test.tsx`, `overlay.test.ts`, `dom.test.ts`, `core/*.test.ts` (`cursor`, `cursorPick`, `geometry`), `testing/fakeRuntime.test.ts` | done (the engine is not checked against jody-app goldens) |
 | `paintBoot`, `parseBootSnapshot`, `buildBootSnapshot`, `serializeBootSnapshot` | `board-chrome-boot-painter` | `boot.test.ts` | done |
 | `fromLegacyItem`, `toLegacyItem`, `fromLegacyBoard`, `toLegacyBoard`, `legacyCellRects` | none (playground Scenarios page "legacy") | `legacy.test.ts` | done |
 
-## `jody-kit/board/full` (in progress)
+## `jody-kit/board/full`
 
-The batteries-included layer (JK-46), being written by another agent. On Dec 18, 2026 (PT) `src/board/full/` holds `index.ts`, `FullBoard.tsx`, `DockLayer.tsx` and `widgets.tsx`, and the subpath is in `package.json` `exports`, `vite.config.ts` `ENTRIES` and `LAYERS` in `scripts/check-src.mjs`. No story, unit test or e2e spec names it yet (the playground's `PlaygroundBoard.tsx` imports it). Whether it builds and passes lint is unverified. Re-read this section when the work lands.
+The batteries-included layer (JK-46). `src/board/full/` holds `index.ts`, `FullBoard.tsx`, `DockLayer.tsx` and `widgets.tsx`; the subpath is in `package.json` `exports`, `vite.config.ts` `ENTRIES` and `LAYERS` in `scripts/check-src.mjs`. It has a story file (`stories/board-full/FullBoard.stories.tsx`) and two unit test files; the playground master board uses it.
 
 | Export | Story id | Tests | Status |
 | :-- | :-- | :-- | :-- |
-| `FullBoard` (Board plus every kit widget, handles overlay, context menu, selection bar with sticky bar, edges, mini map, zoom, dock layer, and the providers the widgets read) | none yet | none yet (used by the playground master board, so `e2e/playground/master-board.spec.ts` exercises it) | in progress |
-| `DockLayer`, `floatToCenter`, `DOCK_LAYER_LABELS` (docked windows as sidebars, or bottom sheets below 900 px) | none yet | none yet | in progress |
-| `allWidgets`, `createAllWidgets`, `withLinkTiles` | none yet | none yet | in progress |
-| `OverlaysBoardMenu`, `toOverlayEntries`, `dayOf`, `fullBoardTypes`, clock re-exports | none yet | none yet | in progress |
+| `FullBoard` (Board plus every kit widget, handles overlay, context menu, selection bar with sticky bar, edges, zoom, dock layer, and the providers the widgets read; the mini map only when `minimap` is passed) | `board-full-fullboard` (`Default`, `WithMiniMap`, `NoMiniMapByDefault`, `Dark`, `NarrowSheets`, `Lean`), `board-fullboard-drag-live-strictmode`, `board-handles-fullboard-strictmode` | `FullBoard.test.tsx` (registry, mini map off by default), `e2e/playground/master-board.spec.ts` | done |
+| `DockLayer`, `floatToCenter`, `DOCK_LAYER_LABELS` (docked windows as sidebars, or bottom sheets below 900 px) | `board-full-fullboard` (`NarrowSheets`) | `full.test.tsx` | done |
+| `allWidgets`, `createAllWidgets`, `withLinkTiles` (the registry now includes `timer` and `music`) | `board-full-fullboard` | `full.test.tsx`, `FullBoard.test.tsx` | done |
+| `OverlaysBoardMenu`, `toOverlayEntries`, `dayOf`, `fullBoardTypes`, clock re-exports | `board-full-fullboard` | `FullBoard.test.tsx` (`fullBoardTypes`) | partial (`OverlaysBoardMenu`, `toOverlayEntries` and `dayOf` have no direct test) |
 
 ## `jody-kit/items` (board items)
 
 | Export | Story id | Tests | Status |
 | :-- | :-- | :-- | :-- |
 | `Sticky`, `SubNote`, `StickyBar`, `StickyActions`, `TextEditor` | `items-notes-sticky`, `-stickybar`, `-sub-notes` | `Sticky.test.tsx`, `stickyText.test.ts`, `stickyActionList.test.ts` | done |
-| `StepConnector`, `AddStep`, `DropSlot`, note ops | `items-notes-sub-notes` | `noteOps.test.ts` | done |
+| `StepConnector`, `AddStep`, `DropSlot` (a step drop drawn like connecting: the held sticky sits in the slot, smaller and tilted, and the steps below move one place down, D-95), note ops | `items-notes-sub-notes` (`DropTarget`, `DropTargetFirstStep`, `DropTargetShiftsSteps`, `ReorderInsideThread`) | `DropSlot.test.tsx`, `noteOps.test.ts` | done |
 | `TextItem`, `Stroke`, `Sticker`, `StickerGlyph`, `PortDots` | `items-notes-text-ink-and-stickers` | `Sticky.test.tsx` (`TextItem`) | partial (`Stroke`, `Sticker`: story only, no unit test) |
 | `Frame` (Kanban, templates) | `items-containers-frame` | `Frame.test.tsx` | done |
 | `LinkSet`, `LinkTile`, `LinkMember`, `LinkSetProvider` | `items-containers-links` | `LinkSet.test.tsx`, `urls.test.ts` | done |
-| `Section`, `SectionBar` | `items-containers-section`, `items-containers-board` | `widgets.test.tsx` | done |
-| `Calendar`, `Matrix`, `ArchiveZone` | `items-containers-planning` | `widgets.test.tsx` | done |
-| `ContainerViewProvider`, `useDropPreview`, `useZoom`, `useToday` | `items-containers-board` | none direct | partial |
+| `Section` (grip strip, name above at every zoom, drop-in placement), `SectionBar` (`SECTION_BAR_PLACE`, `sectionBarPlace`), `useSectionGripLook`, `sectionGripColor` | `items-containers-section` (`GripSelected`, `GripOnWhite`, `GripOnColour`, `GripLookFromBoard`, `ZoomedOutChipsAbove`, `BarPinned`), `items-containers-board` | `widgets.test.tsx` | done |
+| `Calendar` (Year, Month, Week and Day views with a switcher, D-118), `Matrix`, `ArchiveZone` | `items-containers-planning` (`CalendarYear`, `CalendarWeek`, `CalendarDay`, `CalendarYearSmall`, `CalendarSwitchView`) | `widgets.test.tsx`, `core/layout/calendar.test.ts` | done |
+| `ContainerViewProvider`, `useDropPreview`, `useZoom`, `useToday`, `useZoomAtLeast`, `useLookNumber`, `useSoleSelected`, `CameraSource` | `items-containers-board` | none direct (`useSoleSelected` through the `DocCard` test in `media.test.tsx`) | partial |
 | `MediaCard`, `MediaBody`, `AudioBody`, `MediaLightbox` | `items-mediacard` | `media.test.tsx`, `kinds.test.ts` | done |
-| `PlayerCard`, `PromptNode`, `WebWindow`, `DocCard` | `items-playercard`, `-promptnode`, `-webwindow`, `-doccard` | `media.test.tsx`, `devices.test.ts`, `vars.test.ts` | done |
+| `PlayerCard` (stops when deleted or archived through `playerStopped`, D-122), `PromptNode`, `WebWindow` (the page ignores the pointer until clicked once, "Click to use the page", D-113), `DocCard` (the text scrolls only while the card is the only one selected, D-115) | `items-playercard`, `-promptnode`, `-webwindow`, `-doccard` | `media.test.tsx`, `devices.test.ts`, `vars.test.ts` | done |
 | `ItemBadges`, `HideIcon`, `ShyIcon`, `EdgeLayer` | `items-itembadges`, `items-edgelayer` | `media.test.tsx` | done |
 
 ## `jody-kit/widgets`
@@ -218,16 +219,17 @@ The batteries-included layer (JK-46), being written by another agent. On Dec 18,
 | :-- | :-- | :-- | :-- |
 | `CardFrame` and parts (`CardFrameHeader`, `Tabs`, `Body`, `Footer`, `Skeleton`, `Notice`, `StateView`) | `widgets-data-cardframe` | `CardFrame.test.tsx` | done |
 | `WidgetView`, recipes (`validateRecipe`, renderers registry, actions) | `widgets-data-*` | `WidgetView.test.tsx`, `recipe.test.ts`, `widgetMenu.test.tsx` | done |
-| `Timeline`, `Meetings`, `Inbox`, `Brief`, `Checklist`, `ListWidget`, `NoteWidget`, `LinksWidget`, `Kpi`, `ProgressWidget`, `TableWidget` | `widgets-data-<kind>` | `widgets.test.tsx` | done |
+| `Timeline`, `Meetings`, `Inbox` (an account tab strip: `InboxAccount`, `inboxAccountName`, `inboxAccountsSample`), `Brief`, `Checklist`, `ListWidget`, `NoteWidget`, `LinksWidget`, `Kpi`, `ProgressWidget`, `TableWidget` | `widgets-data-<kind>` (`widgets-data-inbox`: `TwoAccounts`, `AccountActions`) | `widgets.test.tsx`, `CardFrame.test.tsx` (inbox accounts) | done |
 | `FilesWidget` | `widgets-data-files` | `FilesWidget.test.tsx` | done |
 | `TableCard`, `VizCard` | `widgets-data-tablecard`, `widgets-data-vizcard` | `tableViz.test.tsx` | done |
 | Board declarations (`createDataWidgets`, `dataWidgets`, `widgetDef`) | `widgets-cards-board-declarations` | `boardDefs.test.tsx` | done |
 | `BriefCard` and variants | `widgets-cards-briefcard`, `-briefcard-variants` | `BriefCard.test.tsx` | done |
-| `ConnectorCard`, `SlackCard` | `widgets-cards-connectorcard`, `-slackcard` | `ConnectorCard.test.tsx` | done |
+| `ConnectorCard`, `SlackCard` (the reply opens Slack's thread look, `SlackThread`, with Jody's draft typing in: `useSlackReply`, `useTypedText`, `Rich`, `SkIcon`, `SLACK_LABELS`; font from `--sk-font`) | `widgets-cards-connectorcard`, `-slackcard` (`ThreadOpen`, `ThreadDirectMessage`, `Drafting`, `Sent`, `ReplyFlow`) | `ConnectorCard.test.tsx`, `SlackCard.test.tsx` | done (formatting icons are decoration only, JK-55) |
 | `NoteCard`, `ResultCard`, `ImageCard`, `VoiceCard`, `PageThumbCard` | `widgets-cards-task-cards` | `TaskCards.test.tsx` | done |
 | `LinkCard` | `widgets-cards-task-cards` | `TaskCards.test.tsx` | partial (gallery view approximated) |
 | `VoiceRecorder`, `createMediaRecorder` | `widgets-cards-voicerecorder` | `VoiceRecorder.test.tsx` (fake engine) | partial (never run on a real microphone) |
 | `cardWidgets`, `CardsHostProvider`, `useCardsHost` | `widgets-cards-board-declarations` | `widgets.test.tsx` | done |
+| `TimerCard`, `MusicCard`, `TimerBody`, `MusicBody`, `ChipCardShell`, `chipWidgets`, `ChipsHostProvider`, `useChipsHost`, `ADD_MINUTE_STEPS`, `formatTimer` (the timer and music chips as board cards, D-122; bodies shared with the top bar panel) | `widgets-cards-timer-and-music` (`Idle`, `RunningAndPlaying`, `Dark`, `Selected`) | `src/widgets/chips/chips.test.tsx`, `src/navigation/chipBodies.test.tsx` | done |
 
 ## `jody-kit/media/model`
 
@@ -239,7 +241,7 @@ The batteries-included layer (JK-46), being written by another agent. On Dec 18,
 
 | Export | Story id | Tests | Status |
 | :-- | :-- | :-- | :-- |
-| `AgentCursor`, `CursorSim`, path helpers, `shouldPlay`, `targetPoint` | `agent-agentcursor` | `AgentCursor.test.tsx`, `cursorEngine.test.ts`, `targets.test.ts` | done |
+| `AgentCursor` (Jody's cursor since D-96: the orange to yellow arrow from `--jody-arrow-a` and `--jody-arrow-b`, a black label with her status, and a rainbow ring from `--jody-rainbow-1` to `-6` while she works), `CursorSim`, path helpers, `shouldPlay`, `targetPoint` | `agent-agentcursor` (`Thinking`) | `AgentCursor.test.tsx`, `cursorEngine.test.ts`, `targets.test.ts` | done |
 | `JodyOrb` (re-export of the primitive) | `primitives-jodyorb` | `JodyOrb.test.tsx` | done |
 
 ## `jody-kit/surfaces`
@@ -275,26 +277,26 @@ One row per registered type. "Def file" is where the `defineWidget` call is. "Pr
 
 | Type | Title | Def file | Preset | Key caps | Sample factory |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| `sticky` | Sticky | `src/items/notes/widgets.tsx` | `note` | move, resize (aspect kept, min 120 by 84), rotate (15 degrees), nest (steps, depth 1), ports | `stickySample` |
+| `sticky` | Sticky | `src/items/notes/widgets.tsx` | `note` | move, resize (aspect kept, min 120 by 84), nest (steps, depth 1), ports, handles (sticky set, no sizing handles below 76% zoom); no dock, no rotation | `stickySample` |
 | `text` | Text | same | custom | move | `textSample` |
 | `stroke` | Drawing | same | custom | move | `strokeSample` |
 | `sticker` | Sticker | same | custom | none (sits on a sticky) | `stickerSample` |
-| `frame` | Kanban | `src/items/containers/widgets.tsx` | `zone` | move, zone, resize (cell reflow), drop, nest, corner | `sampleFrame` (templates: `templateItem`) |
-| `linkset` | Links | same | `zone` plus dock (420, compact) and fold (58) | move, zone, resize, drop, nest, dock, fold, corner | `sampleLinks` |
-| `area` | Section | same | `zone` | move, zone, resize, drop, nest, corner (locked: no move or resize) | `sampleSection` |
+| `frame` | Kanban | `src/items/containers/widgets.tsx` | `zone` | move, zone, solid, resize (cell reflow), drop, nest, corner | `sampleFrame` (templates: `templateItem`) |
+| `linkset` | Links | same | `zone` plus dock (420, compact) and fold (58) | move, zone, solid, resize, drop, nest, dock, fold, corner | `sampleLinks` |
+| `area` | Section | same | `zone` | move, zone, resize (no top edge, the top corners size it), handles (section set), drop, nest, corner (locked: no move or resize) | `sampleSection` |
 | `section` | Task section | same | `zone` | same as `area` | `sampleSection` |
-| `calendar` | Calendar | same | `zone` | move, zone, resize, drop, corner | `sampleCalendar` |
+| `calendar` | Calendar | same | `zone` | move, zone, solid, resize, drop, corner (no dock) | `sampleCalendar` |
 | `matrix` | Planning matrix | same | `zone` | move, zone, resize, drop | `sampleMatrix` |
 | `archive` | Archive | same | `zone` | move, zone, resize, drop, nest, corner | `sampleArchive` |
-| `media` | File | `src/items/media/widgets.tsx` | `media` | move, resize (aspect kept for pictures), rotate, link, corner | `sampleMedia` |
+| `media` | File | `src/items/media/widgets.tsx` | `media` | move, resize (aspect kept for pictures), link, dock, corner | `sampleMedia` |
 | `player` | Player | same | `card` (min 260 by 160) | move, resize, link, fold, dock, tabs, corner | `samplePlayer` |
 | `prompt` | Text (prompt node) | same | `card` (min 160 by 72) | card caps plus ports on west and east | `samplePrompt` |
 | `web` | Web page | same | `card` (min 300 by 300) | card caps, corner | `sampleWeb` |
-| `doc` | Document | same | `card` (min 260 by 160) | card caps plus rotate | `sampleDoc` |
+| `doc` | Document | same | `card` (min 260 by 160) | card caps | `sampleDoc` |
 | `edge` | Connector | same | custom | none (drawn by `EdgeLayer`) | `sampleEdge` |
-| `brief` | Brief | `src/widgets/cards/widgets.tsx` | `card` (min 260 by 300) | card caps plus rotate and drop (notes become rows) | `briefSample` |
+| `brief` | Brief | `src/widgets/cards/widgets.tsx` | `card` (min 260 by 300) | card caps plus drop (notes become rows) | `briefSample` |
 | `testcard` | Test card (legacy brief) | same | same as `brief` | same | `briefSample` |
-| `conn` | Connector card | same | `card` (min 300 by 160, auto height) | move, resize, link, fold, dock, tabs, corner | `connSample` |
+| `conn` | Connector card | same | `card` (min 300 by 160, auto height) | move, resize, link, fold, dock (360 wide), tabs, corner | `connSample` |
 | `slack` | Slack mentions | same | `card` (min 300 by 160, auto height) | same | `slackSample` |
 | `note` | Note card | same | `card` (min 200 by 80, auto height) | same | `noteSample` |
 | `result` | Task result | same | `card` (min 320 by 120, auto height) | same | `resultSample` |
@@ -302,25 +304,27 @@ One row per registered type. "Def file" is where the `defineWidget` call is. "Pr
 | `image` | Image card | same | `card` (min 120 by 80, aspect kept) | same | `imageSample` |
 | `voice` | Voice note | same | `card` (min 240 by 100, auto height) | same | `voiceSample` |
 | `pagethumb` | Page preview | same | `card` (min 280 by 260, auto height) | same | `pagethumbSample` |
-| `widget` | Widget (generic, renderer in `data.kind`) | `src/widgets/data/boardDefs.tsx` | `card` | move, resize, link, fold, dock, tabs | `sampleWidgetData` through `def.sample` |
+| `widget` | Widget (generic, renderer in `data.kind`) | `src/widgets/data/boardDefs.tsx` | `card` | move, resize, link, fold, dock (own width), tabs | `sampleWidgetData` through `def.sample` |
 | `widget-timeline`, `widget-meetings`, `widget-inbox`, `widget-brief` | Timeline, Meetings, Inbox, Brief | same | `card` | card caps | same |
 | `widget-kpi`, `widget-progress`, `widget-note`, `widget-table` | Number, Progress, Note, Table | same | `card` | card caps | same |
 | `widget-list`, `widget-checklist`, `widget-links`, `widget-files` | List, Checklist, Links, Files | same | `card` plus drop | card caps plus drop (notes and links become rows, files are added) | same |
-| `table` | Table card | `src/widgets/data/tableVizDefs.tsx` | `card` (min 320 by 200, fold to header, no dock or tabs) | move, resize, link, fold, corner | `sampleTableCard` |
-| `viz` | Chart card | same | `card` (min 360 by 260, fold to header, no dock or tabs) | same | `sampleVizCard` |
+| `timer` | Timer card | `src/widgets/chips/widgets.tsx` | `card` (min 300 by 220, moved by the header, no link, no tabs, radius 22) | move (by the header), resize, fold, dock, corner | `def.sample` (seeded `item.data`) |
+| `music` | Music card | same | `card` (min 300 by 260, same options) | same | same |
+| `table` | Table card | `src/widgets/data/tableVizDefs.tsx` | `card` (min 320 by 200, fold to header, no tabs) | move, resize, link, fold, dock, corner | `sampleTableCard` |
+| `viz` | Chart card | same | `card` (min 360 by 260, fold to header, no tabs) | same | `sampleVizCard` |
 
-Story ids per type: notes `items-notes-*`, containers `items-containers-*`, media `items-<name>`, cards `widgets-cards-*`, data `widgets-data-<kind>`. `widgets-cards-board-declarations` and `items-containers-board` render the declarations on a real `Board`. The `link` card does not render as a Links member by itself; `allWidgets` in `jody-kit/board/full` (in progress) wraps it with `withLinkTiles`; the playground now uses `FullBoard`. With `jody-kit/widgets` alone, the app has to do the wrapping.
+Story ids per type: notes `items-notes-*`, containers `items-containers-*`, media `items-<name>`, cards `widgets-cards-*` (timer and music: `widgets-cards-timer-and-music`), data `widgets-data-<kind>`. `widgets-cards-board-declarations` and `items-containers-board` render the declarations on a real `Board`. The `link` card does not render as a Links member by itself; `allWidgets` in `jody-kit/board/full` wraps it with `withLinkTiles`; the playground uses `FullBoard`. The `timer` and `music` types need a `ChipsHostProvider` above the board for live state; without one they draw their `item.data`. With `jody-kit/widgets` alone, the app has to do the wrapping.
 
 ## Playground, e2e and package gates
 
 | Piece | Where | Status |
 | :-- | :-- | :-- |
 | Master board (every registered type, jump menu, capability panel, theme and accent) | `playground/pages/MasterBoard.tsx`, `e2e/playground/master-board.spec.ts` | done |
-| Scenarios page (7 fixture boards: empty, notes, drop-in, linking, docking, dense, legacy) | `playground/pages/Scenarios.tsx`, `fixtures/boards/scenarios.ts` | partial (docs/06 lists 19 scenarios of jody-app screens; `e2e/scenarios/` is empty) |
+| Scenarios (22 ids in `e2e/scenarios/ids.ts`: 16 board scenarios and 6 screen pages) | `playground/scenarios/registry.tsx`, `playground/pages/Scenarios.tsx`, `fixtures/boards/scenarios.ts`, `fixtures/boards/screens.ts`, `e2e/scenarios/scenarios.spec.ts` (a loop over the ids), `e2e/scenarios/touch.spec.ts` | partial (docs/06 lists 19 scenarios of jody-app screens; whether each matches the app was not checked) |
 | Gallery, Two boards | `playground/pages/Gallery.tsx`, `TwoBoards.tsx`, `e2e/board/board.spec.ts` ("two boards stay independent") | done |
 | Alvo swap proof | `tests/alvo-swap/`, story `overlays-alvoswap` | partial (covers overlays and shortcuts only) |
 | Consumer test (`jody-stack`, `react19-ts`, `no-tailwind`) | `consumers/`, `scripts/test-consumers.mjs` | done (script and apps exist; not run for this report) |
-| Visual baselines | `e2e/components/button.spec.ts-snapshots/` | partial (Button only, macOS) |
+| Visual baselines | `e2e/components/button.spec.ts-snapshots/` (3), `e2e/visual/visual.spec.ts-snapshots/` (168), all `*-darwin.png` at the time of writing. The sync adds `*-linux.png` beside them, made with the workspace's Chromium 158 and not the Chromium the installed Playwright expects, so they may need regenerating in the Playwright Docker image (JK-27) | partial (the files were not compared in this sync) |
 
 ## Known fidelity issues (kept on purpose, docs/03 section 8)
 

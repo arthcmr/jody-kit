@@ -2,7 +2,7 @@
 
 React components, board primitives and design tokens extracted from the Jody board app. TypeScript in, ESM JavaScript plus `.d.ts` out, zero runtime dependencies. Built for jody-app's stack (React 18.3, Vite 6, Tailwind 3.4, plain JS) and also tested with React 19 and TypeScript (see `consumers/`).
 
-Status: version 0.1.0, not published. The plan is in [docs/](docs/README.md), what exists and what does not is in [docs/10-status.md](docs/10-status.md), and every export with its story and test is in [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md). Contributors start with [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md).
+Status: version 0.1.0, not published, matching jody-app at commit `12424b6` (Dec 18, 2026 PT, decisions D-93 to D-123). The plan is in [docs/](docs/README.md), what exists and what does not is in [docs/10-status.md](docs/10-status.md), and every export with its story and test is in [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md). Contributors start with [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md).
 
 ## Install
 
@@ -49,6 +49,7 @@ The kit never fetches, never reads storage on its own, and has no router. The ap
 - Data arrives as props (or as a store you give the board). Lookups are callbacks that take an `AbortSignal`.
 - Navigation is `href`, `onNavigate` or a `renderLink` prop. Host actions (refresh, open, dock, connect) come out as callbacks such as `onAction` or `callbacks.onOpen`.
 - Storage is an optional adapter prop (`{ get, set, remove }`), in memory by default.
+- Canvas settings are `Board` props: `dragMode` (`'select'` or `'pan'`) and `wheelMode` (`'scroll'` or `'zoom'`). The kit stores neither; the app reads its own setting and passes it in. Live state for the timer and music cards comes from a `ChipsHostProvider` above the board.
 - Every component works with no provider mounted.
 
 `scripts/check-src.mjs` (part of `npm run lint`) rejects `fetch`, `localStorage`, router packages, `chrome.*` and similar in `src/`.
@@ -111,7 +112,7 @@ For your own data, pass `items`, `order` and `onChange` (controlled mode) instea
 | `npm run new:component -- Name [module]`, `npm run new:widget -- Name` | Scaffold source, test, story and a feature map row |
 | `node scripts/shot.mjs <story-id> [--theme dark]` | Screenshot a story from the running Storybook |
 
-Visual baselines are local (macOS) for now; only the Button story has any. See [docs/10-status.md](docs/10-status.md).
+Visual baselines exist for macOS and Linux (`*-darwin.png` and `*-linux.png`). The Linux ones were made with the workspace's Chromium 158, not the Chromium the installed Playwright expects, so they may need regenerating in the Playwright Docker image. See [docs/10-status.md](docs/10-status.md).
 
 ## Subpaths
 
@@ -127,19 +128,19 @@ Visual baselines are local (macOS) for now; only the Button story has any. See [
 | `jody-kit/overlays` | Overlay stack, Modal, Confirm, Sheet, Popover, Menu, ContextMenu, Tooltip, Lightbox |
 | `jody-kit/feedback` | Toaster and `toast`, bubbles, notices, error boundaries |
 | `jody-kit/shortcuts` | `CommandBar`, hotkey helpers |
-| `jody-kit/navigation` | AppShell, TopBar parts, Dock, Gallery, sidebars, Inspector, timer, list view, pages panel |
+| `jody-kit/navigation` | AppShell, TopBar parts (with draggable timer and music chips), Dock, Gallery, sidebars, Inspector, timer panel, list view, pages panel |
 | `jody-kit/icons` | Icon set, brand marks, cursor glyphs |
 | `jody-kit/charts` | Sparkline, KPI tile, line, area, bar, donut, auto chart, chart picking |
 | `jody-kit/table` | `DataGrid`, `SimpleTable`, formula engine, table model |
 | `jody-kit/chat` | Chat panel, conversation, message, composer, send row |
 | `jody-kit/board` | `Board`, hooks, `defineWidget` and presets, stores, board chrome (mini map, selection bar, zoom, context menu, edges) |
-| `jody-kit/board/core` | Pure logic with no React or DOM: geometry, camera, docking, drops, nesting, tabs, layouts |
+| `jody-kit/board/core` | Pure logic with no React or DOM: geometry, camera, pan glide, docking, drops, placement, nesting, tabs, layouts |
 | `jody-kit/board/handles` | Hover handles and cursors overlay |
 | `jody-kit/board/boot` | Boot painter (plain DOM, before React) |
 | `jody-kit/board/compat` | Codec between jody-app's stored records and the kit's items |
-| `jody-kit/board/full` | In progress (files and export present, no story or test yet): `FullBoard` (Board with every kit widget, handles and all chrome), `DockLayer`, `allWidgets` |
+| `jody-kit/board/full` | `FullBoard` (Board with every kit widget, handles and chrome; the mini map only when asked for), `DockLayer`, `allWidgets` |
 | `jody-kit/items` | Board items: notes, containers (Kanban, Links, Section, Calendar, Matrix, Archive), media, web window |
-| `jody-kit/widgets` | `CardFrame`, 12 data widgets, table and chart cards, brief, connector, Slack and task cards |
+| `jody-kit/widgets` | `CardFrame`, 12 data widgets, table and chart cards, brief, connector, Slack and task cards, timer and music cards |
 | `jody-kit/media/model` | 3D model view (needs `three`) |
 | `jody-kit/agent` | `AgentCursor`, `JodyOrb`, cursor engine |
 | `jody-kit/surfaces` | Settings, updates panel, org, onboarding, popup, plan view (approximations of app screens) |

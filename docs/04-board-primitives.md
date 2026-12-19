@@ -44,17 +44,19 @@ interface Capabilities {
     sides?: 'all' | Side[];
     autoHeight?: boolean;                 // height follows content until the user sets it
     reflow?: (item: Item, next: Box) => Op[];   // live re-layout of children (frame, links)
+    noEdges?: Side[];                     // edges with no handle; their corners still resize (sections: ['n'])
   };
-  rotate?: false | { snapDeg: number };
   link?:   false | { axes: Axis[]; cross?: boolean };   // link and group, ungroup
   fold?:   false | { height: number; look: 'bar' | 'header' };
-  dock?:   false | { width: number; view?: string };    // view to switch to when docked
+  dock?:   false | { width?: number; view?: string };   // width omitted: the card's own, clamped to 280..480; view to switch to when docked
   tabs?:   false | { max: number };
   zone?:   boolean;                       // background container, never lifted
   drop?:   DropTarget;                    // accept things dragged in (section 6)
   nest?:   NestSpec;                      // own children with layout and rollup (section 7)
   ports?:  false | { sides: Side[] };     // connector arrows
   corner?: { radius: number | string };   // default reads the CSS radius
+  handles?: { set?: 'card' | 'fold' | 'sticky' | 'section'; minZoom?: number };  // corner-handle set; zoom in percent below which sizing handles hide
+  solid?:  boolean;                       // a zone that keeps the safe distance like a card (templates, Links, calendar)
 }
 
 interface WidgetDef<T extends Item = Item> {
@@ -76,10 +78,10 @@ Presets keep declarations short and consistent:
 
 | Preset | Gives |
 | :-- | :-- |
-| `card({ min })` | move, resize, link on both axes, fold as a bar, dock at 420, tabs, hover handles, selection ring, context menu and selection bar entries |
-| `zone({ min })` | background container behavior, edge resize with live re-flow, a drop target |
-| `note()` | sticky behavior: aspect resize with a minimum height of 84, rotate with 15 degree snap on Shift, nesting of steps, ports |
-| `media({ aspect })` | aspect-locked resize, rotate, link |
+| `card({ min })` | move, resize, link on both axes, fold as a bar, dock at the card's own width (clamped to 280 to 480; a type can declare a width), tabs, hover handles, selection ring, context menu and selection bar entries |
+| `zone({ min })` | background container behavior, edge resize with live re-flow, a drop target. Zones do not dock. Templates, Links and the calendar add `solid`; sections add `resize.noEdges: ['n']` and the section handle set |
+| `note()` | sticky behavior: aspect resize with a minimum height of 84, nesting of steps, ports, the sticky handle set with sizing handles hidden below 76% zoom. No dock, no rotation |
+| `media({ aspect })` | aspect-locked resize, link, dock at its own width |
 
 `caps` may be a function of the item. That covers every field-based exception that lives in scattered conditions today: audio media does not link, a step sticky does not hold steps, a docked widget is not resized on the board.
 
@@ -241,20 +243,24 @@ Ported from `cursors/engine.js` with its tuned values (`TUNED` in `lab/labState.
 
 | Aspect | Value |
 | :-- | :-- |
-| Hit test order | docked windows, selected cards first, seams between linked cards, cards by z-order, rotate zones last |
-| Edge bands | 16 px outside, 10 px inside; corner zones 44 px |
+| Hit test order | docked windows, selected cards first, seams between linked cards, cards by z-order. Nothing rotates, so there are no rotate zones (JK-39) |
+| Edge bands | From the Cursor lab preset v02 keyframes (D-93): outside 24, 14 and 24 px, inside 14 px, at the minimum zoom, at 100% and at the maximum, blended between; corner zones 44 px, 8 outside and 18 inside |
 | Press | lifts the card by 1.8% over 150 ms, releases over 220 ms; corner arcs squeeze in 160 ms |
 | Selection ring | width and gap keyed to zoom (defaults 4 and 3.5), one ring around a linked group or a dock stack |
 | Cursors | the Figma-style glyph set, drawn in the overlay |
-| Grey corners | shown at 60% zoom or less and on groups (D-91) |
+| Grey corners | shown at 60% zoom or less and on groups (D-91). Back since D-94: they follow the board lab rules only (the old hover-arcs switch is gone). Never on docked windows |
+| Sticky handles | the sticky has its own corner set and shows no sizing handles below 76% zoom (`handles.minZoom`, D-100); the body is still hit |
+| Section corners | a section has its own corner set, grey and held (`aGap 22`, `aExt -23.5`, `aGapHeld 3`, `aExtHeld -5.5`, D-120) and no top edge handle; its top corners still size it (D-122) |
+| Handles layer | sits at z-index 54 (`--z-handles`), over the cards and under the bars, sidebars and panels; at 59 (`--z-handles-dock`) while the pointer is on a docked window's own handles. It is clipped round every docked window, rounded like the window (D-103, D-107) |
+| Carried layer | a moving section, template, Links or calendar, and everything it carries, draw above the rest at `--z-carried` (5600, D-110) |
 
 ### Move
 
-Drag starts after 4 px (6 px on parts marked no-drag). Cards keep a 24 px safe gap and push each other; pushing past a friction of 40 divided by zoom breaks through to link. Grid snap is 8. Guides show while Shift is held. Cmd gives free movement.
+Drag starts after 4 px (6 px on parts marked no-drag). Cards keep a 24 px safe gap and push each other; pushing past a friction of 40 divided by zoom breaks through to link. Zones marked `solid` (templates, Links, the calendar) keep the same safe distance from cards and other zones when moved, and never link or break through (D-105). Holding a card within 48 px of the screen's edge pans the board (section 11). Grid snap is 8. Guides show while Shift is held. Cmd gives free movement.
 
 ### Resize
 
-Starts after 2 px. Snaps and stops at the safe distance. Option resizes from the center; Shift keeps proportions. Resizing a linked group goes through the split solver (`lab/splits.js`), which also handles the seam between two linked cards and template lines. Minimum sizes live in the widget declaration, one place instead of five. One undo step for a multi-item resize.
+Starts after 2 px. Snaps and stops at the safe distance. Option resizes from the center; Shift keeps proportions. Resizing a linked group goes through the split solver (`lab/splits.js`), which also handles the seam between two linked cards and template lines. On a seam, the first card grows and the second keeps its size and is pushed along with everything past it; nothing extra is drawn for that default. Holding Cmd lets the second card give way (one grows, the other shrinks) and shows the line along the second card with an open lock (D-123). A section has no top edge handle; its top corners size it. Minimum sizes live in the widget declaration, one place instead of five. One undo step for a multi-item resize.
 
 ### Link, group, ungroup
 
@@ -262,7 +268,27 @@ The join preview is the dashed slot with a blue glow and a link pill; the dragge
 
 ### Dock
 
-From the Links gold standard and `lib/docking.js` (moved to core unchanged, with its tests). A card docks when dragged within 44 px of a screen edge; the outer quarters of an existing column make a new column. The preview reuses the join slot in screen space, and neighbors part in 220 ms. Docking stores the side, column, row and width (420 by default), optionally switches the widget to a compact view and remembers the previous one. Dragging the header more than 5 px undocks. Docked windows use the same handles as board cards (D-89), and a dock stack resizes like linked cards (D-92). One `DockPanel` renders any registered widget when docked, so docking needs no per-widget code.
+From `lib/docking.js` (moved to core with its tests), at 12424b6 (D-94, D-97, D-98, D-103).
+
+| Aspect | Behavior |
+| :-- | :-- |
+| What docks | Any card, except stickies and anything that carries cards (sections, templates, the calendar, the planning matrix, the Archive), lines, stickers and children. A card declares it with `caps.dock`; a card without a window of its own is drawn in the sidebar at its own size by the same render function |
+| Where | A card docks when dragged within 44 px of a screen edge. The outer quarters of an existing column make a new column. At most two columns, both sides together (`DOCK.maxCols`); past that a window can only stack, and the edges stop offering a new column |
+| Width | The user's own size (`item.dock.w`, kept within 260 to 560), else the width the type declares (Links 420 with the compact view; Slack and connector cards 360), else the card's own width clamped to 280 to 480 (`dockWidthFor`). Docked windows stay resizable, 260 to 560 |
+| Preview | Over the dock the held card already sits in its slot, smaller and tilted, as over a card's connect area. The gap between two docked windows is one drop place with one preview. Neighbors part in 220 ms |
+| Stored | Side, column, row and width (`dock.w`); optionally switches the widget to a compact view and remembers the previous one. Docking takes a card out of its linked group |
+| Undock | Dragging the header more than 5 px, or Float, puts the card back on the board at the nearest free spot, where it covers nothing (`floatOps`, `nearestFree`) |
+| Docked window handles | A docked window has no grey corners, no corner handles and no bottom edge. One blue handle sits on the seam between stacked windows and follows the pointer along it. The side (width) handle runs the window's whole height, corners and the gaps beside seams included (D-98). Columns always fill the height (`columnHeights`) |
+
+A dock stack resizes like linked cards (D-92). One `DockPanel` renders any registered widget when docked, so docking needs no per-widget code.
+
+### Sections
+
+A section is a zone that carries cards by position (JK-16). Since D-96, D-99 and D-100:
+
+- **Drop-in placement.** A card dropped in from outside is placed beside a thing in the section (tops lined up) or under it (left edges lined up), in reading order, in the first such spot that is free, or in a new row under everything when none is (`placeIn`, `organizeOps`). What is already in the section never moves; the section grows when the new things need room and never shrinks. Linked cards are placed as one block, steps follow their task, and a locked section is left alone. Once inside, a card moves freely. On by default (`organizeOnDrop`); what you hold over a section shows the connect look.
+- **Grip.** The top of a section is a strip, 40 px tall, that you hold to move it. A grip of two lines (26 px long, 5 px apart, 2 px thick, 20 px in from the left and 16 px down) shows from 59% zoom and follows the zoom a little (`gripFollow 0.15`). It is the `--grip` colour on a white section and the section's fill 35% darker (lighter on a dark fill) on a coloured one. Every grip value accepts 0 (JK-58).
+- **Bar and name.** The selected section's bar always sits above it, and the name stays above the section at every zoom. A click on the empty inside selects the section; a drag there selects what is inside.
 
 ### Fold
 
@@ -318,10 +344,10 @@ Desktop behavior does not change. On coarse pointers:
 | Kit module | From the engine | Risk |
 | :-- | :-- | :-- |
 | `core/settings` | `DEF`, zoom keyframes, `blendAt`, preset codec | low (already tested) |
-| `core/geometry` | local and world transforms, `zoneAt`, `rotZone`, path builders, easing | low |
+| `core/geometry` | local and world transforms, `zoneAt`, path builders, easing | low |
 | `core/scaling` | size and stroke scaling by zoom and room | medium |
 | `core/corners` | `figCorner`, `figSet`, `cornerArc` (closures inside the frame loop today) | medium to high |
-| `core/resize` | the resize solver inside `dragMove`: rotated deltas, aspect, minimums, snap, stops, multi-select | medium to high |
+| `core/resize` | the resize solver inside `dragMove`: aspect, minimums, snap, stops, multi-select | medium to high |
 | `core/splits` | seam, cross, frame and dock splits | medium |
 | `core/hitTest` | `findHover` and its ordering, driven by the registry instead of `KIND` | high (order-sensitive) |
 | `handles/overlay` | the single SVG overlay, cursor glyphs, ring and state drawing | medium to high |
@@ -333,7 +359,7 @@ Changes made during the port: settings resolved once per frame into one object, 
 
 Before any engine code is rewritten, a capture harness in the kit (`scripts/golden/`) loads the current engine's modules from `../jody-app/extension/src` **read-only** through a Vite alias, with a stubbed store and stubbed geometry, and records fixtures. Nothing is written to jody-app. The new core must reproduce them exactly:
 
-1. **Hit-test tables.** A grid of pointer positions over fixture boards (single sticky, a doc, a card rotated 30 degrees, a linked row of three, a row with a cross card, a 2x2 template, a dock stack) at the minimum zoom, at 0.9 and at 1.35, giving zone and owner per position.
+1. **Hit-test tables.** A grid of pointer positions over fixture boards (single sticky, a doc, a linked row of three, a row with a cross card, a 2x2 template, a dock stack) at the minimum zoom, at 0.9 and at 1.35, giving zone and owner per position.
 2. **Resize sequences.** Pointer-move sequences with Shift, Option and Cmd for each type and zone, snapshotting the patches.
 3. **Splits.** Seam, cross, frame and dock splits over a sweep of deltas, locked and unlocked.
 4. **Path strings.** The SVG `d` strings of corner arcs and handles for each corner set, zoom and card size.
@@ -354,7 +380,7 @@ Golden fixtures are committed to the kit. After capture, the kit's tests no long
 | Data widgets (12) | Y | Y | Y | Y | Y | Y | Y for files, + for checklist, list, links | + | + | + | + |
 | Connector card, Slack card | Y | Y | Y | Y | Y | opt | - | - | + | + | + |
 | Task cards (note, result, link, image, voice, page thumb) | Y | + (handles only when linked today) | Y | Y, + for link and image | + | opt | - | - | + | + | + |
-| Sticky | Y | Y | opt (kept out on purpose today, JK-15) | + | + | - | Y (steps) | Y | Y | + | + |
+| Sticky | Y | Y | opt (kept out on purpose today, JK-15) | + | - (D-97: stickies never dock) | - | Y (steps) | Y | Y | + | + |
 | Sub-note | Y | - | - | - | - | - | - | Y | opt (depth, JK-14) | + | + |
 | Doc card | Y | Y | Y | Y | + | opt | - | - | + | + | + |
 | Media card, player | Y | Y | Y (not audio) | + | + | opt | - | - | + | + | + |
@@ -364,28 +390,34 @@ Golden fixtures are committed to the kit. After capture, the kit's tests no long
 | Links card | Y | Y | - (zone) | + | Y | + | Y, + highlight while dragging | Y, + insertion line | - | + | + |
 | Kanban and template frames | Y | Y | - (zone) | - | - | - | Y | + | - | + | + |
 | Section | Y | Y | - (zone) | + | - | - | Y, + highlight | - | Y (geometric) | + | + |
-| Calendar | Y | Y | - (zone) | - | + | - | Y | - | - | + | + |
+| Calendar | Y | Y | - (zone) | - | - (carries cards) | - | Y | - | - | + | + |
 | Archive | Y | Y | - (zone) | + | - | - | Y, + highlight | - | - | + | + |
 | Planning matrix | Y | Y | - | - | - | - | Y (quadrants) | - | - | + | + |
+| Timer card, Music card (D-122) | Y | Y | - | Y (bar) | Y | - | - | - | - | + | + |
 
 Visual rule for everything gained: it reuses an existing gold-standard visual. Corner arcs and the press squeeze from the brief card, the join slot, glow and pill for linking and for docking, the Kanban tint, ring and pill for every drop target, the sub-note bar, chevron and line for every nested parent. No new visual language is introduced.
 
-Kept separate on purpose: rotation (only notes, docs, media and the brief card rotate; it stays a per-widget choice), the planning matrix (a custom zone widget with its own rules), and the different layout algorithms for cells and flow (they share the protocol, not the math).
+Kept separate on purpose: the planning matrix (a custom zone widget with its own rules) and the different layout algorithms for cells and flow (they share the protocol, not the math). Rotation is not a capability any more: nothing turns, and a stored `rot` is ignored (JK-39). The dock column follows the app's rule (JK-30): stickies and the zones that carry cards do not dock, so the unified profile gains dock only where the app allows it.
 
 ## 11. Canvas basics
 
 | Feature | Behavior | Source |
 | :-- | :-- | :-- |
 | Pan | Space or middle button drag, trackpad two-finger scroll (continues over cards with a 220 ms gap rule), the Pan tool | `Board.jsx`, `lib/camera.js` |
+| Drag mode | `Board` prop `dragMode`. `'select'` (default): a click and drag on the empty board draws a selection band. `'pan'`: the drag moves the board, and Shift or Cmd selects instead. In both, a drag on the empty inside of a zone (section, template, Links, calendar) selects what is in it, and a click there selects an unlocked section. The select cursor (`--cursor-select`) shows there; in pan mode the empty board keeps the arrow and the closed hand shows only while dragging (D-96, D-108). The board root carries `data-drag-mode` | `lib/dragMode.js` (the kit takes it as a prop) |
+| Mouse pan inertia | A mouse pan (pan mode, Space, the hand tool, the middle button) glides on after release and is stopped by any press or wheel. Defaults are Guile's tuned values: friction, glide 200 ms, top speed 8.4 px a ms, flick to start 0.3, boost 0.8, stops under 0.03, window 100 ms, hold 60 ms (`panInertia`, `pi*` settings, D-109, D-116). The curve (`piCurve: 'ease'`) is optional. Pure steps are in `board/core` (`startGlide`, `glideStep`, `releaseVelocity`) | `Board.jsx` `glide`, `labState.js` |
+| Edge pan | Holding a card, or anything else you drag, within 48 px of the screen's edge pans the board, faster the further you push (0.3 to 3.6 px a ms over 160 px of push, curve 1.6). On by default (`dragEdge`). The kit is faster than the app (0.15 to 2.4) on the owner's request (JK-57). Pure functions `edgeSpeed`, `edgePanVelocity` | D-117 |
+| Wheel mode | `Board` prop `wheelMode`. `'scroll'` (default): the wheel moves the board, Cmd or Ctrl zooms. `'zoom'`: a mouse wheel zooms at the pointer with or without Cmd, and Shift with the wheel moves the board. A trackpad always moves with two fingers and zooms with a pinch, and a list under the pointer still scrolls (`wheelIntent`, D-101, D-111) | `Board.jsx` wheel handler |
 | Zoom | Cmd or Ctrl wheel and trackpad pinch (boost 2.5) around the pointer; range 40% to 150% as displayed (a scale of 0.9 is shown as 100%, maximum scale 1.35; constants in `lib/cameraMath.js`); animated zoom to fit, to 100%, to an item | `lib/camera.js`, `cameraMath.js`, `focus/fit.js` |
-| Camera | Outside React: the transform is written straight to the world element, so pan and zoom render nothing. One camera per board instance. `--cam-z` is exposed so chrome such as the Section title chip keeps a constant screen size | `lib/camera.js` |
+| Camera | Outside React: the transform is written straight to the world element, so pan and zoom render nothing. One camera per board instance. `--cam-z` is exposed so chrome such as the Section title keeps a constant screen size | `lib/camera.js` |
 | Dot grid | Level-of-detail dots from the `--dot` tokens | `lib/grid.js` |
 | Culling | Off-screen items are not rendered (new; today nothing is culled). Hit testing uses a spatial index in core | new |
 | Marquee, multi-select | Band select with zone rules; Shift adds | `Board.jsx` |
 | Guides and snapping | Alignment guides on Shift, grid snap 8 | `board/dragExtras.js` |
 | Z-order | The `order` array; lifted items and overlays use the named layer ladder | `store/board.js`, engine |
-| Clipboard | Copy, cut, paste, duplicate with the `application/x-jody-items` type; pasted text, links, images and files arrive as kinds through the app's handler | `board/clip.js`, `tasks/paste.js` |
-| Minimap | Canvas 2D overview with the view box | `board/MiniMap.jsx` |
+| Clipboard | Copy, cut, paste, duplicate with the `application/x-jody-items` type; pasted text, links, images and files arrive as kinds through the app's handler. A copied sub-note pastes back into its thread, right under the one copied, and pasting again goes under the last pasted copy; dragged out, or copied with a copy-drag, it becomes a normal note (`PasteState`, `mainNoteOps`, D-94, D-95) | `board/clip.js`, `tasks/paste.js` |
+| Centre | Double-clicking a card, or pressing C over it, puts it in the middle of the screen at 100%, or as close as fits; a linked card brings its row or column. With the pointer over no card, C centres the selection. Sticky notes and Text still edit on double-click, a card that handles its own double-click keeps it (`dblCenter`, D-106, D-109) | `Board.jsx` |
+| Minimap | Canvas 2D overview with the view box. `MiniMap` is exported by `jody-kit/board`; `FullBoard` shows it only when asked (`minimap`), off by default (D-109, JK-59) | `board/MiniMap.jsx` |
 | Mode transition | The Planning to Focus transition, with reduced-motion fallback | `focus/transition.js` |
 | Boot paint | A plain-DOM painter that draws the board from a snapshot before React mounts | `board/bootPaint.js`, `lib/bootSnapshot.js` |
 | Multiple boards | Supported (no singletons). The playground shows two boards side by side | new |

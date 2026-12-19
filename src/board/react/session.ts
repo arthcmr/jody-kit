@@ -8,7 +8,10 @@ import { createAssist, assistStep, type AssistState, type DragSnapper } from '..
 import { stopBoxes } from '../core/assist/stops';
 import { commitIntent, intentKeepsMove, resolveIntent, applyPatchOps } from '../core/intent';
 import { findDropTarget, commitDrop, looseOf, type DropCandidate, type DropHit } from '../core/drop';
-import { trackDock, applyDock, commitDock, type DockPreview, type DockWindows } from '../core/dock';
+import { trackDock, applyDock, commitDock, dockLayout, dockWidthFor, type DockPreview } from '../core/dock';
+import { dockSideZone } from '../core/hit';
+import { dockResizeStep } from '../core/resize/dockResize';
+import { areaAt, freeMembers, organizeOps } from '../core/layout/free';
 import { mergeTabs, patchOps, hostOf, tabsOf, type TabItems } from '../core/tabs';
 import {
   EDGE_MAX_DT,
@@ -29,7 +32,7 @@ import {
   type TrailSample,
 } from '../core/geometry';
 import { resizePatches, containBox, type ResizeZone, type MultiMember } from '../core/resize';
-import { boardModel, seamOf, seamSplit, type SplitSession } from '../core/splits';
+import { boardModel, dockSplit, seamOf, seamSplit, type SplitSession } from '../core/splits';
 import { groupIdsOf, patchesToOps, type PatchMap } from '../core/glue';
 import { copyInPlace, canCopy } from '../core/place';
 import { stackDropTarget } from '../core/layout';
@@ -40,7 +43,7 @@ import type { GuideLineView, Hit, Modifiers } from './runtime';
 import { autoHeightOf, placeEl, transformOf, type ItemFx } from './itemStyle';
 import { edgePanSettingsOf, glideSettingsOf } from './motionSettings';
 
-type Mode = 'move' | 'resize' | 'split' | 'band' | 'pan' | 'draw' | 'create' | 'pinch' | 'hold' | 'tap';
+type Mode = 'move' | 'resize' | 'split' | 'band' | 'pan' | 'draw' | 'create' | 'pinch' | 'hold' | 'tap' | 'dock';
 
 interface Gesture {
   mode: Mode;
@@ -68,6 +71,17 @@ interface Gesture {
   dropHit?: DropHit | null;
   dock?: DockPreview | null;
   parted?: Record<string, Box>;
+  /** D-99: the section the lead was in when the drag started (moving inside it is a plain move, no organize). */
+  startSection?: string | null;
+  /** Section each carried card was in at the start (D-99: organize only what comes in). */
+  startIn?: Map<string, string | null>;
+  /** Steps marked to part for the step drop slot (`data-step-shift="open"`). */
+  shifted?: Set<string>;
+  // docked windows (D-97, D-92): width resize from the side handle, or the seam between two stacked windows
+  dockId?: string;
+  dockZone?: 'side' | 'seam';
+  dockStart?: Box;
+  dockPatches?: Record<string, Item['dock']>;
   // resize
   zone?: ResizeZone;
   multi?: MultiMember[];
@@ -261,6 +275,14 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
   }
   const el = (id: string) => rt.elementFor(id);
 
+  // ------------------------------------------------------------------ sections (D-96, D-99, D-100)
+  /** A section: a zone drawing the section handle set (caps.handles.set 'section'). Capability, not type. */
+  const isSection = (it: Item) => c.isZone(it) && c.caps(it).handles?.set === 'section';
+  /** Sections on the board (not docked, not hidden), as they are in `list`. */
+  const sectionsIn = (list: readonly Item[]) =>
+    list.filter((it) => !it.dock && !it.hidden && isSection(it) && c.canvasOrder().includes(it.id));
+  const midOfBox = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+
   // ------------------------------------------------------------------ DOM restore
   function restoreEl(id: string) {
     const e = el(id);
@@ -311,7 +333,9 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         ? `i:${h.id}:${h.zone}:${h.corner ?? ''}`
         : h.kind === 'seam'
           ? `s:${h.a}:${h.b}`
-          : `${h.kind}:${h.id}`;
+          : h.kind === 'dock'
+            ? `d:${h.id}:${h.zone}`
+            : `${h.kind}:${h.id}`;
   function hover() {
     hoverRaf = 0;
     const e = lastMove;
@@ -320,6 +344,16 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     if (st.tool !== 'select' || space) return setSelectCursor(false);
     const p = rel(e);
     const t = e.target as Element | null;
+    // D-97: the docked windows first (their side handle, the seam between stacked ones, their body)
+    const dh = !st.touch ? dockHere(p) : null;
+    if (dh) {
+      setHov(null);
+      if (hitKey(dh) !== hitKey(st.hover) || st.phase !== 'hover') c.setState({ hover: dh, phase: 'hover' });
+      if (!st.overlay)
+        root.style.cursor =
+          dh.kind === 'dock' && dh.zone !== 'body' ? (dh.zone === 's' ? 'row-resize' : 'ew-resize') : '';
+      return setSelectCursor(false);
+    }
     let h =
       // a port dot takes its own press (KEEPS_POINTER), so nothing on the board is under it (engine.js: no handle there)
       t && (t.closest?.('[data-jk-interactive],[data-port]') || (!world.contains(t) && t !== root))
@@ -391,7 +425,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     let s = 1;
     let tilt = 0;
     if (!prefersReducedMotion() && lift.includes(id)) s *= 1 + (S().liftScale - 1) * Math.min(1, Math.max(0, st.held));
-    if ((st.intent?.kind === 'join' || st.intent?.kind === 'dock') && id in st.boxes) {
+    if (st.intent?.kind === 'join' && id in st.boxes) {
       s *= numLook('joinScale', 1);
       tilt += numLook('joinTilt', 0);
     }
@@ -449,6 +483,9 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     // a press inside the menu (the built-in panel, or an app menu rendered under the root) belongs to the menu
     const inMenu = !!t.closest?.('[data-jk-menu],[role="menu"],[role="menuitem"]');
     c.setState({ touch, pointer: p, modifiers: mods(e), ...(st.menu && !inMenu ? { menu: null } : {}) });
+    // D-97, D-92: a docked window's side handle sizes its width, the line between two stacked windows splits them.
+    // Before the board's own hit test, not on touch; the window's body keeps its own press (the dock layer).
+    if (!touch && !inMenu && e.button === 0 && !g && pointers.size === 1 && dockPress(e, p)) return;
     // layers above the world (toolbars, overlay controls) handle their own pointer
     if (t !== root && !world.contains(t) && !t.closest?.('[data-jk-part="grid"]')) return;
     const itemEl = t.closest?.('[data-jk="board-item"]') as HTMLElement | null;
@@ -585,6 +622,80 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     }
   }
 
+  /** The dock hit under `p` (screen px), when the board takes presses there (select tool, no Space, writable). */
+  function dockHere(p: Point): Hit | null {
+    const st = c.state();
+    if (st.tool !== 'select' || space || c.opts().readOnly) return null;
+    const dh = c.dockHitAt(p);
+    return dh ? { kind: 'dock', id: dh.id, zone: dh.zone } : null;
+  }
+
+  /** A press on a docked window's side handle or on the seam below it: starts the dock gesture. */
+  function dockPress(e: PointerEvent, p: Point): boolean {
+    const hit = dockHere(p);
+    if (!hit || hit.kind !== 'dock' || hit.zone === 'body') return false;
+    const w = c.dockHitWindows().find((x) => x.id === hit.id);
+    const it = c.item(hit.id);
+    if (!w || !it?.dock) return false;
+    e.stopPropagation();
+    e.preventDefault();
+    try {
+      root.setPointerCapture(e.pointerId);
+    } catch {
+      /* not a real pointer (tests) */
+    }
+    if (c.state().editing) rt.setEditing(null);
+    g = base('dock', e, p, hit, e.target as Element);
+    g.threshold = S().resizeStart;
+    g.dockId = hit.id;
+    g.dockZone = hit.zone === 's' ? 'seam' : 'side';
+    g.dockStart = w.box;
+    g.ids = [hit.id];
+    c.setState({ pressed: hit, phase: 'press' });
+    return true;
+  }
+
+  /** One move of a dock gesture: the new `dock` refs, previewed through the dock layout (`SessionState.dockLayout`). */
+  function dockStep(p: Point) {
+    const gs = g!;
+    const it = c.item(gs.dockId!);
+    if (!it?.dock || !gs.dockStart) return;
+    const delta = { x: p.x - gs.start.x, y: p.y - gs.start.y };
+    let next: Record<string, Item['dock']> = {};
+    if (gs.dockZone === 'side') {
+      const zone = dockSideZone(it.dock.side);
+      next[it.id] = dockResizeStep({
+        dock: it.dock,
+        zone,
+        start: { w: gs.dockStart.w, h: gs.dockStart.h },
+        delta,
+      });
+    } else {
+      const wins = c.dockHitWindows();
+      const a = wins.find((x) => x.id === it.id);
+      const b = a
+        ? wins.find((x) => x.side === a.side && (x.col ?? 0) === (a.col ?? 0) && (x.row ?? 0) === (a.row ?? 0) + 1)
+        : null;
+      if (!a || !b) return;
+      const model = boardModel(c.items());
+      const sp = dockSplit(model, a.id, b.id, (id) => wins.find((x) => x.id === id)?.box ?? null, 1).begin();
+      const patch = sp ? sp.apply(0, delta.y) : {};
+      next = Object.fromEntries(
+        Object.entries(patch).flatMap(([id, pt]) => (pt && 'dock' in pt ? [[id, pt.dock as Item['dock']]] : [])),
+      );
+    }
+    gs.dockPatches = next;
+    gs.ids = [...new Set([gs.dockId!, ...Object.keys(next)])];
+    const ws = c.dockWindows();
+    for (const [id, d] of Object.entries(next)) {
+      const o = c.item(id);
+      if (o && d) ws[id] = { ...ws[id]!, dock: d, w: dockWidthFor({ ...o, dock: d }, c.caps(o).dock || undefined) };
+    }
+    const v = c.cam.viewport();
+    const { rects } = dockLayout(ws, v.w, v.h);
+    c.setState({ phase: gs.dockZone === 'side' ? 'resize' : 'split', dockLayout: rects, active: gs.ids });
+  }
+
   function base(mode: Mode, e: PointerEvent, p: Point, hit: Hit | null, target: Element | null): Gesture {
     return {
       mode,
@@ -715,8 +826,18 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       if (it) gs.startItems.set(id, it);
     }
     gs.duplicate = e.altKey && canCopy(Object.fromEntries(all.map((x) => [x.id, x])), roots);
-    // a zone that is not solid turns the assist off (createAssist); a solid one keeps the safe distance (D-105)
-    gs.assist = setupAssist(gs, all);
+    // D-99: which section each carried card starts in (organize places only what comes in)
+    const secs = sectionsIn(all);
+    gs.startIn = new Map(
+      carry.map((id) => {
+        const b = gs.startBoxes.get(id);
+        return [id, b ? (areaAt(midOfBox(b), secs, carry)?.id ?? null) : null];
+      }),
+    );
+    gs.startSection = gs.startIn.get(lead.id) ?? null;
+    // a zone that is not solid turns the assist off (createAssist); a solid one keeps the safe distance (D-105). A step
+    // moved inside or out of its thread has no assist and no snap guides (Board.jsx `stepMove`)
+    gs.assist = c.isStep(lead) ? null : setupAssist(gs, all);
     gs.offset = { x: 0, y: 0 };
     gs.po = { x: 0, y: 0 };
     const h = html();
@@ -915,7 +1036,10 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     if (gs.mode === 'move') ok = !gs.noMove && beginMove(e);
     else if (gs.mode === 'resize') ok = beginResize();
     else if (gs.mode === 'split') ok = beginSplit();
-    else if (gs.mode === 'band') {
+    else if (gs.mode === 'dock') {
+      const h = html();
+      h?.classList.add('jk-dragging');
+    } else if (gs.mode === 'band') {
       c.setState({ phase: 'band' });
     } else if (gs.mode === 'create') {
       c.setState({ phase: 'press' });
@@ -945,6 +1069,8 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       }
       case 'move':
         return moveStep(e, p);
+      case 'dock':
+        return dockStep(p);
       case 'resize':
         return resizeStep(e, p);
       case 'split': {
@@ -1036,8 +1162,9 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     // no dock while the viewport has no size (not laid out yet, or a test DOM)
     const canDock =
       !gs.duplicate &&
-      gs.roots!.length === 1 &&
-      !lead.glue &&
+      (gs.roots!.length === 1 || gs.tearOff === lead.id) &&
+      // D-97: a linked card docks when it is torn off its group (Cmd-drag, or the only selected card of it)
+      (!lead.glue || gs.tearOff === lead.id) &&
       !!c.caps(lead).dock &&
       gs.ids.length === 1 &&
       v.w > 0 &&
@@ -1054,12 +1181,13 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
           pointer: p,
           viewport: v,
           canDock,
+          dockCap: (it) => c.caps(it).dock || undefined,
           dock: (ptr) => {
             const ws = windows(gs.lead!);
             const pv = trackDock(ws, gs.lead!, ptr, v.w, v.h, {}, { snap: s.dockEdge });
             gs.dock = pv;
             if (!pv) return null;
-            const r = pv.rect ?? { x: 0, y: 0, w: s.dockWidth, h: v.h };
+            const r = pv.rect ?? { x: 0, y: 0, w: dockWidthFor(lead, c.caps(lead).dock || undefined), h: v.h };
             return {
               kind: 'dock',
               side: pv.target.side,
@@ -1078,6 +1206,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     const h = html();
     h?.classList.toggle('jk-joining', intent?.kind === 'join');
     h?.classList.toggle('jk-docking', intent?.kind === 'dock');
+    heldLook(gs, intent, leadBox);
     const boxes = Object.fromEntries(c.transient);
     c.setState({
       phase: 'drag',
@@ -1095,35 +1224,112 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     edgeKick();
   }
 
+  /**
+   * The held card's look over a slot (CSS on its body, `lab-look.css`): over the dock it sits in its slot (D-92, D-95:
+   * `--jd-dock-*`, the app's DockSlot), over a task it sits in the step slot (D-95: `--jd-step-*`, html.jk-stepping), over
+   * a section it could enter it is a little smaller and tilted (D-96: `--jd-sec-*`, html.jk-sectioning). A step moved
+   * inside its own thread gets none of it (D-97).
+   */
+  function heldLook(gs: Gesture, intent: Intent | null, lb: Box) {
+    const h = html();
+    if (!h) return;
+    const css = h.style;
+    const scale = numLook('joinScale', 0.85);
+    const tilt = numLook('joinTilt', 0);
+    const snap = Math.max(0, Math.min(100, numLook('joinSnap', 100))) / 100;
+    if (intent?.kind === 'dock') {
+      // screen px: the slot is in screen space, the card's body moves in world units (divide by the zoom)
+      const cam = c.cam.get();
+      const z = cam.z || 1;
+      const r = intent.rect;
+      const cw = lb.w * z;
+      const ch = lb.h * z;
+      const room = 24;
+      const fit = Math.max(0.2, Math.min(scale, (r.w - room * 2) / cw, (r.h - room * 2) / ch));
+      const cx = cam.x + (lb.x + lb.w / 2) * z;
+      const cy = cam.y + (lb.y + lb.h / 2) * z;
+      css.setProperty('--jd-dock-x', `${(((r.x + r.w / 2 - cx) * snap) / z).toFixed(1)}px`);
+      css.setProperty('--jd-dock-y', `${(((r.y + r.h / 2 - cy) * snap) / z).toFixed(1)}px`);
+      css.setProperty('--jd-dock-s', fit.toFixed(3));
+      css.setProperty('--jd-dock-r', `${tilt}deg`);
+    }
+    const lead = c.item(gs.lead!);
+    const nest = intent?.kind === 'nest' ? intent : null;
+    const reorder = !!nest && lead?.parent?.id === nest.parentId;
+    const stepping = !!nest && !reorder;
+    h.classList.toggle('jk-stepping', stepping);
+    if (stepping) {
+      // world units; the app keeps 4 px round the card inside the 44 px step slot (Sticky.jsx DropSlot)
+      const r = nest.slot;
+      const fit = Math.max(0.2, Math.min(scale, (r.w - 8) / lb.w, (r.h - 8) / lb.h));
+      css.setProperty('--jd-step-x', `${(r.x + r.w / 2 - (lb.x + lb.w / 2)).toFixed(1)}px`);
+      css.setProperty('--jd-step-y', `${(r.y + r.h / 2 - (lb.y + lb.h / 2)).toFixed(1)}px`);
+      css.setProperty('--jd-step-s', fit.toFixed(3));
+      css.setProperty('--jd-dock-r', `${tilt}deg`);
+    }
+    shiftSteps(gs, nest);
+    // D-96: over a section the held cards could enter (not the one they started in)
+    const sec = intent?.kind === 'drop' ? c.item(intent.targetId) : null;
+    const sectioning = !!sec && isSection(sec) && sec.id !== gs.startSection;
+    h.classList.toggle('jk-sectioning', sectioning);
+    if (sectioning) {
+      css.setProperty('--jd-sec-s', String(scale));
+      css.setProperty('--jd-sec-r', `${tilt}deg`);
+    }
+  }
+
+  /** D-95: the steps from the drop slot down part one place (`data-step-shift="open"`), and slide back when it closes. */
+  function shiftSteps(gs: Gesture, nest: Extract<Intent, { kind: 'nest' }> | null) {
+    const next = new Set<string>();
+    if (nest) {
+      const kids = c
+        .childrenOf(nest.parentId)
+        .filter((k) => !gs.ids.includes(k.id))
+        .sort((a, b) => (a.parent?.order ?? 0) - (b.parent?.order ?? 0));
+      for (const k of kids.slice(nest.index)) next.add(k.id);
+    }
+    const prev = gs.shifted ?? new Set<string>();
+    for (const id of next) el(id)?.setAttribute('data-step-shift', 'open');
+    for (const id of prev) if (!next.has(id)) closeShift(id);
+    gs.shifted = next;
+  }
+  function closeShift(id: string) {
+    const x = el(id);
+    if (!x) return;
+    x.setAttribute('data-step-shift', 'closed');
+    const t = setTimeout(() => {
+      settleTimers.delete(t);
+      if (x.getAttribute('data-step-shift') === 'closed') x.removeAttribute('data-step-shift');
+    }, 180);
+    settleTimers.add(t);
+  }
+
   const movedItems = (_gs?: Gesture): Item[] =>
     c.items().map((it) => {
       const b = c.transient.get(it.id);
       return b ? { ...it, x: b.x, y: b.y } : it;
     });
 
-  const windows = (extra: string): DockWindows => {
-    const out: DockWindows = {};
-    for (const it of c.items()) {
-      if (!it.dock && it.id !== extra) continue;
-      const d = c.caps(it).dock;
-      out[it.id] = { id: it.id, w: it.dock?.w ?? (d ? d.width : it.w), fold: it.fold, dock: it.dock };
-    }
-    return out;
-  };
+  const windows = (extra: string) => c.dockWindows(extra);
+
+  /** The drop target of `it`: its own `caps.drop`, or the step target of a stack parent (`nest.layout 'stack'`). */
+  function targetOf(it: Item) {
+    const cp = c.caps(it);
+    if (cp.drop) return cp.drop;
+    const spec = cp.nest;
+    return spec && spec.layout === 'stack' ? stackDropTarget({ accepts: (ch) => specAccepts(spec, ch) }) : undefined;
+  }
 
   function containerAt(gs: Gesture, moved: Item[], mid: Point): Extract<Intent, { kind: 'drop' | 'nest' }> | null {
     const carried = new Set(gs.ids);
     const cands: DropCandidate[] = [];
     for (const id of c.canvasOrder()) {
-      if (carried.has(id)) continue;
+      // D-99: moving inside the section it started in is a plain move (it does not light the section up)
+      if (carried.has(id) || id === gs.startSection) continue;
       const it = moved.find((m) => m.id === id);
       if (!it) continue;
-      const cp = c.caps(it);
-      if (cp.drop) cands.push({ item: it, target: cp.drop });
-      else if (cp.nest && cp.nest.layout === 'stack') {
-        const spec = cp.nest;
-        cands.push({ item: it, target: stackDropTarget({ accepts: (ch) => specAccepts(spec, ch) }) });
-      }
+      const t = targetOf(it);
+      if (t) cands.push({ item: it, target: t });
     }
     if (!cands.length) {
       gs.dropHit = null;
@@ -1309,6 +1515,15 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       case 'split':
         commitPatches(gs);
         break;
+      case 'dock': {
+        const ops: Op[] = Object.entries(gs.dockPatches ?? {}).map(([id, dock]) => ({
+          op: 'patch',
+          id,
+          set: { dock },
+        }));
+        if (ops.length) c.commit(ops, c.opts().labels.resize, 'step');
+        break;
+      }
       case 'pan': {
         if (!gs.moved && (c.state().tool === 'pan' || gs.panClick)) rt.clearSelection();
         // D-109: with a mouse the board glides on after a pan (not on touch, not under reduced motion)
@@ -1345,6 +1560,10 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       else if (!e.shiftKey && st.selection.length) rt.clearSelection();
       return;
     }
+    if (gs.mode === 'dock' && gs.dockId) {
+      rt.select([gs.dockId]);
+      return;
+    }
     if (gs.mode === 'create') commitCreate(gs, false);
     if (gs.mode === 'resize') {
       const id = gs.lead;
@@ -1377,7 +1596,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     let selectAfter: string[] | null = null;
     if (gs.duplicate) {
       const map = Object.fromEntries(c.items().map((x) => [x.id, x]));
-      const res = copyInPlace(map, gs.roots!, () => c.newId('copy'));
+      const res = copyInPlace(map, gs.roots!, () => c.newId('copy'), Date.now(), c.isStep);
       ops = res.ops.map((op) =>
         op.op === 'add'
           ? { ...op, item: { ...op.item, x: Math.round(op.item.x + off.x), y: Math.round(op.item.y + off.y) } }
@@ -1396,7 +1615,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         ctxFor: (t: Item) => c.dropCtx(t),
         targetFor: (id: string) => {
           const it = c.item(id);
-          return it ? c.caps(it).drop : undefined;
+          return it ? targetOf(it) : undefined;
         },
       };
       const intentOps = commitIntent(intent, {
@@ -1406,15 +1625,15 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         settings: s,
         tearOff: !!gs.tearOff,
         canLink: (it) => !!c.caps(it).link,
-        dockOps: (it) => {
+        dockCap: (it) => c.caps(it).dock || undefined,
+        dockOps: (it, list) => {
           const pv = gs.dock;
           const ws = windows(gs.lead!);
           const t = pv ? pv.target : { side: it.side, col: it.col, row: it.row, newCol: true };
-          const map = Object.fromEntries(c.items().map((x) => [x.id, x]));
-          return commitDock(map, applyDock(ws, gs.lead!, t), {
-            width: (x) => (c.caps(x).dock ? (c.caps(x).dock as { width: number }).width : undefined),
-            view: (x) => (c.caps(x).dock ? (c.caps(x).dock as { view?: string }).view : undefined),
-          });
+          // the items as the intent sees them (a torn-off card has already left its group)
+          const map = Object.fromEntries(list.map((x) => [x.id, x]));
+          // D-97: commitDock also takes a linked card out of its group (ops in this same transaction)
+          return commitDock(map, applyDock(ws, gs.lead!, t), c.dockOpts);
         },
         dropOps: () => commitDrop(dragged, at, gs.dropHit ?? null, dropOpts),
         nestOps: () => commitDrop(dragged, at, gs.dropHit ?? null, dropOpts),
@@ -1444,12 +1663,58 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
                     ? L.unlinkCards
                     : L.move;
     }
-    settle(gs.ids);
+    // D-96, D-99, D-100: what comes into a section from outside it (or is a fresh copy) takes its place there, in this
+    // same transaction; the cards glide there with the settle
+    const org = organizeDrop(gs, ops, intent, selectAfter);
+    ops.push(...org);
+    const placed = org.flatMap((o) => (o.op === 'patch' && el(o.id) ? [o.id] : []));
+    settle([...new Set([...gs.ids, ...placed])]);
     c.transient.clear();
     c.commit(ops, label, 'step');
-    for (const id of gs.ids) restoreEl(id);
+    for (const id of new Set([...gs.ids, ...placed])) restoreEl(id);
     if (selectAfter) rt.select(selectAfter);
     else if (intent?.kind === 'dock' || intent?.kind === 'tab') rt.select(intent.kind === 'tab' ? [intent.hostId] : []);
+  }
+
+  /**
+   * Organize on drop (`settings.look.organizeOnDrop`, on by default): the cards whose middle ends inside a section they
+   * were not in when the drag started (or fresh copies) take the first free place there (`organizeOps`). Cards already
+   * inside move freely; a section that is itself carried is left out; a join, dock, step or other drop places the card
+   * its own way.
+   */
+  function organizeDrop(gs: Gesture, ops: readonly Op[], intent: Intent | null, copies: string[] | null): Op[] {
+    if (S().look.organizeOnDrop === false) return [];
+    if (intent && intent.kind !== 'unlink' && intent.kind !== 'drop') return [];
+    if (intent?.kind === 'drop') {
+      const t = c.item(intent.targetId);
+      if (!t || !isSection(t)) return [];
+    }
+    const added = ops.flatMap((o) => (o.op === 'add' ? [o.item] : []));
+    const after = [...applyPatchOps(c.items(), ops), ...added];
+    const byId = new Map(after.map((o) => [o.id, o]));
+    const carried = new Set(gs.ids);
+    const ids = copies ?? gs.ids;
+    const secs = sectionsIn(after.filter((o) => !carried.has(o.id)));
+    const incoming = new Map<string, Item[]>();
+    for (const id of ids) {
+      const it = byId.get(id);
+      if (!it || it.dock || isSection(it)) continue;
+      const sec = areaAt(midOfBox(it), secs, ids);
+      if (!sec || (!copies && gs.startIn?.get(id) === sec.id)) continue;
+      const list = incoming.get(sec.id) ?? [];
+      list.push(it);
+      incoming.set(sec.id, list);
+    }
+    const out: Op[] = [];
+    for (const [sid, list] of incoming) {
+      const sec = byId.get(sid)!;
+      const fresh = new Set(list.map((o) => o.id));
+      const newItems = freeMembers(sec, list);
+      if (!newItems.length) continue;
+      const existing = freeMembers(sec, after).filter((o) => !fresh.has(o.id));
+      out.push(...organizeOps(sec, newItems, existing, { holds: (o) => !!c.caps(o).solid }));
+    }
+    return out;
   }
 
   function commitPatches(gs: Gesture) {
@@ -1519,9 +1784,11 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     const gs = g;
     g = null;
     stopEdge();
+    // a dock gesture's ids are docked windows: the dock layer places those, not the wrapper rules below
+    const own = gs && gs.mode !== 'dock' ? gs.ids : [];
     if (gs) {
       if (gs.timer) clearTimeout(gs.timer);
-      for (const id of gs.ids) {
+      for (const id of own) {
         const x = el(id);
         x?.removeAttribute('data-lifted');
         x?.removeAttribute('data-held');
@@ -1540,8 +1807,9 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       }
     }
     c.transient.clear();
+    if (gs?.shifted) for (const id of gs.shifted) closeShift(id);
     const h = html();
-    h?.classList.remove('jk-dragging', 'jk-joining', 'jk-docking');
+    h?.classList.remove('jk-dragging', 'jk-joining', 'jk-docking', 'jk-stepping', 'jk-sectioning');
     root.removeAttribute('data-panning');
     animateHeld(0);
     c.setState({
@@ -1558,7 +1826,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       active: [],
     });
     // drop the lift / join look: back to the plain rest transform (the gesture's ids are not transient any more)
-    if (gs) paintFx([...new Set([...gs.ids, ...(gs.lead ? [gs.lead] : [])])]);
+    if (gs) paintFx([...new Set([...own, ...(gs.lead ? [gs.lead] : [])])]);
     emit(null);
   }
 
@@ -1566,7 +1834,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
   function cancel() {
     if (!g) return;
     const gs = g;
-    for (const id of new Set([...gs.ids, ...c.transient.keys()])) restoreEl(id);
+    for (const id of new Set([...(gs.mode === 'dock' ? [] : gs.ids), ...c.transient.keys()])) restoreEl(id);
     c.transient.clear();
     end();
   }

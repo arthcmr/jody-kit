@@ -330,3 +330,40 @@ describe('keymap', () => {
     ).toBe('nudgeLeftFar');
   });
 });
+
+describe('dock actions (C2, D-94, D-97)', () => {
+  const mount = (items: Item[]) => {
+    const store = createMemoryStore(items);
+    const ref = createRef<BoardRuntime>();
+    render(<Board ref={ref} store={store} widgets={widgets} defaultCamera={CAM} />);
+    return { store, rt: () => ref.current! };
+  };
+  it('Dock left / right write the width through dockWidthFor (a card at its own width, clamped)', () => {
+    const { store, rt } = mount([mk('a', 0, 0, { w: 900 }), mk('b', 0, 300, { w: 100 })]);
+    act(() => rt().dock('a', 'left'));
+    act(() => rt().dock('b', 'left'));
+    expect(store.getItem('a')!.dock).toMatchObject({ side: 'left', col: 0, row: 0, w: 480 });
+    expect(store.getItem('b')!.dock).toMatchObject({ side: 'left', col: 0, row: 1, w: 280 });
+  });
+  it('makes no third column: once two columns are docked a side without one takes nothing', () => {
+    const { store, rt } = mount([
+      mk('d1', 0, 0, { dock: { side: 'left', col: 0, row: 0, w: 300 } }),
+      mk('d2', 0, 0, { dock: { side: 'left', col: 1, row: 0, w: 300 } }),
+      mk('a', 0, 0),
+    ]);
+    act(() => rt().dock('a', 'right'));
+    expect(store.getItem('a')!.dock).toBeUndefined();
+    act(() => rt().dock('a', 'left'));
+    expect(store.getItem('a')!.dock).toMatchObject({ side: 'left', col: 0, row: 1 });
+  });
+  it('undock lands at the nearest free spot to the point it is given, never on a card', () => {
+    const { store, rt } = mount([
+      mk('c', 400, 300, { w: 200, h: 200 }),
+      mk('d', 0, 0, { w: 200, h: 200, dock: { side: 'right', col: 0, row: 0, w: 300 } }),
+    ]);
+    act(() => rt().undock('d', { x: 500, y: 400 }));
+    const d = store.getItem('d')!;
+    expect(d.dock).toBeUndefined();
+    expect(d.x + d.w <= 400 || d.x >= 600 || d.y + d.h <= 300 || d.y >= 500).toBe(true);
+  });
+});

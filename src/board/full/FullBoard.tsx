@@ -2,6 +2,7 @@
 // (context menu, selection bar, edges, zoom controls, dock sidebars, and the mini map when asked), plus the providers the widgets read
 // (cards host, Links services, container view, clock). Each piece can be switched off by prop. Apps that want a
 // leaner board compose the same pieces from jody-kit/board, jody-kit/board/handles and friends.
+import { createPortal } from 'react-dom';
 import {
   forwardRef,
   useImperativeHandle,
@@ -11,8 +12,11 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import type { MenuEntry } from '../core/types';
+import type { Item, MenuEntry, Op } from '../core/types';
+import { freeMembers, tidyAreaOps } from '../core/layout/free';
 import { Board, type BoardProps } from '../react/Board';
+import { useBoardState, useCamera, useController, useSelection } from '../react/context';
+import { useStoreVersion } from '../react/chrome/hooks';
 import type { AnyWidgetDef } from '../react/defs';
 import type { BoardRuntime } from '../react/runtime';
 import {
@@ -26,8 +30,11 @@ import { SelectionBar, type SelectionBarProps } from '../react/chrome/SelectionB
 import { ZoomControls, type ZoomControlsProps } from '../react/chrome/ZoomControls';
 import { HandlesOverlay } from '../handles/HandlesOverlay';
 import { ContainerViewProvider } from '../../items/containers/context';
+import { SectionBar } from '../../items/containers/SectionBar';
+import type { SectionData } from '../../items/containers/types';
 import { LinkSetProvider, type LinkSetServices } from '../../items/containers/LinkSetServices';
 import { EdgeLayer } from '../../items/media/EdgeLayer';
+import { DropSlot } from '../../items/notes/DropSlot';
 import { StickyBar } from '../../items/notes/StickyBar';
 import { stickyBarFor } from '../../items/notes/stickyBarFor';
 import { CardsHostProvider, type CardsHost } from '../../widgets/cards/host';
@@ -141,13 +148,90 @@ export function OverlaysBoardMenu({ entries, heading, client, close }: BoardMenu
   );
 }
 
-/** The selection bar with the notes StickyBar for a single sticky. */
-const stickyBarRender: SelectionBarProps['render'] = ({ api }) =>
+/** The selection bar: the notes StickyBar for a single sticky; none for a single section (it has its SectionBar). */
+const barRender: SelectionBarProps['render'] = ({ api, runtime }) =>
   api && api.item.type === 'sticky' ? (
     <StickyBar {...stickyBarFor(api as unknown as Parameters<typeof stickyBarFor>[0])} />
-  ) : undefined;
+  ) : api && runtime.capsOf(api.item).handles?.set === 'section' ? null : undefined;
 
-/** Feeds container items the drag intent and the zoom (in steps of 0.05, so a smooth zoom does not re-render them). */
+/** Undo labels of the section bar's changes. */
+const SECTION_TXN = { change: 'Section', tidy: 'Tidy section' };
+
+/**
+ * The SectionBar above the one selected section (overlays/OnDemand.jsx, D-99): anchored at the screen point of the
+ * section's top middle, so it sits above it (pinned under the top bar when that is off screen). Hidden during a gesture,
+ * while the section's name is edited and on a read-only board.
+ */
+export function SectionBarLayer() {
+  const c = useController();
+  const rt = c.rt;
+  const sel = useSelection();
+  const cam = useCamera();
+  useStoreVersion(rt);
+  const busy = useBoardState((s) => (s.phase !== 'idle' && s.phase !== 'hover') || !!s.editing);
+  const it = sel.length === 1 ? rt.store.getItem(sel[0]!) : undefined;
+  if (!it || it.dock || busy || c.opts().readOnly || rt.capsOf(it).handles?.set !== 'section') return null;
+  const b = rt.boxOf(it.id);
+  if (!b) return null;
+  const rr = rt.root?.getBoundingClientRect();
+  const anchor = {
+    x: (rr?.left ?? 0) + cam.x + (b.x + b.w / 2) * cam.z,
+    y: (rr?.top ?? 0) + cam.y + b.y * cam.z,
+  };
+  const id = it.id;
+  const api = rt.apiFor(it);
+  const write = (ops: Op[], label: string, merge = false) =>
+    rt.apply({ ops, label, undo: merge ? 'merge' : 'step', source: 'user' });
+  const all = (): Item[] => rt.store.getOrder().flatMap((k) => rt.store.getItem(k) ?? []);
+  return (
+    <SectionBar
+      anchor={anchor}
+      value={it.data as Pick<SectionData, 'stroke' | 'fill' | 'brain'>}
+      locked={!!it.locked}
+      onChange={({ locked, ...data }, live) =>
+        write(
+          [{ op: 'patch', id, set: locked === undefined ? {} : { locked: locked || undefined }, data }],
+          SECTION_TXN.change,
+          live,
+        )
+      }
+      onRename={() => api.setEditing(true)}
+      onTidy={() => write(tidyAreaOps(it, freeMembers(it, all())), SECTION_TXN.tidy)}
+      onDelete={() => rt.remove([id])}
+    />
+  );
+}
+
+/**
+ * D-95, D-97: where a note dragged onto a task lands as its step, drawn in the world under the held card
+ * (`DropSlot`). Moving a step inside its own thread draws an empty slot (`reorder`); the session parts the steps.
+ */
+export function StepSlotLayer() {
+  const c = useController();
+  const nest = useBoardState((s) => (s.intent?.kind === 'nest' ? s.intent : null));
+  const lead = useBoardState((s) => s.active?.[0] ?? null);
+  const world = c.rt.root?.querySelector<HTMLElement>('[data-jk-part="world"]');
+  if (!nest || !world) return null;
+  const reorder = !!lead && c.rt.store.getItem(lead)?.parent?.id === nest.parentId;
+  return createPortal(
+    <div
+      data-jk-part="step-slot"
+      aria-hidden
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        pointerEvents: 'none',
+        zIndex: 'calc(var(--z-carried, 5600) - 1)' as unknown as number,
+      }}
+    >
+      <DropSlot rect={nest.slot} index={nest.index} reorder={reorder} />
+    </div>,
+    world,
+  );
+}
+
+/** Feeds container items the drag intent, the zoom (in steps of 0.05), the live camera, the selection and the look. */
 function ContainerBridge({
   runtime,
   today,
@@ -162,15 +246,26 @@ function ContainerBridge({
     () => runtime?.getState().intent ?? null,
     () => null,
   );
+  const selection = useSyncExternalStore(
+    (l) => (runtime ? runtime.subscribe(l) : () => {}),
+    () => runtime?.getState().selection ?? NO_IDS,
+    () => NO_IDS,
+  );
   const zoom = useSyncExternalStore(
     (l) => (runtime ? runtime.camera.subscribe(l) : () => {}),
     () => (runtime ? Math.round(runtime.camera.get().z * 20) / 20 : 1),
     () => 1,
   );
-  const value = useMemo(() => ({ intent, zoom, today }), [intent, zoom, today]);
+  const look = runtime?.settings.look;
+  const camera = runtime?.camera;
+  const value = useMemo(
+    () => ({ intent, zoom, today, look, camera, selection }),
+    [intent, zoom, today, look, camera, selection],
+  );
   return <ContainerViewProvider value={value}>{children}</ContainerViewProvider>;
 }
 
+const NO_IDS: readonly string[] = [];
 const NO_HOST: CardsHost = {};
 const NO_SERVICES: LinkSetServices = {};
 const realClock: Clock = () => Date.now();
@@ -204,16 +299,19 @@ export const FullBoard = forwardRef<FullBoardHandle, FullBoardProps>(function Fu
   const [runtime, setRuntime] = useState<BoardRuntime | null>(null);
   const nowRef = useRef(now);
   nowRef.current = now;
+  const today = todayIn ?? dayOf(now(), timeZone);
+  const todayRef = useRef(today);
+  todayRef.current = today;
   // made once per board (row ids and handlers are per board); `widgets` replaces it
   const [ownWidgets] = useState(() =>
     createAllWidgets({
       ...widgetOptions,
       data: { now: () => nowRef.current(), timeZone, locale, ...widgetOptions?.data },
+      today: () => todayRef.current,
     }),
   );
   const widgets = widgetsIn ?? ownWidgets;
   useImperativeHandle(ref, () => ({ runtime }), [runtime]);
-  const today = todayIn ?? dayOf(now(), timeZone);
 
   const menuEl =
     menu === false ? null : menu === 'panel' ? (
@@ -244,8 +342,10 @@ export const FullBoard = forwardRef<FullBoardHandle, FullBoardProps>(function Fu
               }}
             >
               {edgeP && <EdgesLayer render={(p) => <EdgeLayer {...p} />} {...edgeP} />}
+              <StepSlotLayer />
               {dockP && <DockLayer {...dockP} />}
-              {bar && <SelectionBar render={stickyBarRender} {...bar} />}
+              {bar && <SelectionBar render={barRender} {...bar} />}
+              {bar && <SectionBarLayer />}
               {map && <MiniMap {...map} />}
               {zoomP && <ZoomControls {...zoomP} />}
               {menuEl}

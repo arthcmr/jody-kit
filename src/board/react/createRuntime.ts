@@ -28,8 +28,30 @@ import { joinOps } from '../core/glue/join';
 import { groupIdsOf } from '../core/glue/graph';
 import { applyPatchOps } from '../core/intent';
 import { activeTab, hostOf, type TabItems } from '../core/tabs';
-import { applyDock, commitDock, dockLayout, undock as undockPlaces, type DockWindows } from '../core/dock';
-import { MIME, clipText, decodeClip, encodeClip, gather, pasteClip } from '../core/place';
+import {
+  applyDock,
+  commitDock,
+  DOCK,
+  dockColumnCount,
+  dockLayout,
+  dockWidthFor,
+  floatOps,
+  type CommitDockOpts,
+  type DockWindows,
+} from '../core/dock';
+import { dockHitTest, type DockHit, type DockHitWindow } from '../core/hit';
+import { stackLayoutOps } from '../core/layout/stack';
+import {
+  MIME,
+  clipText,
+  decodeClip,
+  emptyPasteState,
+  encodeClip,
+  gather,
+  pasteClip,
+  type IsStep,
+  type PasteState,
+} from '../core/place';
 import { PORTS, portAt, portsVisible, type PortSpot } from '../core/edges/ports';
 import {
   carryIds,
@@ -103,6 +125,16 @@ export interface Internals {
   committing(): boolean;
   emitGesture(frame: GestureFrame | null): void;
   hitAt(p: Point, opts?: { touch?: boolean }): Hit | null;
+  /** The docked windows (and `extra`, a card about to dock) for the dock solver, each at its `dockWidthFor` width. */
+  dockWindows(extra?: string): DockWindows;
+  /** Ops options for `commitDock` / `floatOps`: the `dock` capability of each item. */
+  dockOpts: CommitDockOpts;
+  /** The docked windows in screen px (board-root space), for `dockHitTest`. */
+  dockHitWindows(): DockHitWindow[];
+  /** What screen point `p` hits on the docked windows (side handle, seam, body), or null. Not on touch. */
+  dockHitAt(p: Point): DockHit | null;
+  /** Whether `o` is a step: its parent lays its children out as a stack (`nest.layout === 'stack'`). */
+  isStep: IsStep;
   /**
    * D-96: the innermost zone (caps.zone: section, template, Links, calendar, matrix) under world point `w`, the
    * smallest when several overlap, or null. Docked and hidden items do not count.
@@ -428,27 +460,58 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
     return cam.screenToWorld({ x: (v.w || 800) / 2, y: (v.h || 600) / 2 });
   };
 
+  const dockCap = (it: Item) => caps(it).dock || undefined;
   const docWindows = (extra?: string): DockWindows => {
     const out: DockWindows = {};
     for (const it of items()) {
       if (!it.dock && it.id !== extra) continue;
-      const d = caps(it).dock;
-      out[it.id] = { id: it.id, w: it.dock?.w ?? (d ? d.width : it.w), fold: it.fold, dock: it.dock };
+      out[it.id] = { id: it.id, w: dockWidthFor(it, dockCap(it)), fold: it.fold, dock: it.dock };
     }
     return out;
   };
-  const dockOpts = {
-    width: (it: Item) => {
-      const d = caps(it).dock;
-      return d ? d.width : undefined;
-    },
-    view: (it: Item) => {
-      const d = caps(it).dock;
-      return d ? d.view : undefined;
-    },
+  const dockOpts: CommitDockOpts = { cap: dockCap };
+  /** What is on the board for a float's free spot: not docked, not hidden, not `skip`. */
+  const boardBoxes = (skip?: string) =>
+    items().filter((x) => !x.dock && !x.hidden && x.id !== skip && canvasOrder().includes(x.id));
+
+  const isStep: IsStep = (x) => {
+    if (!x.parent) return false;
+    const p = item(x.parent.id);
+    return !!p && specOf(p)?.layout === 'stack';
   };
 
+  // D-95: paste memory for steps pasted back into their thread, one per board (never module state)
+  let pasteState: PasteState = emptyPasteState();
+
   let pointerWorld: Point | null = null;
+
+  /**
+   * The docked windows a dock layer draws as sidebars, in screen px relative to the board root: the window's own
+   * element where it has a size, else the dock layout's rect. Windows not drawn as sidebars (none mounted, or bottom
+   * sheets) take no pointer.
+   */
+  const dockHitWindows = (): DockHitWindow[] => {
+    if (!root) return [];
+    const docked = items().filter((x) => x.dock);
+    if (!docked.length) return [];
+    const v = cam.viewport();
+    const { rects } = dockLayout(docWindows(), v.w, v.h);
+    const rr = root.getBoundingClientRect();
+    const out: DockHitWindow[] = [];
+    for (const it of docked) {
+      const esc = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(it.id) : it.id.replace(/["\\]/g, '\\$&');
+      const el = root.querySelector<HTMLElement>(
+        `[data-jk="dock-layer"][data-mode="sidebars"] [data-jk="docked"][data-id="${esc}"]`,
+      );
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const box =
+        r.width && r.height ? { x: r.left - rr.left, y: r.top - rr.top, w: r.width, h: r.height } : rects[it.id];
+      if (!box) continue;
+      out.push({ id: it.id, box, side: it.dock!.side, col: it.dock!.col, row: it.dock!.row });
+    }
+    return out;
+  };
 
   // ------------------------------------------------------------------ hit test
   // The hit bands come from the zoom keyframes, as the overlay's drawing does (engine.js `TA()`): resolved once per look.
@@ -669,17 +732,23 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
     const it = item(id);
     if (!writable() || !it || !caps(it).dock) return;
     const ws = docWindows(id);
-    const cols = Object.values(ws).filter((w) => w.id !== id && w.dock?.side === side);
+    const others = Object.fromEntries(Object.entries(ws).filter(([k]) => k !== id));
+    const cols = Object.values(others).filter((w) => w.dock?.side === side);
     const col0 = cols.filter((w) => (w.dock?.col ?? 0) === 0);
+    // D-94: no new column once there are DOCK.maxCols (both sides together)
+    if (!col0.length && dockColumnCount(others) >= DOCK.maxCols) return;
     const t = col0.length ? { side, col: 0, row: col0.length, newCol: false } : { side, col: 0, newCol: true };
     userTxn(commitDock(itemMap(), applyDock(ws, id, t), dockOpts), o.labels.dock);
   };
 
+  /**
+   * D-97: a docked window back on the board (the Float action, or a window dragged out and dropped at world point `at`):
+   * the dock closes its gap and the card lands at the nearest spot to `at` where it covers nothing (`floatOps`).
+   */
   const undock = (id: string, at?: Point) => {
     const it = item(id);
     if (!writable() || !it?.dock) return;
-    const ops = commitDock(itemMap(), undockPlaces(docWindows(), id), dockOpts);
-    if (at) ops.push({ op: 'patch', id, set: { x: Math.round(at.x - it.w / 2), y: Math.round(at.y - 24) } });
+    const ops = floatOps(itemMap(), docWindows(), id, { ...dockOpts, at: at ?? null, others: boardBoxes(id) });
     userTxn(ops, o.labels.float);
   };
 
@@ -715,6 +784,30 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
     void o.callbacks.writeClipboard?.({ text: clipText(payload), data, mime: MIME });
   };
 
+  /** D-95: after a paste put steps back into their threads, the stack layout re-numbers and places each thread. */
+  const threadOps = (ops: readonly Op[], threads: readonly string[]): Op[] => {
+    if (!threads.length) return [];
+    const added = ops.flatMap((x) => (x.op === 'add' ? [x.item] : []));
+    const all = [...items(), ...added];
+    const out: Op[] = [];
+    for (const id of threads) {
+      const parent = all.find((x) => x.id === id);
+      if (!parent) continue;
+      const kids = all
+        .filter((x) => x.parent?.id === id)
+        .sort((a, b) => (a.parent!.order ?? 0) - (b.parent!.order ?? 0));
+      const layout = stackLayoutOps(parent, kids);
+      // a pasted step's own add carries its slot: fold its layout patch into the add
+      for (const op of layout) {
+        if (op.op !== 'patch') continue;
+        const add = added.find((a) => a.id === op.id);
+        if (add) Object.assign(add, op.set);
+        else out.push(op);
+      }
+    }
+    return out;
+  };
+
   const paste = (at?: Point) => {
     if (!writable()) return;
     const place = (raw: string | null | undefined) => {
@@ -725,8 +818,16 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
         newId: () => newId('paste'),
         others: items().filter((x) => !x.dock),
         safe: o.settings.safeGap,
+        isStep,
+        // D-94: a copied step goes back into its thread while that thread is here (on the board, not docked)
+        here: (id) => {
+          const x = item(id);
+          return x && !x.hidden && !x.dock ? x : undefined;
+        },
+        state: pasteState,
       });
-      userTxn(res.ops, o.labels.paste);
+      pasteState = res.state;
+      userTxn([...res.ops, ...threadOps(res.ops, res.threads)], o.labels.paste);
       select(res.top);
     };
     const read = o.callbacks.readClipboard?.();
@@ -1070,6 +1171,14 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
       o.callbacks.onGesture?.(frame);
     },
     hitAt,
+    dockWindows: docWindows,
+    dockOpts,
+    dockHitWindows,
+    dockHitAt: (p) => {
+      const ws = dockHitWindows();
+      return ws.length ? dockHitTest(p, ws, hitBandsAt(cam.get().z, cursorLook(), 0)) : null;
+    },
+    isStep,
     zoneAt,
     portsOn: 0,
     portSpotAt,

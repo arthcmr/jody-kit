@@ -6,6 +6,7 @@
 import type { Box, DropCtx, DropPreview, DropTarget, Item, NestSpec, Op, Point, Rollup } from '../types';
 import { OpList, boxOf, byOrder, cleanRef, writeRef } from './rect';
 import { insertionLineVertical } from './sortable';
+import { mainNoteOps } from '../place/clip';
 
 /** stepsCore.js:7-9. */
 export const MAIN = { w: 160, h: 112 } as const;
@@ -236,10 +237,14 @@ export function stackAdoptOps(
   return list.ops();
 }
 
-/** A step dragged away becomes a card of its own (steps.js `undock`): ref cleared, the column closes up. */
+/**
+ * A step dragged away becomes a card of its own (steps.js `undock`): ref cleared, the column closes up. D-94: it is a
+ * normal note again (`mainNoteOps`: main sticky size, not small, not folded).
+ */
 export function stackOutOps(parent: Item, item: Item, ctx: Pick<DropCtx, 'childrenOf'>): Op[] {
   const list = new OpList();
   writeRef(list, item, null);
+  for (const op of mainNoteOps(item)) if (op.op === 'patch') list.patch(op.id, op.set, op.data);
   list.push(
     ...stackLayoutOps(
       parent,

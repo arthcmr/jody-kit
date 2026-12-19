@@ -560,3 +560,300 @@ describe('motion settings', () => {
     });
   });
 });
+
+// ------------------------------------------------------------------ part 2 of the sync: dock, sections, steps, clipboard
+
+const DockSection = defineWidget({
+  type: 'area',
+  title: 'Section',
+  render: () => <div data-jk-part="grip-strip" data-grip-strip="" style={{ height: 40 }} />,
+  caps: zone({
+    min: { w: 160, h: 120 },
+    handles: { set: 'section' },
+    nest: { accepts: () => true, layout: 'free', carry: true, geometric: true },
+    drop: {
+      accepts: (d, ctx) => d.every((x) => x.id !== ctx.target.id),
+      over: (_d, _at, ctx) => ({ rect: { x: ctx.target.x, y: ctx.target.y, w: ctx.target.w, h: ctx.target.h } }),
+      drop: () => [],
+    },
+  }),
+});
+const Wide = defineWidget({
+  type: 'links',
+  title: 'Links',
+  render: () => <div />,
+  caps: card({ min: { w: 40, h: 40 }, dock: { width: 420 } }),
+});
+const widgets2 = [...widgets, DockSection, Wide];
+
+/** A board with a sidebars dock layer standing in for the full one (the session reads `[data-jk="docked"]`). */
+function setupDock(items: Item[], props: Partial<React.ComponentProps<typeof Board>> = {}) {
+  const docked = items.filter((it) => it.dock);
+  const store = createMemoryStore(items);
+  const ref = createRef<BoardRuntime>();
+  const u = render(
+    <Board ref={ref} store={store} widgets={widgets2} defaultCamera={{ x: 0, y: 0, z: 1 }} {...props}>
+      <div data-jk="dock-layer" data-mode="sidebars">
+        {docked.map((it) => (
+          <section key={it.id} data-jk="docked" data-id={it.id} />
+        ))}
+      </div>
+    </Board>,
+  );
+  const root = u.container.querySelector('[data-jk="board"]') as HTMLElement;
+  Object.defineProperty(root, 'clientWidth', { value: 800, configurable: true });
+  Object.defineProperty(root, 'clientHeight', { value: 600, configurable: true });
+  const elOf = (id: string) => root.querySelector(`[data-jk="board-item"][data-id="${id}"]`) as HTMLElement;
+  return { store, ref, root, elOf, ...u };
+}
+const html = () => document.documentElement;
+
+describe('docking (C2, D-94, D-95, D-97)', () => {
+  it('a card docks at its own width clamped to 280..480, a type with a declared width at that width', () => {
+    const { root, store } = setupDock([mk('a', 100, 100), mk('l', 100, 400, { type: 'links' })]);
+    ptr(root, 'pointerDown', 150, 150);
+    ptr(root, 'pointerMove', 400, 300);
+    ptr(root, 'pointerMove', 790, 300);
+    expect(html().classList.contains('jk-docking')).toBe(true);
+    ptr(root, 'pointerUp', 790, 300);
+    expect(store.getItem('a')!.dock).toMatchObject({ side: 'right', col: 0, row: 0, w: 280 });
+    expect(html().classList.contains('jk-docking')).toBe(false);
+    ptr(root, 'pointerDown', 150, 450);
+    ptr(root, 'pointerMove', 400, 300);
+    ptr(root, 'pointerMove', 5, 300);
+    ptr(root, 'pointerUp', 5, 300);
+    expect(store.getItem('l')!.dock).toMatchObject({ side: 'left', w: 420 });
+  });
+
+  it('over the dock the held card sits in its slot: fits with 24 px to spare, at most joinScale, at least 0.2', () => {
+    const { root } = setupDock([mk('a', 100, 100, { w: 600, h: 500 })]);
+    ptr(root, 'pointerDown', 150, 150);
+    ptr(root, 'pointerMove', 400, 300);
+    ptr(root, 'pointerMove', 790, 300);
+    const s = Number(html().style.getPropertyValue('--jd-dock-s'));
+    // a 600 px card docks 480 wide: (480 - 48) / 600, under joinScale
+    expect(s).toBeCloseTo(432 / 600, 2);
+    expect(html().style.getPropertyValue('--jd-dock-x')).not.toBe('');
+    ptr(root, 'pointerUp', 790, 300);
+  });
+
+  it('no new column once there are two (both sides together)', () => {
+    const { root, store } = setupDock([
+      mk('a', 100, 100),
+      mk('d1', 0, 0, { dock: { side: 'left', col: 0, row: 0, w: 280 } }),
+      mk('d2', 0, 0, { dock: { side: 'left', col: 1, row: 0, w: 280 } }),
+    ]);
+    ptr(root, 'pointerDown', 150, 150);
+    ptr(root, 'pointerMove', 400, 300);
+    ptr(root, 'pointerMove', 790, 300);
+    ptr(root, 'pointerUp', 790, 300);
+    expect(store.getItem('a')!.dock).toBeUndefined();
+  });
+
+  it('a linked card torn off its group docks and leaves the group in the same transaction', () => {
+    const g = { g: 'g1', ax: 'row' as const };
+    const { root, store, ref } = setupDock([mk('a', 100, 100, { glue: g }), mk('b', 308, 100, { glue: g })]);
+    // Option-click picks the one card; dragging the only selected card of a group tears it off
+    act(() => ref.current!.select(['a']));
+    ptr(root, 'pointerDown', 150, 150);
+    ptr(root, 'pointerMove', 400, 300);
+    ptr(root, 'pointerMove', 5, 300);
+    ptr(root, 'pointerUp', 5, 300);
+    expect(store.getItem('a')!.dock).toMatchObject({ side: 'left' });
+    expect(store.getItem('a')!.glue).toBeUndefined();
+    expect(store.getItem('b')!.glue).toBeUndefined();
+    // one transaction: a single undo brings back both the group and the card on the board
+    act(() => ref.current!.undo());
+    expect(store.getItem('a')!.dock).toBeUndefined();
+    expect(store.getItem('a')!.glue).toMatchObject({ g: 'g1' });
+  });
+
+  it('Float puts the window back at the nearest spot where it covers nothing', () => {
+    const { store, ref } = setupDock([
+      mk('c', 300, 200, { w: 200, h: 200 }),
+      mk('d', 0, 0, { w: 200, h: 200, dock: { side: 'left', col: 0, row: 0, w: 280 } }),
+    ]);
+    act(() => ref.current!.undock('d', { x: 400, y: 300 }));
+    const d = store.getItem('d')!;
+    const c = store.getItem('c')!;
+    expect(d.dock).toBeUndefined();
+    expect(d.x < c.x + c.w && d.x + d.w > c.x && d.y < c.y + c.h && d.y + d.h > c.y).toBe(false);
+  });
+
+  it('the side handle of a docked window sizes its width; the press is the dock kind the overlay reads', () => {
+    const { root, store, ref } = setupDock([mk('d', 0, 0, { dock: { side: 'right', col: 0, row: 0, w: 300 } })]);
+    const r = ref.current!.dockRects!()['d']!;
+    ptr(root, 'pointerDown', r.x + 2, 300);
+    expect(ref.current!.getState().pressed).toMatchObject({ kind: 'dock', id: 'd', zone: 'w' });
+    ptr(root, 'pointerMove', r.x - 20, 300);
+    ptr(root, 'pointerMove', r.x - 38, 300);
+    expect(ref.current!.getState().dockLayout?.['d']?.w).toBe(340);
+    ptr(root, 'pointerUp', r.x - 38, 300);
+    expect(store.getItem('d')!.dock!.w).toBe(340);
+    expect(ref.current!.getState().dockLayout).toBeNull();
+  });
+
+  it('the line between two stacked windows splits them (dock.h on both)', () => {
+    const { root, store, ref } = setupDock([
+      mk('d', 0, 0, { dock: { side: 'right', col: 0, row: 0, w: 300 } }),
+      mk('e', 0, 0, { dock: { side: 'right', col: 0, row: 1, w: 300 } }),
+    ]);
+    const rs = ref.current!.dockRects!();
+    const a = rs['d']!;
+    const b = rs['e']!;
+    const y = (a.y + a.h + b.y) / 2;
+    ptr(root, 'pointerDown', a.x + a.w / 2, y);
+    expect(ref.current!.getState().pressed).toMatchObject({ kind: 'dock', id: 'd', zone: 's' });
+    ptr(root, 'pointerMove', a.x + a.w / 2, y + 20);
+    ptr(root, 'pointerMove', a.x + a.w / 2, y + 30);
+    ptr(root, 'pointerUp', a.x + a.w / 2, y + 30);
+    expect(store.getItem('d')!.dock!.h).toBe(Math.round(a.h + 30));
+    expect(store.getItem('e')!.dock!.h).toBe(Math.round(b.h - 30));
+  });
+
+  it('hovering a docked window gives a dock hit (not discarded), with the resize cursor on its side', async () => {
+    const { root, ref } = setupDock([mk('d', 0, 0, { dock: { side: 'right', col: 0, row: 0, w: 300 } })]);
+    const r = ref.current!.dockRects!()['d']!;
+    fireEvent.pointerMove(root, { clientX: r.x + 2, clientY: 300, pointerId: 1, buttons: 0 });
+    await waitFor(() => expect(ref.current!.getState().hover).toMatchObject({ kind: 'dock', id: 'd', zone: 'w' }));
+    expect(root.style.cursor).toBe('ew-resize');
+  });
+});
+
+describe('sections: organize on drop (C6, D-96, D-99, D-100)', () => {
+  const area = (extra: Partial<Item> = {}) => mk('s', 0, 0, { type: 'area', w: 600, h: 400, ...extra });
+
+  it('a card dropped into a section from outside takes the first free place, in the same transaction', () => {
+    const { root, store } = setupDock([area(), mk('a', 700, 100)]);
+    ptr(root, 'pointerDown', 750, 150);
+    ptr(root, 'pointerMove', 600, 200);
+    ptr(root, 'pointerMove', 400, 250);
+    expect(html().classList.contains('jk-sectioning')).toBe(true);
+    expect(html().style.getPropertyValue('--jd-sec-s')).not.toBe('');
+    ptr(root, 'pointerUp', 400, 250);
+    expect(html().classList.contains('jk-sectioning')).toBe(false);
+    expect(store.getItem('a')).toMatchObject({ x: 48, y: 48 });
+  });
+
+  it('a card already inside moves freely; organizeOnDrop off leaves a dropped card where it lands', () => {
+    const { root, store, unmount } = setupDock([area(), mk('a', 300, 200)]);
+    ptr(root, 'pointerDown', 350, 250);
+    ptr(root, 'pointerMove', 320, 230);
+    ptr(root, 'pointerMove', 300, 220);
+    expect(html().classList.contains('jk-sectioning')).toBe(false);
+    ptr(root, 'pointerUp', 300, 220);
+    expect(store.getItem('a')).toMatchObject({ x: 250, y: 170 });
+    unmount();
+    const off = setupDock([area(), mk('b', 700, 100)], { settings: { look: { organizeOnDrop: false } } });
+    ptr(off.root, 'pointerDown', 750, 150);
+    ptr(off.root, 'pointerMove', 600, 200);
+    ptr(off.root, 'pointerMove', 400, 250);
+    ptr(off.root, 'pointerUp', 400, 250);
+    expect(off.store.getItem('b')).toMatchObject({ x: 350, y: 200 });
+  });
+
+  it('a section that carries the dragged cards is not organized', () => {
+    const { root, store } = setupDock([area(), mk('a', 100, 100)]);
+    ptr(root, 'pointerDown', 300, 20);
+    ptr(root, 'pointerMove', 340, 40);
+    ptr(root, 'pointerMove', 360, 60);
+    ptr(root, 'pointerUp', 360, 60);
+    expect(store.getItem('a')).toMatchObject({ x: 160, y: 140 });
+  });
+
+  it("the section's grab strip moves the section", () => {
+    const { root, store } = setupDock([area()]);
+    const strip = root.querySelector('[data-grip-strip]') as HTMLElement;
+    ptr(strip, 'pointerDown', 300, 10);
+    ptr(strip, 'pointerMove', 330, 30);
+    ptr(strip, 'pointerMove', 350, 50);
+    ptr(strip, 'pointerUp', 350, 50);
+    expect(store.getItem('s')).toMatchObject({ x: 50, y: 40 });
+  });
+});
+
+describe('steps (D-94, D-95, D-97)', () => {
+  const st = (id: string, x: number, y: number, extra: Partial<Item> = {}) =>
+    mk(id, x, y, { type: 'sticky', w: 160, h: 112, data: { text: id }, ...extra });
+  const step = (id: string, order: number) =>
+    st(id, 0, 112 + 8 + order * 50, { h: 44, parent: { id: 't', order }, data: { text: id, size: 'small' } });
+
+  it('a note held over a task sits in the step slot (jk-stepping) and the steps from the slot down part', () => {
+    const { root, elOf } = setupDock([st('t', 0, 0), step('s0', 0), step('s1', 1), st('n', 500, 0)]);
+    ptr(root, 'pointerDown', 560, 50);
+    ptr(root, 'pointerMove', 300, 100);
+    ptr(root, 'pointerMove', 80, 140);
+    expect(html().classList.contains('jk-stepping')).toBe(true);
+    const s = Number(html().style.getPropertyValue('--jd-step-s'));
+    expect(s).toBeGreaterThanOrEqual(0.2);
+    expect(s).toBeLessThanOrEqual(Number(DEFAULT_LOOK.joinScale ?? 1));
+    expect(elOf('s0').getAttribute('data-step-shift')).toBe('open');
+    expect(elOf('s1').getAttribute('data-step-shift')).toBe('open');
+    ptr(root, 'pointerMove', 600, 400);
+    expect(elOf('s0').getAttribute('data-step-shift')).toBe('closed');
+    expect(html().classList.contains('jk-stepping')).toBe(false);
+    ptr(root, 'pointerUp', 600, 400);
+  });
+
+  it('a step moved inside its own thread gets no stepping look', () => {
+    const { root } = setupDock([st('t', 0, 0), step('s0', 0), step('s1', 1)]);
+    ptr(root, 'pointerDown', 80, 190);
+    ptr(root, 'pointerMove', 80, 160);
+    ptr(root, 'pointerMove', 80, 140);
+    expect(html().classList.contains('jk-stepping')).toBe(false);
+    ptr(root, 'pointerUp', 80, 140);
+  });
+
+  it('a step dragged out of its thread is a normal note again', () => {
+    const { root, store } = setupDock([st('t', 0, 0), step('s0', 0)]);
+    ptr(root, 'pointerDown', 80, 140);
+    ptr(root, 'pointerMove', 300, 300);
+    ptr(root, 'pointerMove', 500, 400);
+    ptr(root, 'pointerUp', 500, 400);
+    const s = store.getItem('s0')!;
+    expect(s.parent).toBeUndefined();
+    expect(s).toMatchObject({ w: 160, h: 112 });
+    expect((s.data as { size?: string }).size).toBeUndefined();
+  });
+
+  it('Option-drag copies a step without its task as a normal note', () => {
+    const { root, store } = setupDock([st('t', 0, 0), step('s0', 0)]);
+    ptr(root, 'pointerDown', 80, 140, { altKey: true });
+    ptr(root, 'pointerMove', 300, 300, { altKey: true });
+    ptr(root, 'pointerMove', 500, 400, { altKey: true });
+    ptr(root, 'pointerUp', 500, 400, { altKey: true });
+    const copy = store
+      .getOrder()
+      .map((id) => store.getItem(id)!)
+      .find((o) => !['t', 's0'].includes(o.id))!;
+    expect(copy.parent).toBeUndefined();
+    expect(copy).toMatchObject({ w: 160, h: 112 });
+    expect(store.getItem('s0')!.parent?.id).toBe('t');
+  });
+
+  it('a step pasted alone goes back into its thread under the one copied, and the next paste under that one', () => {
+    const { store, ref } = setupDock([st('t', 0, 0), step('s0', 0), step('s1', 1)]);
+    act(() => ref.current!.select(['s0']));
+    act(() => ref.current!.copy());
+    act(() => ref.current!.paste({ x: 900, y: 900 }));
+    const kids = () =>
+      store
+        .getOrder()
+        .map((id) => store.getItem(id)!)
+        .filter((o) => o.parent?.id === 't')
+        .sort((a, b) => a.parent!.order! - b.parent!.order!)
+        .map((o) => o.id);
+    const first = kids();
+    expect(first.length).toBe(3);
+    expect(first[0]).toBe('s0');
+    expect(first[2]).toBe('s1');
+    act(() => ref.current!.paste({ x: 900, y: 900 }));
+    const second = kids();
+    expect(second.length).toBe(4);
+    expect(second[1]).toBe(first[1]);
+    expect(second[3]).toBe('s1');
+    // laid out: dense orders and stacked boxes
+    const ys = second.map((id) => store.getItem(id)!.y);
+    expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+  });
+});

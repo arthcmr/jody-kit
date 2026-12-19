@@ -1,8 +1,10 @@
 // Docked items in left and right dock sidebars (jody-app focus/DockedPanels.jsx). The board lays docked windows out in
 // screen space (`rt.dockRects()`, the dock layout) but does not draw them; this layer does, inside the board root:
-// a navigation Sidebar per side, each window a navigation DockPanel (or the widget's own frame when it has one, as the
-// data widgets do). Drag a window's header into the board to float it there, or to the other edge to dock it there;
-// fold, resize and the widget's tabs work as on the canvas. On narrow boards the sidebars become bottom sheets.
+// a navigation Sidebar per side, each window the card itself at the window's size (D-97, the app's CardPanel), or a
+// navigation DockPanel when the `chrome` prop asks for one. Drag a window out (by its header; a card with no header of
+// its own from anywhere on it) to float it at the nearest free spot (D-97), or to the other edge to dock it there. The
+// side handle and the line between stacked windows are the board's (session: `dockHitTest`). On narrow boards the
+// sidebars become bottom sheets.
 import {
   memo,
   useEffect,
@@ -25,7 +27,6 @@ import { Sidebar } from '../../navigation/Sidebar';
 import { BottomSheet } from '../../overlays/BottomSheet';
 import type { MenuEntry as OverlayMenuEntry } from '../../overlays/MenuParts';
 import { cx } from '../../internal/cx';
-import { cardWidgets } from '../../widgets/cards/widgets';
 
 type Side = 'left' | 'right';
 
@@ -54,7 +55,7 @@ export const DOCK_LAYER_LABELS: DockLayerLabels = {
   window: (t) => `${t}, docked`,
 };
 
-/** How a docked item is framed: 'own' draws the widget as is (it has a header), 'panel' puts it in a DockPanel. */
+/** How a docked item is framed: 'own' draws the card itself at the window's size, 'panel' puts it in a DockPanel. */
 export type DockChrome = 'own' | 'panel';
 
 export interface DockLayerProps {
@@ -65,7 +66,7 @@ export interface DockLayerProps {
   mode?: 'auto' | 'sidebars' | 'sheets';
   /** Board width in px below which 'auto' uses sheets (default 900: tablets and phones). */
   sheetBelow?: number;
-  /** Frame for an item. Default: 'own' for widgets and cards (they have a header), else 'panel'. */
+  /** Frame for an item. Default 'own' for every card (D-97: a docked card is the card itself, at the window's size). */
   chrome?: (item: Item, def: AnyWidgetDef | undefined, runtime: BoardRuntime) => DockChrome;
   /** Pixels a header must be dragged before it lifts out of the dock (default 8). */
   dragStart?: number;
@@ -74,16 +75,15 @@ export interface DockLayerProps {
   className?: string;
 }
 
-/** Data widgets and the cards unit's cards draw their own header; notes, media and containers get a panel. */
-const OWN_FRAME = new Set(cardWidgets.map((d) => d.type));
-const defaultChrome = (item: Item, def: AnyWidgetDef | undefined, rt: BoardRuntime): DockChrome =>
-  OWN_FRAME.has(item.type) ||
-  def?.category === 'widgets' ||
-  def?.category === 'connectors' ||
-  def?.category === 'data' ||
-  rt.kindsOf(item).includes('widget')
-    ? 'own'
-    : 'panel';
+/** D-97: every docked card is drawn as itself; which cards dock comes only from `caps(item).dock`. */
+const defaultChrome = (): DockChrome => 'own';
+
+/**
+ * Parts of a docked card that keep the pointer: a press there never lifts the window (typing, media, frames, its own
+ * controls). Elsewhere a card with no header of its own lifts from anywhere (DockedPanels.jsx `startPanelDrag`).
+ */
+const KEEPS =
+  'button,a,input,textarea,select,video,audio,iframe,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[data-nodrag],[data-tab]';
 
 /** The board's viewport size, re-read when the board root resizes. */
 function useViewport(rt: BoardRuntime): { w: number; h: number } {
@@ -113,6 +113,14 @@ export function DockLayer({
   const vp = useViewport(rt);
   // while a card is dragged to an edge, the other windows part to their previewed rects
   const parted = useBoardState((s) => s.dockLayout ?? null);
+  // a width or height being set from the board's dock handles follows the pointer at once (no easing)
+  const sizing = useBoardState((s) => !!s.dockLayout && (s.phase === 'resize' || s.phase === 'split'));
+  // the first layout with a measured viewport places the windows at once: easing them in from a layout made before
+  // the board had a size swept the right side's windows across the whole board
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (vp.w > 0 && !settled) setSettled(true);
+  }, [vp.w, settled]);
   const rects = useMemo(
     () => (rt.dockRects ? rt.dockRects() : {}),
     // the layout depends on the docked items (store) and the viewport
@@ -189,6 +197,7 @@ export function DockLayer({
                 id={id}
                 side={side}
                 rect={parted?.[id] ?? rects[id]!}
+                sizing={sizing || !settled}
                 chrome={chrome}
                 labels={L}
                 dragStart={dragStart}
@@ -218,6 +227,8 @@ interface WindowProps {
   chrome: NonNullable<DockLayerProps['chrome']>;
   labels: DockLayerLabels;
   sheet?: boolean;
+  /** The board is sizing the dock: no easing on the rect. */
+  sizing?: boolean;
   dragStart: number;
 }
 
@@ -246,7 +257,16 @@ function useResizer(rt: BoardRuntime, id: string) {
   };
 }
 
-const DockedWindow = memo(function DockedWindow({ id, side, rect, chrome, labels: L, sheet, dragStart }: WindowProps) {
+const DockedWindow = memo(function DockedWindow({
+  id,
+  side,
+  rect,
+  chrome,
+  labels: L,
+  sheet,
+  sizing,
+  dragStart,
+}: WindowProps) {
   const rt = useBoardRuntime();
   const item = useItem(id);
   const selected = useBoardState((s) => s.selection.includes(id));
@@ -300,7 +320,9 @@ const DockedWindow = memo(function DockedWindow({ id, side, rect, chrome, labels
       // still over its own column: stay docked
       const own = rect && p.x >= rect.x && p.x <= rect.x + rect.w;
       if (own) return;
-      rt.undock(id, rt.camera.screenToWorld(p));
+      // D-97: back on the board at its own size, its top a little above the pointer, at the nearest free spot
+      const at = rt.camera.screenToWorld(p);
+      rt.undock(id, { x: at.x, y: at.y - 24 + (item.h || 240) / 2 });
       rt.select([id]);
       // the docked window ate the press, so the board never took focus: give it back for keyboard undo
       rt.root?.focus({ preventScroll: true });
@@ -328,7 +350,7 @@ const DockedWindow = memo(function DockedWindow({ id, side, rect, chrome, labels
         width: rect.w,
         height: item.fold ? undefined : rect.h,
         transform: lift ? `translate(${lift.dx}px, ${lift.dy}px) rotate(${side === 'left' ? 1 : -1}deg)` : undefined,
-        transition: lift ? 'none' : 'left 220ms ease, top 220ms ease, width 220ms ease, height 220ms ease',
+        transition: lift || sizing ? 'none' : 'left 220ms ease, top 220ms ease, width 220ms ease, height 220ms ease',
         zIndex: lift ? 2 : undefined,
       }
     : undefined;
@@ -358,20 +380,21 @@ const DockedWindow = memo(function DockedWindow({ id, side, rect, chrome, labels
         )}
         onPointerDown={(e) => {
           rt.select([id]);
-          // the widget's own header lifts the window (its buttons keep their presses)
-          // (the title is a rename button: it lifts too, and only a press without a drag renames)
-          // a widget without a header (a note, a sticky) lifts from anywhere that is not a control or text (the app's
-          // docked panels always have a header bar; these widgets bring none)
+          // the card's own header lifts the window; a card with no header of its own lifts from anywhere on it except
+          // its controls, editable text, video, audio and frames (the title is a rename button: it lifts too, and only a
+          // press without a drag renames)
           const t = e.target as HTMLElement;
-          const control = t.closest(
-            'button,a,input,textarea,select,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[data-nodrag]',
-          );
+          const keep = t.closest(KEEPS);
           const header = '[data-jk-part="header"],header';
           const onHandle = t.closest(header) || !e.currentTarget.querySelector(header);
-          if (onHandle && (!control || control.closest('[data-jk-part="title"]'))) onHeaderDown(e);
+          if (onHandle && (!keep || keep.closest('[data-jk-part="title"]'))) onHeaderDown(e);
         }}
       >
-        {body}
+        {sheet ? (
+          body
+        ) : (
+          <div className="jk-dock-card relative h-full w-full overflow-hidden rounded-[24px]">{body}</div>
+        )}
       </section>
     );
   }

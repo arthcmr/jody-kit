@@ -13,7 +13,7 @@ function Root({ label, ...attrs }: { label: string } & Record<`data-${string}`, 
       data-jk="board"
       data-testid={label}
       {...attrs}
-      className="relative mb-3 grid h-24 w-72 place-items-center rounded-xl border border-[var(--pline)] bg-[var(--canvas)] text-[12px] text-ink-3"
+      className="relative mb-3 grid h-24 w-72 place-items-center rounded-xl border border-[var(--pline)] bg-[var(--canvas)] text-[12px] text-ink-2"
     >
       {label}
     </div>
@@ -45,7 +45,10 @@ export const PanModeKeepsArrow: Story = {
     </>
   ),
   play: async ({ canvasElement }) => {
-    await expect(cursorOf(canvasElement.querySelector('[data-testid="pan mode, idle"]')!)).toBe('default');
+    // no rule sets a hand on the idle board: the computed cursor is the arrow ('auto' over a non-text area)
+    await expect(['auto', 'default']).toContain(
+      cursorOf(canvasElement.querySelector('[data-testid="pan mode, idle"]')!),
+    );
     await expect(cursorOf(canvasElement.querySelector('[data-testid="pan mode, panning"]')!)).toBe('grabbing');
   },
 };

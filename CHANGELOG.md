@@ -2,13 +2,60 @@
 
 All notable changes to jody-kit. Dates in US Pacific Time. Semantic versioning; `0.x` until jody-app runs on the kit.
 
-## 0.1.0 (unreleased, Dec 18, 2026)
+## Unreleased: sync to jody-app 12424b6 (Dec 18, 2026)
 
-First complete cut of the module set. Not published; `board/full` is still in progress. Known gaps are in [docs/10-status.md](docs/10-status.md).
+The kit now targets jody-app at commit `12424b6` (decisions D-93 to D-123; the first cut targeted `ae1e4cd`). The reasons and the alternatives are JK-50 to JK-61 and the updated rows JK-16, JK-27, JK-30, JK-35, JK-38, JK-39 and JK-46 in [docs/08-decisions.md](docs/08-decisions.md). Several removals below break consumers of the first cut.
 
 ### Added
 
-- Package: ESM-only library build (Vite 6.4.6, `preserveModules`, `chrome120`), `.d.ts` through `tsc`, `tokens.css`, prebuilt `styles.css`, Tailwind 3 preset. 24 JS subpaths plus the CSS files and the preset; no root barrel. Peers: React 18.3 or 19, `react-dom`, optional `lucide-react`, `tailwindcss`, `three`.
+- `Board` props `dragMode` (`'select'` or `'pan'`, default `'select'`) and `wheelMode` (`'scroll'` or `'zoom'`, default `'scroll'`), applied at once; the board root carries `data-drag-mode`. The kit stores neither. Select cursor over the empty inside of a zone (`--cursor-select`). Stories `board-modes-and-moving-around` and `board-cursor-rules`.
+- Capabilities `handles` (`{ set, minZoom }`), `solid` and `resize.noEdges`; `dock.width` is optional. Presets: `card()` and `media()` declare `dock: {}`, `note()` declares the sticky handle set with sizing handles hidden below 76% zoom (`STICKY_MIN_ZOOM`), sections declare `noEdges: ['n']` and the section handle set, `frame`, `linkset` and `calendar` are `solid`.
+- `board/core`: `dockWidthFor`, `dockColumnCount`, `DOCK.maxCols`, `DOCK.autoMinW`, `DOCK.autoMaxW`, `floatOps`, `dockHitTest` and `dockBelow`; `placeIn`, `organizeOps` (section drop-in placement, on by default through `organizeOnDrop`); `PasteState`, `mainNoteOps`; mouse pan glide (`startGlide`, `glideStep`, `releaseVelocity`), edge pan (`edgeSpeed`, `edgePanVelocity`), `wheelIntent`, `WheelMode`; calendar views (`VIEWS`, `calViewOf`, `daysOf`, `stepAnchor`, `setViewOps`, `monthBox`); `NO_DOCK_TYPES`, `SOLID_TYPES`.
+- Settings: the cursor look defaults of Guile's preset v02 (D-93), section corner keys (`aGap` to `aWidHeld`), section grip keys (`gripLen` to `gripMinZ`), pan inertia (`panInertia`, `panGlide`, `pi*`), edge pan (`dragEdge`, `deZone`, `deMin`, `deMax`, `deRamp`, `deCurve`), `organizeOnDrop`, `dblCenter`. Keys: E folds, C and double-click centre a card; `withHint`.
+- Tokens: `--z-handles`, `--z-handles-dock`, `--z-carried`, `--grip`, `--jody-rainbow-1` to `-6`, `--jody-arrow-a`, `--jody-arrow-b`, `--cursor-select`, and the Slack group `--sk-*` with the font stack `--sk-font` in `src/styles/slack.css` (no font files).
+- `jody-kit/widgets`: the timer and music cards (`TimerCard`, `MusicCard`, `TimerBody`, `MusicBody`, `ChipCardShell`, `chipWidgets`, `ChipsHostProvider`, `useChipsHost`, `ADD_MINUTE_STEPS`), story `widgets-cards-timer-and-music`. `jody-kit/navigation`: `ChipDockSpot`, `inChipDockSpot`, `CHIP_DRAG_THRESHOLD`; the timer panel adds +1, +5 and +10 minutes (`onAddMinutes`).
+- Slack card: Slack's thread look for replies (`SlackThread`, `useSlackReply`, `useTypedText`, `SkIcon`, `SLACK_LABELS`), with Jody's draft typing in; `onDraft` may return an async iterable or call `ctx.onText`.
+- Inbox: Gmail account tabs (`InboxAccount`, `inboxAccountName`, `inboxAccountsSample`, `accounts` and `account` fields).
+- Calendar: Year, Month, Week and Day views with a switcher. Section: grip strip (`useSectionGripLook`, `sectionGripColor`), `sectionBarPlace`. Items: `useZoomAtLeast`, `useLookNumber`, `useSoleSelected`, `CameraSource`.
+- `jody-kit/board/full` now has a story (`board-full-fullboard`) and unit tests (`FullBoard.test.tsx`, `full.test.tsx`). `FullBoard` shows the mini map only when `minimap` is passed.
+- Visual baselines for Linux (`*-linux.png`) beside the macOS ones.
+
+### Changed
+
+- Docking follows the app (D-94, D-97): any card docks except stickies and anything that carries cards, lines, stickers and children; width is the user's size, else the type's declared width (Links 420, Slack and connector cards 360), else the card's own width clamped to 280 to 480; two columns at most, both sides together. Undocking lands on the nearest free spot. `PARITY_TABLE` and `DOCKABLE_TYPES` mean `12424b6`.
+- Cursor and handle look starts from preset v02; the arrow blue is read from the accent token. Grey corners follow the board lab rules only; handles are clipped round docked windows and sit at `--z-handles`.
+- On a seam between linked cards the second card keeps its size by default; Cmd lets it give way and shows an open lock (D-123).
+- Sticky: no "You" tag, and the text size no longer follows the card's height (D-95). A step drop is drawn like connecting. A copied sub-note pastes back into its thread.
+- Section: top edge has no handle (the top corners size it), grip values are D-121 and accept 0, the name always sits above. A card dropped in from outside is placed beside or under what is there.
+- Jody's cursor: orange to yellow arrow, a label with her status and a rainbow ring while she works.
+- `DocCard` text scrolls only while the card is the only one selected; `WebWindow` ignores the pointer until clicked once; `PlayerCard` stops when deleted or archived (`playerStopped`).
+- Signatures: `defaultCap(name)`, `asDockable(item, cap)`, `dockItems(items, canDock, capOf)`, `calendarDropTarget(today)`, `calDayRect(cal, i, view)`, `calDayAt(cal, p, data)`, `glyphLook(g, look, accent)`. `core/resize/rotate.ts` is now `dockResize.ts`; `Geo.rot` is `Geo.tilt` (the join lean of a held card).
+- Edge pan is faster than the app (kit `deMin 0.3`, `deMax 3.6`; app 0.15, 2.4).
+- The Slack formatting icons, tools row and schedule arrow are decoration only; "Put on board" and "Open in Slack" stay reachable while the thread is open.
+
+### Removed
+
+- Rotation: the `rotate` capability, `Item.rot` (a stored `rot` is ignored; the legacy codec neither reads nor writes it), `rotateStep`, `ROTATE_SNAP`, `RotateInput`, `rotZoneAt` and the `'rotate'` hit zone, `rotatedBounds`, `ROTATE` and `rotateSpec` (`board/handles`), the rotate zones, handle and cursor, and hover tilt.
+- Settings keys: `rotateSnap`, `edgeOut`, `edgeIn` and `cornerZone` (from `InteractionSettings`; the hit test reads its bands from the look keyframes), and `rotStart`, `rotr`, `rotSpread`, `hovTiltOn`, `hovTilt` and `hovArcs` (cursor look).
+- Exports: `DOCK_W`, `DOCK_W_DEFAULT`, `SECTION_INSIDE`, `faceScale`, `STICKY_TAG_LABELS.you`.
+- The `chips` option of a section (`'auto'` or `'outside'`): the name always sits above.
+- `TimerPanelLabels.addMinute`, replaced by `addMinutes` and `addMinutesAria` (`onAddMinute` stays as an alias for one minute).
+- Not ported on purpose: the lab leftovers `inertiaPanel`, `piReadout`, `hovArcs` and `hovTilt`, the dead dock-hover branch, and the C2PA metadata in the select cursor.
+
+### Fixed
+
+- `Popover`: a scroll event on the document that did not move the page no longer closes a menu that just opened (the Column Menu story).
+- The `PromptNode` test holds its fake stream open until Stop instead of a 20 ms timer.
+- The phone e2e "drop a card into a column" waits for the story's own play and aims inside the viewport.
+- The `CommandBar` focus test waits for the Modal's initial focus before moving to the launcher.
+
+## 0.1.0 (unreleased, Dec 18, 2026)
+
+First complete cut of the module set. Not published. Known gaps are in [docs/10-status.md](docs/10-status.md).
+
+### Added
+
+- Package: ESM-only library build (Vite 6.4.6, `preserveModules`, `chrome120`), `.d.ts` through `tsc`, `tokens.css`, prebuilt `styles.css`, Tailwind 3 preset. 25 JS subpaths plus the CSS files and the preset; no root barrel. Peers: React 18.3 or 19, `react-dom`, optional `lucide-react`, `tailwindcss`, `three`.
 - `jody-kit/tokens`: theme helpers (`resolveTheme`, `applyTheme`, `watchSystemTheme`), palettes, design variables, motion and type scale.
 - `jody-kit/primitives`: Button (alvo-compatible props), IconButton, CloseButton, ButtonGroup, Segmented, ViewToggle, Tabs, Chip, FilterChip, Tag, Badge, Count, StatusPill, Kbd, Spinner, Input, Select, Toggle, Avatar, JodyOrb, Skeleton, StreamingCaret, Progress, ProgressRing, Surface, Card, Panel, ListRow, KeyValueRow, Divider, EmptyState, InlineEdit, Markdown, ScrollArea.
 - `jody-kit/forms`: Field, TextArea, SearchField, Combobox, Checkbox, Radio, Range, RangeDual, NumberStepper, color swatches and picker, DateField, TimeField, DateRange, MonthGrid, DurationField, SecretField, PassphraseField, FileDrop, `useFormState`.
@@ -37,4 +84,3 @@ First complete cut of the module set. Not published; `board/full` is still in pr
 ### Not included
 
 - Floating UpdatesWindow, the Planning to Focus mode transition, devtools tuning panels, `KitProvider`, scenario pages for jody-app screens, golden fixtures and the matrix test (see docs/10-status.md).
-- `jody-kit/board/full` (`FullBoard`, `DockLayer`, `allWidgets`): in progress; in `exports` but without stories or tests, so it is not described as part of this release.

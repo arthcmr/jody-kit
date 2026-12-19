@@ -38,7 +38,7 @@ jody-kit/
       handles/             the handles and cursors overlay (imperative, lazy-loaded)
       boot/                boot painter (plain DOM, no React)
       compat/              legacy item codec for jody-app's stored data
-      full/                in progress: FullBoard, DockLayer and allWidgets (the batteries-included layer, JK-46)
+      full/                FullBoard, DockLayer and allWidgets (the batteries-included layer, JK-46)
     items/                 Sticky, Section, Frame, LinkSet, Calendar, MediaCard, WebWindow, ...
     widgets/               CardFrame, 12 data widgets, table and chart cards, BriefCard, ConnectorCard, ... (the registry is in board/core)
     media/model/           3D view (optional three.js peer)
@@ -81,10 +81,9 @@ One package, subpath imports. There is no catch-all root entry, so a consumer ca
 | `jody-kit/board/handles` | Handles and cursors overlay | lazy (idle callback, as today) |
 | `jody-kit/board/boot` | Boot painter | boot, before React |
 | `jody-kit/board/compat` | `fromLegacyItem`, `toLegacyItem`, `fromLegacyBoard`, `toLegacyBoard` | boot |
-| `jody-kit/board/full` | In progress: `FullBoard` (a `Board` with every widget and all chrome), `DockLayer`, `allWidgets`. Sits above `board`; nothing in `board` imports it | lazy |
-| `jody-kit/board/full` | `FullBoard` (Board, every widget, handles, chrome, dock sidebars), `DockLayer`, `createAllWidgets` | lazy, or boot for apps that want the whole board |
+| `jody-kit/board/full` | `FullBoard` (a `Board` with every widget, the handles overlay, chrome and dock sidebars; the mini map on request), `DockLayer`, `allWidgets`, `createAllWidgets`. Sits above `board`; nothing in `board` imports it | lazy, or boot for apps that want the whole board |
 | `jody-kit/items` | Board items (notes, containers, media) | boot for sticky, section, frame; rest lazy |
-| `jody-kit/widgets` | CardFrame, registry, widgets, cards | lazy |
+| `jody-kit/widgets` | CardFrame, registry, widgets, cards, the timer and music cards (`chipWidgets`, `ChipsHostProvider`) | lazy |
 | `jody-kit/media/model` | 3D model view | lazy |
 | `jody-kit/agent` | `AgentCursor`, `JodyOrb` | lazy |
 | `jody-kit/surfaces` | Settings, onboarding, org, popup shells | lazy |
@@ -141,6 +140,18 @@ jody-app mixes two token families: alvo's (`--ink`, `--paper`, `--line`, RGB cha
 The file is small on purpose. Today a script (`scripts/gen-config.mjs`) cuts the `:root` blocks out of alvo-kit's tokens to protect first paint. With the kit, the app imports `jody-kit/tokens.css` directly and that script's token step can go.
 
 Token groups: color (surfaces, text, lines, accent, status, viz), radius (`--rad-card 28px`, `--rad-small 20px`, `--rad-zone 32px`, `--rad-sticky 16px`, `--rad-chrome 20px`, `--rad-pop 18px`), spacing (`--card-pad 20px`), shadow (`--shadow-card`, `--shadow-pop`, `--sh`, `--card-out`), type (`--font-sans`, text scale variables), motion (durations, easings), layers (the z-index ladder as named variables).
+
+Groups added in the sync to jody-app `12424b6` (Dec 18, 2026 PT):
+
+| Tokens | Where | What |
+| :-- | :-- | :-- |
+| `--z-handles` (54), `--z-handles-dock` (59), `--z-carried` (5600) | `tokens.css`, layers | The board's handles layer, over the cards and under the bars, sidebars and panels (D-107); the same layer while the pointer is on a docked window's own handles; a moving zone and what it carries (D-110) |
+| `--grip` | `tokens.css` | The section grip on a white section (`#C9C9C9`, D-121). A coloured section tints it from its fill with the `gripTint` setting |
+| `--jody-rainbow-1` to `--jody-rainbow-6`, `--jody-arrow-a`, `--jody-arrow-b` | `tokens.css` | Jody's cursor: the conic ring of her thinking label, and the arrow's vertical gradient (D-96) |
+| `--cursor-select` | `tokens.css` | The select cursor shown over the empty inside of a zone where a drag selects, as a data URI with the crosshair as fallback |
+| `--sk-*`, `--sk-font` | `src/styles/slack.css` | The Slack thread look: colours for light and dark (`--sk-bg`, `--sk-ink`, `--sk-link`, `--sk-green` and more), and the font stack, with no font files (JK-54) |
+
+The cursor look defaults (`CURSOR_DEF` in `board/core/model/settings.ts`) are Guile's preset v02 (D-93); the arrow blue is read from the accent token, not a literal.
 
 Known mismatches in the app are preserved for fidelity and listed for a later cleanup (see 09): two dark surfaces (`#18181B` from the alvo family next to `#2C2C2C` from the board family), three blues (`#0B99FF`, `#65ADFF`, `#1180FF`), five reds.
 

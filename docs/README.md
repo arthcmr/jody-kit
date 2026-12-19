@@ -1,6 +1,6 @@
 # jody-kit plan
 
-Status: **built to version 0.1.0, not published** (Dec 18, 2026 PT). The docs below were written as a plan before the build; where code and plan differ, [10-status.md](10-status.md) and [FEATURE_MAP.md](FEATURE_MAP.md) describe what exists. No file in `jody-app` or `alvo-kit` was changed by the plan or the build. Integration into jody-app is a later, separate step.
+Status: **built to version 0.1.0, not published** (Dec 18, 2026 PT), brought up to jody-app commit `12424b6` (D-93 to D-123) the same day. The docs below were written as a plan before the build; where code and plan differ, [10-status.md](10-status.md) and [FEATURE_MAP.md](FEATURE_MAP.md) describe what exists. No file in `jody-app` or `alvo-kit` was changed by the plan or the build. Integration into jody-app is a later, separate step.
 
 jody-kit is a standalone, importable npm module holding every component, widget, board primitive and UI pattern jody-app uses today, so that jody-app can delete `alvo-kit` and depend on jody-kit only.
 
@@ -35,7 +35,7 @@ jody-kit is a standalone, importable npm module holding every component, widget,
 | Behavior | Gold standard today | In the kit |
 | :-- | :-- | :-- |
 | Hover, link, group, ungroup, resize | The "3 things need you" card | Every card type |
-| Docking | Links card | Every card type |
+| Docking | Links card | Every card the app lets dock (not stickies or things that carry cards), at most two columns |
 | Smart drop inside the card | Kanban (preview) and Links (absorb) | One typed drop protocol, any widget can accept drops |
 | Nesting with progress | Notes and subnotes | A generic parent and children model, any card can have sub-items |
 

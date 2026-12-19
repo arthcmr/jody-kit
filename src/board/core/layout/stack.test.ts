@@ -7,6 +7,7 @@ import {
   addStepOps,
   addStepsOps,
   breakOutOps,
+  stackOutOps,
   canAdopt,
   canHold,
   nestDepth,
@@ -137,6 +138,15 @@ describe('adopt, move, leave', () => {
     expect(w.get('a').parent).toBeUndefined();
     expect(w.childrenOf('p').map((c) => c.id)).toEqual(['c', 'b']);
     expect(w.get('b')).toMatchObject(stackSlot(P, 1));
+  });
+
+  it('a step taken out is a normal note again (D-94: main size, not small, not folded)', () => {
+    const small = { ...step('a', 0), fold: true, data: { size: 'small', text: 'a' } };
+    const w = new World([P, small, step('b', 1)]);
+    w.apply(stackOutOps(w.get('p'), w.get('a'), w));
+    expect(w.get('a')).toMatchObject({ w: MAIN.w, h: MAIN.h, fold: false });
+    expect(w.get('a').parent).toBeUndefined();
+    expect((w.get('a').data as { size?: string }).size).toBeUndefined();
   });
 
   it('carries steps with the parent (reflow at the new box)', () => {

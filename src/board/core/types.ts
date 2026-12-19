@@ -342,10 +342,6 @@ export interface InteractionSettings {
   dockWidth: number;
   /** Extra margin around a parent that still counts as "drop to nest" (12). */
   nestMargin: number;
-  /** Edge handle band outside and inside the card, px (16, 10), corner zone (44). */
-  edgeOut: number;
-  edgeIn: number;
-  cornerZone: number;
   /** Press lift scale (1.018) and timings in ms (150, 220). */
   liftScale: number;
   liftIn: number;

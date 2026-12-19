@@ -28,7 +28,7 @@ export interface TimerPanelLabels {
   done: string;
   /** Text of an add button: "5 min". */
   addMinutes: (n: number) => string;
-  /** Accessible name of an add button: "Add 5 minutes". */
+  /** Accessible name of an add button: "Add 5 min". */
   addMinutesAria: (n: number) => string;
   /** Text of the "On the board" button. */
   onBoard: string;

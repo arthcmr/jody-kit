@@ -54,8 +54,12 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = [
   { keys: 'shift+code:KeyS', action: 'sectionTool', hint: '⇧S' },
   { keys: 'shift+code:KeyG', action: 'toggleGuides', hint: '⇧G' },
   { keys: 'code:KeyS', action: 'toggleAllFolds', hint: 'S' },
+  // D-95, D-114: E over a card (else the one selected card) folds or opens it. A note with steps folds or opens its
+  // steps (on a step, its note's); a card that folds (caps.fold) folds itself; anything else is left alone
+  { keys: 'code:KeyE', action: 'fold', hint: 'E' },
   { keys: 'code:KeyN', action: 'newSticky', hint: 'N' },
   { keys: 'code:KeyT', action: 'newText', hint: 'T' },
+  // D-106: C centres the card under the pointer (a linked card brings its group), else the selection
   { keys: 'code:KeyC', action: 'center', hint: 'C' },
   { keys: 'code:KeyV', action: 'tool:select', hint: 'V' },
   { keys: 'code:KeyH', action: 'tool:pan', hint: 'H' },
@@ -125,6 +129,12 @@ export function matchKey(e: KeyLike, keymap: readonly KeyBinding[]): KeyBinding 
 export function hintFor(action: string, keymap: readonly KeyBinding[]): string | undefined {
   return keymap.find((b) => b.action === action)?.hint;
 }
+
+/**
+ * A tooltip with its key hint: one space between them ('Fold E'). Without a hint, the label alone. (The app writes two
+ * spaces in its fold titles; that is a typo and not ported.)
+ */
+export const withHint = (label: string, hint?: string): string => (hint ? `${label} ${hint}` : label);
 
 /** True when the key event comes from a text field, an editable element or a part that owns its keys. */
 export function isTyping(e: { target: EventTarget | null }): boolean {

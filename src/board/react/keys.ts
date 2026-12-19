@@ -2,6 +2,8 @@
 // pinch from a Ctrl-wheel. Keys are taken on the board root (focus inside it), never while typing in a field or in the
 // item being edited.
 import type { Item } from '../core/types';
+import { groupIdsOf } from '../core/glue';
+import { foldOps } from '../core/layout/stack';
 import type { BoardController } from './createRuntime';
 import { isTyping, matchKey } from './keymap';
 import type { SessionHandle } from './session';
@@ -20,6 +22,12 @@ export function installActions(c: BoardController, session: () => SessionHandle 
   const sel = () => c.state().selection;
   const one = () => (sel().length === 1 ? c.item(sel()[0]!) : undefined);
   const writable = () => !c.opts().readOnly;
+  /** The card under the pointer, from the session's own hover (zones let the pointer through, so never one). */
+  const hoveredCard = (): string | null => {
+    const id = session()?.hovered() ?? null;
+    const it = id ? c.item(id) : undefined;
+    return it && !c.isZone(it) && !it.dock ? it.id : null;
+  };
 
   const resizeBy = (dw: number, dh: number) => {
     if (!writable()) return false;
@@ -110,18 +118,37 @@ export function installActions(c: BoardController, session: () => SessionHandle 
       rt.select([id]);
       rt.setEditing(id);
     },
+    // D-106: the card under the pointer (a linked card brings its group, as a click selects), else the selection; in
+    // the middle of the screen at 100%, or zoomed out just enough to show it all
     center: () => {
-      if (!sel().length) return false;
-      const bs = sel()
-        .map((id) => rt.boxOf(id))
-        .filter((b): b is NonNullable<typeof b> => !!b);
-      if (!bs.length) return false;
-      const x = Math.min(...bs.map((b) => b.x));
-      const y = Math.min(...bs.map((b) => b.y));
-      rt.camera.fit(
-        { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y },
-        { maxZoom: c.opts().settings.fullZoom },
-      );
+      const hov = hoveredCard();
+      const ids = hov
+        ? c.item(hov)?.glue && c.opts().settings.look.seam !== false
+          ? groupIdsOf(c.items(), hov)
+          : [hov]
+        : [...sel()];
+      if (!ids.length) return false;
+      rt.camera.centerOn(ids, { zoom: 'fit' });
+    },
+    // D-95, D-114: E folds. A note with steps (or one of its steps) folds or opens the steps and never anything else;
+    // a card that folds (caps.fold) folds or opens itself; anything else: not handled
+    fold: () => {
+      if (!writable()) return false;
+      const id = hoveredCard() ?? (sel().length === 1 ? sel()[0]! : null);
+      const it = id ? c.item(id) : undefined;
+      if (!it) return false;
+      const stepsOf = (x: Item | undefined): Item | null => {
+        const spec = x ? c.caps(x).nest : undefined;
+        return x && spec?.fold && !spec.geometric && c.childrenOf(x.id).length ? x : null;
+      };
+      const host = stepsOf(it) ?? stepsOf(it.parent ? c.item(it.parent.id) : undefined);
+      if (host) {
+        const L = c.opts().labels;
+        c.commit(foldOps(host, !host.fold, c.childrenOf(host.id)), host.fold ? L.unfold : L.fold);
+        return;
+      }
+      if (!c.caps(it).fold && !it.fold) return false;
+      rt.toggleFold(it.id);
     },
     'tool:select': () => rt.setTool('select'),
     'tool:pan': () => rt.setTool('pan'),
@@ -183,7 +210,13 @@ export function attachKeys(c: BoardController, root: HTMLElement, session: Sessi
       e.stopPropagation();
     }
   };
+  // D-96, D-123: Shift and Cmd change the select cursor and the seam lock at once, without a pointer move
+  const keyMods = (e: KeyboardEvent) => {
+    if (e.key === 'Shift' || e.key === 'Meta' || e.key === 'Control')
+      session.setKeyMods({ shift: e.shiftKey, meta: e.metaKey || e.ctrlKey });
+  };
   const onWinDown = (e: KeyboardEvent) => {
+    keyMods(e);
     if (e.key === 'Control') session.setCtrl(true);
     if (e.code === 'Space' && inside && !root.contains(document.activeElement) && !isTyping(e)) {
       e.preventDefault();
@@ -191,6 +224,7 @@ export function attachKeys(c: BoardController, root: HTMLElement, session: Sessi
     }
   };
   const onWinUp = (e: KeyboardEvent) => {
+    keyMods(e);
     if (e.key === 'Control') session.setCtrl(false);
     if (e.code === 'Space') session.setSpace(false);
   };

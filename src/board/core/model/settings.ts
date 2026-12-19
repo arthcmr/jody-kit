@@ -662,9 +662,6 @@ export const DEFAULT_SETTINGS: InteractionSettings = {
   dockEdge: 44, // lib/docking.js:8 DOCK.snap
   dockWidth: 420, // focus/dockOps.js:16 DOCK_W.linkset
   nestMargin: 12, // research 06 A.4 (sticky step target: parent box + 12 px)
-  edgeOut: CURSOR_DEF.out, // cursors/settings.js DEF.out 16
-  edgeIn: CURSOR_DEF.inn, // DEF.inn 10
-  cornerZone: CURSOR_DEF.corner, // DEF.corner 44
   liftScale: 1 + LAB_TUNED.holdUp / 100, // TUNED.holdUp 1.8 (%)
   liftIn: LAB_TUNED.holdInMs, // TUNED.holdInMs 150
   liftOut: LAB_TUNED.holdOutMs, // TUNED.holdOutMs 220

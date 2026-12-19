@@ -7,10 +7,21 @@ export {
   createBoardRuntime,
   type BoardController,
   type CreateRuntimeInput,
+  type DragMode,
   type RuntimeOptions,
   type ToolTypes,
 } from './createRuntime';
-export { DEFAULT_KEYMAP, matchKey, matchChord, parseChord, hintFor, isTyping, type KeyBinding } from './keymap';
+export {
+  DEFAULT_KEYMAP,
+  matchKey,
+  matchChord,
+  parseChord,
+  hintFor,
+  withHint,
+  isTyping,
+  type KeyBinding,
+} from './keymap';
+export type { WheelMode } from '../core/geometry';
 export { DEFAULT_LABELS, type BoardLabels } from './labels';
 export { ItemErrorBoundary, type ItemErrorBoundaryProps } from './ItemErrorBoundary';
 export { defineWidget, type AnyWidgetDef, type BoardWidgetDef, type WidgetIcon, type WidgetRenderProps } from './defs';

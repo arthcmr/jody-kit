@@ -20,7 +20,7 @@ import type {
 } from '../core/types';
 import { createRegistry, type Registry } from '../core/model/registry';
 import { childrenOf as childrenOfStore, itemsOf } from '../core/model/selectors';
-import { createSpatialIndex, screenToWorld, viewRect } from '../core/geometry';
+import { createSpatialIndex, screenToWorld, viewRect, type WheelMode } from '../core/geometry';
 import { hitBandsAt, hitReach, hitTest as coreHitTest, type HitCandidate } from '../core/hit';
 import { cursorSettings, type CursorSettings } from '../core/model/settings';
 import { tidyGroups, unlinkOps } from '../core/glue/unlink';
@@ -59,7 +59,14 @@ export interface RuntimeOptions {
   keymap: readonly KeyBinding[];
   labels: BoardLabels;
   onToolChange?: (tool: Tool) => void;
+  /** What a drag on the empty board does (the `Board` prop, D-96). Default 'select'. */
+  dragMode?: DragMode;
+  /** What the mouse wheel does (the `Board` prop, D-101). Default 'scroll'. */
+  wheelMode?: WheelMode;
 }
+
+/** Click and drag on the empty board: a selection band, or a pan (Shift or Cmd then selects). */
+export type DragMode = 'select' | 'pan';
 
 /** The full runtime: the contract plus the optional members this board implements. */
 export type FullRuntime = BoardRuntime &
@@ -96,6 +103,11 @@ export interface Internals {
   committing(): boolean;
   emitGesture(frame: GestureFrame | null): void;
   hitAt(p: Point, opts?: { touch?: boolean }): Hit | null;
+  /**
+   * D-96: the innermost zone (caps.zone: section, template, Links, calendar, matrix) under world point `w`, the
+   * smallest when several overlap, or null. Docked and hidden items do not count.
+   */
+  zoneAt(w: Point): Item | null;
   /**
    * Port layers mounted (the edges layer's dots). While one is, a port spot on a card's side takes the place of that
    * side's resize edge, as in the app (cursors/engine.js: a sticky's sides pull arrows, its corners still resize).
@@ -500,6 +512,22 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
       : { kind: 'item', id: h.id, zone: h.zone };
   };
 
+  const zoneAt = (w: Point): Item | null => {
+    let best: Item | null = null;
+    let area = Infinity;
+    for (const id of spatial().query({ x: w.x, y: w.y, w: 0, h: 0 })) {
+      const it = item(id);
+      const b = restBox(id);
+      if (!it || !b || !isZone(it)) continue;
+      if (!(w.x > b.x && w.x < b.x + b.w && w.y > b.y && w.y < b.y + b.h)) continue;
+      if (b.w * b.h < area) {
+        area = b.w * b.h;
+        best = it;
+      }
+    }
+    return best;
+  };
+
   const portSpotAt = (w: Point): PortSpot | null => {
     const c = cam.get();
     if (!portsVisible(cam.label())) return null;
@@ -796,6 +824,7 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
         out.push({
           id: 'fold',
           label: folded ? L.unfold : L.fold,
+          shortcut: hintFor('fold', km),
           group: 'fold',
           checked: folded,
           run: () => list.forEach((it) => caps(it).fold && toggleFold(it.id)),
@@ -1041,6 +1070,7 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
       o.callbacks.onGesture?.(frame);
     },
     hitAt,
+    zoneAt,
     portsOn: 0,
     portSpotAt,
     carrySet,

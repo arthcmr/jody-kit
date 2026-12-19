@@ -79,6 +79,21 @@ export const GripSelected: Story = {
     await expect(canvasElement.querySelectorAll('[data-jk-part="grip"] path')).toHaveLength(2);
   },
 };
+/** D-121: on a white fill the grip is the neutral grey, and it shows with the section selected or not. */
+export const GripOnWhite: Story = {
+  render: () => (
+    <MiniBoard
+      items={[
+        area('a', 0, 0, { title: 'Plain', fill: '#FFFFFF' }),
+        area('b', 460, 0, { title: 'Picked', fill: '#FFFFFF' }),
+      ]}
+      selected={['b']}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-jk-part="grip"]').length).toBeGreaterThan(0);
+  },
+};
 /** D-113: on a coloured fill the grip is the same hue, 35% darker; on a dark fill, lighter. */
 export const GripOnColour: Story = {
   render: () => (

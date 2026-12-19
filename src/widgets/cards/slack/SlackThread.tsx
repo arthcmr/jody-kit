@@ -184,7 +184,7 @@ export function SlackThread({ row, reply: r, labels: L, actions }: SlackThreadPr
                 onClick={() => void r.draft()}
                 disabled={!!r.state}
                 title={polish ? L.polishTitle : L.draftTitle}
-                aria-label={polish ? L.polishAria : L.draftAria}
+                aria-label={r.state === 'drafting' ? L.drafting : polish ? L.polishAria : L.draftAria}
               >
                 <SkIcon k="spark" size={16} />
                 {r.state === 'drafting' ? L.drafting : polish ? L.polish : L.draft}

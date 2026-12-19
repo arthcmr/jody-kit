@@ -128,7 +128,12 @@ export interface CameraApi {
   zoomBy(factor: number, around?: Point): void;
   /** Fit everything, or the given box, in view. */
   fit(box?: Box, opts?: { padding?: number; maxZoom?: number; animate?: boolean }): void;
-  centerOn(id: string, opts?: { zoom?: number; animate?: boolean }): void;
+  /**
+   * Put one item, or the box around several, in the middle of the viewport (D-105, D-106, D-109). `zoom`: a camera
+   * scale (clamped to the zoom limits), or 'fit' to show all of them at most at 100% (`settings.fullZoom`, as the app's
+   * C key and double-click do); omitted, the zoom stays. Animated unless `animate` is false or motion is reduced.
+   */
+  centerOn(ids: string | readonly string[], opts?: { zoom?: number | 'fit'; animate?: boolean }): void;
   /** Zoom as displayed (scale 0.9 shows as 100). */
   label(): number;
   /** Size of the board viewport in px. */

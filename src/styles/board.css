@@ -30,7 +30,6 @@
   isolation: isolate;
   --jk-layer-items: 0;
   --jk-layer-edges: 0; /* the edges host sits before the cards in the world element; order does the rest */
-  --jk-layer-handles: var(--z-engine);
   --jk-layer-lifted: var(--z-lifted);
   --jk-layer-bar: calc(var(--z-draft) + var(--z-bar));
   --jk-layer-minimap: calc(var(--z-draft) + var(--z-chrome));
@@ -48,6 +47,11 @@
 [data-jk='board'][data-panning],
 [data-jk='board'][data-panning] * {
   cursor: grabbing !important;
+}
+/* D-96: over the empty inside of a zone (and, with dragMode 'pan', the empty board while Shift or Cmd is held) a drag
+   selects. D-108: otherwise the empty board keeps the arrow in pan mode; the closed hand shows only while panning */
+[data-jk='board'][data-cursor='select'] {
+  cursor: var(--cursor-select);
 }
 /* D-79: a wheel pan in progress keeps going over web windows and video too; a drag pan likewise */
 [data-jk='board'][data-wheel-pan] iframe,

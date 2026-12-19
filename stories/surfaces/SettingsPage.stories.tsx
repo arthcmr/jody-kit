@@ -2,10 +2,20 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { Notice } from 'jody-kit/feedback';
+import { Segmented } from 'jody-kit/primitives';
 import { SettingsPage, SettingsRow, SettingsSection, type SettingsTab } from 'jody-kit/surfaces';
 
-/** Tabs with synthetic content: rows with toggle, select, input and button controls. */
+/**
+ * Tabs with synthetic content: rows with toggle, select, input and button controls.
+ *
+ * The Canvas tab keeps the two board modes in React state. An app passes the same two values to the board:
+ * `<Board dragMode={dragMode} wheelMode={wheelMode} />`, with `dragMode` `'select' | 'pan'` and `wheelMode`
+ * `'scroll' | 'zoom'`. This story does not import the board.
+ */
 function useTabs(): SettingsTab[] {
+  const [dragMode, setDragMode] = useState<'select' | 'pan'>('select');
+  const [wheelMode, setWheelMode] = useState<'scroll' | 'zoom'>('scroll');
+  const [extraGmail, setExtraGmail] = useState(['name@example.com']);
   const [theme, setTheme] = useState('system');
   const [cursor, setCursor] = useState(true);
   const [notify, setNotify] = useState(true);
@@ -57,6 +67,36 @@ function useTabs(): SettingsTab[] {
       ),
     },
     {
+      id: 'connections',
+      label: 'Connections',
+      content: (
+        <SettingsSection hint="Jody asks Google for each of these only when you turn it on. Nothing is copied to Jody's server.">
+          <SettingsRow label="Gmail" hint="Read flagged and important mail in sam@example.com" />
+          {extraGmail.map((email) => (
+            <SettingsRow
+              key={email}
+              label="Gmail"
+              hint={`Also reading ${email}`}
+              control={{
+                type: 'button',
+                label: 'Remove',
+                onClick: () => setExtraGmail((l) => l.filter((x) => x !== email)),
+              }}
+            />
+          ))}
+          <SettingsRow
+            label="Another Gmail"
+            hint="Read a second inbox too, like work and personal. The Flagged inbox shows them together or one per tab."
+            control={{
+              type: 'button',
+              label: 'Add',
+              onClick: () => setExtraGmail((l) => (l.length ? l : ['name@example.com'])),
+            }}
+          />
+        </SettingsSection>
+      ),
+    },
+    {
       id: 'interruptions',
       label: 'Interruptions',
       content: (
@@ -83,6 +123,55 @@ function useTabs(): SettingsTab[] {
               onChange={(e) => setQuiet({ ...quiet, end: e.target.value })}
             />
           </SettingsRow>
+        </SettingsSection>
+      ),
+    },
+    {
+      id: 'canvas',
+      label: 'Canvas',
+      content: (
+        <SettingsSection hint="How the board answers your mouse. Inside a section, a template or Links, a drag always selects.">
+          <SettingsRow
+            label="Click and drag"
+            hint={
+              dragMode === 'pan'
+                ? 'Dragging the empty board moves it. Hold Shift or ⌘ while you drag to select.'
+                : 'Dragging the empty board draws a box that selects what it touches. Hold Space to move the board.'
+            }
+          >
+            <Segmented
+              aria-label="Click and drag"
+              variant="thumb"
+              value={dragMode}
+              onChange={setDragMode}
+              options={[
+                { value: 'select', label: 'Select' },
+                { value: 'pan', label: 'Pan' },
+              ]}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label="Mouse wheel"
+            hint={
+              wheelMode === 'zoom'
+                ? 'Scrolling zooms in and out where your pointer is, with or without ⌘. Hold Shift and scroll to move the board. A list under your pointer still scrolls.'
+                : 'Scrolling moves the board up and down (with Shift, sideways). Hold ⌘ and scroll to zoom.'
+            }
+          >
+            <Segmented
+              aria-label="Mouse wheel"
+              variant="thumb"
+              value={wheelMode}
+              onChange={setWheelMode}
+              options={[
+                { value: 'scroll', label: 'Scroll' },
+                { value: 'zoom', label: 'Zoom' },
+              ]}
+            />
+          </SettingsRow>
+          <p className="mt-2 text-[12.5px] leading-snug text-ink-3">
+            On a trackpad, two fingers always move the board and a pinch zooms.
+          </p>
         </SettingsSection>
       ),
     },
@@ -158,6 +247,35 @@ export const Default: Story = {
     await expect(cursor).not.toBeChecked();
     await userEvent.selectOptions(c.getByRole('combobox', { name: 'Theme' }), 'dark');
     await expect(c.getByRole('combobox', { name: 'Theme' })).toHaveValue('dark');
+  },
+};
+
+export const Canvas: Story = {
+  render: () => <Host />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole('button', { name: 'Canvas' }));
+    await expect(c.getByText(/draws a box that selects/)).toBeInTheDocument();
+    await userEvent.click(
+      within(c.getByRole('radiogroup', { name: 'Click and drag' })).getByRole('radio', { name: 'Pan' }),
+    );
+    await expect(c.getByText(/Dragging the empty board moves it/)).toBeInTheDocument();
+    await userEvent.click(
+      within(c.getByRole('radiogroup', { name: 'Mouse wheel' })).getByRole('radio', { name: 'Zoom' }),
+    );
+    await expect(c.getByText(/Scrolling zooms in and out/)).toBeInTheDocument();
+  },
+};
+
+export const Connections: Story = {
+  render: () => <Host />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole('button', { name: 'Connections' }));
+    await expect(c.getByText('Also reading name@example.com')).toBeInTheDocument();
+    await expect(c.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    await userEvent.click(c.getByRole('button', { name: 'Remove' }));
+    await expect(c.queryByText('Also reading name@example.com')).toBeNull();
   },
 };
 

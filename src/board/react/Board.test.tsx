@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Item, Txn } from '../core/types';
 import { applyOpsWithInverse } from '../core/model';
 import { Board, createMemoryStore, defineWidget, card, type BoardRuntime, type WidgetRenderProps } from './index';
-import { DEFAULT_KEYMAP, matchKey } from './keymap';
+import { DEFAULT_KEYMAP, matchKey, withHint } from './keymap';
 
 beforeAll(() => {
   // jsdom: pointer events as mouse events with an id and a type
@@ -301,6 +301,16 @@ describe('<Board>', () => {
 });
 
 describe('keymap', () => {
+  it('binds E to fold and C to center, and the fold menu entry shows E with one space in tooltips', () => {
+    expect(matchKey({ key: 'e', code: 'KeyE' }, DEFAULT_KEYMAP)?.action).toBe('fold');
+    expect(matchKey({ key: 'c', code: 'KeyC' }, DEFAULT_KEYMAP)?.action).toBe('center');
+    expect(withHint('Fold', 'E')).toBe('Fold E');
+    expect(withHint('Fold')).toBe('Fold');
+    const { ref } = setup([mk('a', 0, 0)], { defaultCamera: CAM });
+    const fold = ref.current!.menuFor(['a']).find((e) => e.id === 'fold');
+    expect(fold?.shortcut).toBe('E');
+  });
+
   it('matches the default bindings', () => {
     expect(
       matchKey(

@@ -157,11 +157,22 @@ export function createCamera(initial: Camera, host: CameraHost): CameraControlle
       if (opts.animate === false) set(c);
       else animateTo(c, 420);
     },
-    centerOn(id, opts = {}) {
-      const b = host.boxOf(id);
+    centerOn(ids, opts = {}) {
+      const bs = (typeof ids === 'string' ? [ids] : ids).map((id) => host.boxOf(id)).filter((x): x is Box => !!x);
       const v = viewport();
-      if (!b) return;
-      const z = clampZ(opts.zoom ?? cam.z);
+      if (!bs.length) return;
+      const x0 = Math.min(...bs.map((q) => q.x));
+      const y0 = Math.min(...bs.map((q) => q.y));
+      const b = {
+        x: x0,
+        y: y0,
+        w: Math.max(...bs.map((q) => q.x + q.w)) - x0,
+        h: Math.max(...bs.map((q) => q.y + q.h)) - y0,
+      };
+      // 'fit': 100% when it fits with 48 px around it, else zoomed out just enough (itemActions.js centerOn)
+      const pad = 48;
+      const fitZ = Math.min(host.limits().full, (v.w - 2 * pad) / Math.max(1, b.w), (v.h - 2 * pad) / Math.max(1, b.h));
+      const z = clampZ(opts.zoom === 'fit' ? (v.w && v.h ? fitZ : host.limits().full) : (opts.zoom ?? cam.z));
       const c = { z, x: v.w / 2 - (b.x + b.w / 2) * z, y: v.h / 2 - (b.y + b.h / 2) * z };
       if (opts.animate === false) set(c);
       else animateTo(c, 420);

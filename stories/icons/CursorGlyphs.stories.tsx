@@ -6,7 +6,11 @@ function Glyphs({ scale }: { scale: number }) {
   return (
     <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2 p-4 text-ink">
       {CURSOR_GLYPH_NAMES.map((n) => (
-        <li key={n} data-glyph={n} className="flex flex-col items-center gap-2 rounded-xl border border-line bg-[color:var(--canvas)] p-3">
+        <li
+          key={n}
+          data-glyph={n}
+          className="flex flex-col items-center gap-2 rounded-xl border border-line bg-[color:var(--canvas)] p-3"
+        >
           <span className="grid h-16 place-items-center">
             <CursorGlyph name={n} scale={scale} />
           </span>
@@ -27,9 +31,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Jody's 22 cursor glyphs, from the Figma export. Black paths follow `ink`, white paths `paper`. */
+/** Jody's cursor glyphs (18: the four rotate cursors are gone, nothing rotates), from the Figma export. Black paths follow `ink`, white paths `paper`. */
 export const All: Story = {
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('li svg')).toHaveLength(22);
+    await expect(canvasElement.querySelectorAll('li svg')).toHaveLength(CURSOR_GLYPH_NAMES.length);
+    await expect(CURSOR_GLYPH_NAMES).toHaveLength(18);
   },
 };

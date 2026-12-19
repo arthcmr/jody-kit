@@ -42,7 +42,7 @@ describe('TimerPanel', () => {
     );
     expect(screen.queryByRole('button', { name: /Reset the timer/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Start the timer' }));
-    await user.click(screen.getByRole('button', { name: 'Add 1 minute' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 min' }));
     expect(toggle).toHaveBeenCalled();
     expect(add).toHaveBeenCalledWith(1);
     rerender(
@@ -156,19 +156,19 @@ describe('TimerPanel', () => {
     const user = userEvent.setup();
     const add = vi.fn();
     render(<TimerPanel {...base} part="timer" onAddMinutes={add} />);
-    await user.click(screen.getByRole('button', { name: 'Add 1 minute' }));
-    await user.click(screen.getByRole('button', { name: 'Add 5 minutes' }));
-    await user.click(screen.getByRole('button', { name: 'Add 10 minutes' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 min' }));
+    await user.click(screen.getByRole('button', { name: 'Add 5 min' }));
+    await user.click(screen.getByRole('button', { name: 'Add 10 min' }));
     expect(add.mock.calls).toEqual([[1], [5], [10]]);
-    expect(screen.getByRole('button', { name: 'Add 10 minutes' })).toHaveTextContent('10 min');
+    expect(screen.getByRole('button', { name: 'Add 10 min' })).toHaveTextContent('10 min');
   });
 
   it('keeps onAddMinute as an alias for one minute', async () => {
     const user = userEvent.setup();
     const add = vi.fn();
     render(<TimerPanel {...base} part="timer" onAddMinute={add} />);
-    expect(screen.queryByRole('button', { name: 'Add 5 minutes' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Add 1 minute' }));
+    expect(screen.queryByRole('button', { name: 'Add 5 min' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Add 1 min' }));
     expect(add).toHaveBeenCalledTimes(1);
   });
 

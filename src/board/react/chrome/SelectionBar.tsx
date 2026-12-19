@@ -10,6 +10,7 @@ import { cx } from '../../../internal/cx';
 import { useBoardState, useCamera, useController, useSelection } from '../context';
 import type { BoardRuntime } from '../runtime';
 import { ChromeMenu } from './ChromeMenu';
+import { hintFor, withHint } from '../keymap';
 import { boardMenuEntries, lockOps, menuHeading } from './entries';
 import { useInGesture, useStoreVersion } from './hooks';
 import { KEYS_OFF, chromeZ } from './isolate';
@@ -254,7 +255,7 @@ export function SelectionBar({
             className={icon()}
             aria-label={folded ? L.unfold : L.fold}
             aria-expanded={!folded}
-            title={folded ? L.unfold : L.fold}
+            title={withHint(folded ? L.unfold : L.fold, hintFor('fold', o.keymap))}
             onClick={() => foldable.forEach((it) => !!it.fold === folded && rt.toggleFold(it.id))}
           >
             <Svg

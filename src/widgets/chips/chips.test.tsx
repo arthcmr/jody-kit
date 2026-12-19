@@ -29,7 +29,7 @@ describe('TimerBody add buttons', () => {
     const add = vi.fn();
     render(<TimerBody seconds={60} running={false} onAddMinutes={add} />);
     for (const n of [1, 5, 10])
-      await user.click(screen.getByRole('button', { name: `Add ${n} minute${n > 1 ? 's' : ''}` }));
+      await user.click(screen.getByRole('button', { name: `Add ${n} min` }));
     expect(add.mock.calls).toEqual([[1], [5], [10]]);
   });
   it('onAddMinute stays an alias for one minute', async () => {
@@ -37,7 +37,7 @@ describe('TimerBody add buttons', () => {
     const add = vi.fn();
     render(<TimerBody seconds={60} running={false} onAddMinute={add} />);
     expect(screen.getAllByRole('button', { name: /^Add / })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Add 1 minute' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 min' }));
     expect(add).toHaveBeenCalledOnce();
   });
   it('labels can be replaced', () => {

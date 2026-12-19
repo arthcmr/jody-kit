@@ -94,9 +94,8 @@ export const Selection: Story = {
     />
   ),
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('[data-jk-part="ring"]').length).toBe(1 + 2 + 1 + 1 + 1 + 1),
-    );
+    // single 1, multi 2, linked group 1 (one ring round the group), docked 1, a fully selected dock stack 1
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-jk-part="ring"]').length).toBe(1 + 2 + 1 + 1 + 1));
   },
 };
 

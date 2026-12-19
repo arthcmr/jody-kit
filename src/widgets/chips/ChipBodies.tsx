@@ -25,7 +25,7 @@ export interface TimerBodyLabels {
   timer: string;
   /** Text of an add button: "5 min". */
   addMinutes: (n: number) => string;
-  /** Accessible name of an add button: "Add 5 minutes". */
+  /** Accessible name of an add button: "Add 5 min" (it must contain the visible text). */
   addMinutesAria: (n: number) => string;
   reset: (time: string) => string;
   start: string;
@@ -46,7 +46,7 @@ export interface MusicBodyLabels {
 export const TIMER_BODY_LABELS: TimerBodyLabels = {
   timer: 'Timer',
   addMinutes: (n) => `${n} min`,
-  addMinutesAria: (n) => `Add ${n} minute${n === 1 ? '' : 's'}`,
+  addMinutesAria: (n) => `Add ${n} min`,
   reset: (time) => `Reset the timer. Back to ${time}`,
   start: 'Start the timer',
   pause: 'Pause the timer',

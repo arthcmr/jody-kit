@@ -103,6 +103,35 @@ describe('pressed contract', () => {
     ptr(root, 'pointerUp', 60, 60);
   });
 
+  it('a pan-mode drag on the empty board sets phase "pan" and no pressed (D-96)', () => {
+    const store = createMemoryStore([mk('a', 100, 100)]);
+    const ref = createRef<BoardRuntime>();
+    const u = render(
+      <Board ref={ref} store={store} widgets={[W]} defaultCamera={{ x: 0, y: 0, z: 1 }} dragMode="pan" />,
+    );
+    const root = u.container.querySelector('[data-jk="board"]') as HTMLElement;
+    ptr(root, 'pointerDown', 20, 20);
+    expect(ref.current!.getState()).toMatchObject({ phase: 'pan', pressed: null });
+    ptr(root, 'pointerMove', 60, 60);
+    ptr(root, 'pointerUp', 60, 60);
+    expect(ref.current!.getState().phase).toBe('idle');
+  });
+
+  it('a seam press under Cmd keeps meta in the modifiers, so the overlay draws the open lock (D-123)', () => {
+    const store = createMemoryStore([
+      { ...mk('a', 0, 0), w: 240, glue: { g: 'g', ax: 'row' } },
+      { ...mk('b', 248, 0), w: 240, glue: { g: 'g', ax: 'row' } },
+    ]);
+    const ref = createRef<BoardRuntime>();
+    const u = render(<Board ref={ref} store={store} widgets={[W]} defaultCamera={{ x: 0, y: 0, z: 1 }} />);
+    const root = u.container.querySelector('[data-jk="board"]') as HTMLElement;
+    fireEvent.pointerDown(root, { clientX: 244, clientY: 60, pointerId: 1, button: 0, buttons: 1, metaKey: true });
+    expect(ref.current!.getState().pressed).toMatchObject({ kind: 'seam', a: 'a', b: 'b' });
+    fireEvent.pointerMove(root, { clientX: 264, clientY: 60, pointerId: 1, buttons: 1, metaKey: true });
+    expect(ref.current!.getState()).toMatchObject({ phase: 'split', modifiers: { meta: true } });
+    fireEvent.pointerUp(root, { clientX: 264, clientY: 60, pointerId: 1, buttons: 0, metaKey: true });
+  });
+
   it('Esc cancels: pressed cleared, nothing written', () => {
     const { rt, root, store } = setup([mk('a', 100, 100)]);
     ptr(root, 'pointerDown', 150, 150);

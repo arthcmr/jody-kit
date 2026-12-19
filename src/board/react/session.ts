@@ -10,7 +10,24 @@ import { commitIntent, intentKeepsMove, resolveIntent, applyPatchOps } from '../
 import { findDropTarget, commitDrop, looseOf, type DropCandidate, type DropHit } from '../core/drop';
 import { trackDock, applyDock, commitDock, type DockPreview, type DockWindows } from '../core/dock';
 import { mergeTabs, patchOps, hostOf, tabsOf, type TabItems } from '../core/tabs';
-import { makeSnapper, snapTargets, pathOf, screenToWorld, viewRect } from '../core/geometry';
+import {
+  EDGE_MAX_DT,
+  edgePanVelocity,
+  glideHitEdge,
+  glideStep,
+  isPinch,
+  makeSnapper,
+  pathOf,
+  releaseVelocity,
+  screenToWorld,
+  snapTargets,
+  startGlide,
+  trimTrail,
+  viewRect,
+  wheelIntent,
+  type GlideState,
+  type TrailSample,
+} from '../core/geometry';
 import { resizePatches, containBox, type ResizeZone, type MultiMember } from '../core/resize';
 import { boardModel, seamOf, seamSplit, type SplitSession } from '../core/splits';
 import { groupIdsOf, patchesToOps, type PatchMap } from '../core/glue';
@@ -21,6 +38,7 @@ import { prefersReducedMotion } from '../../internal/motion';
 import type { BoardController } from './createRuntime';
 import type { GuideLineView, Hit, Modifiers } from './runtime';
 import { autoHeightOf, placeEl, transformOf, type ItemFx } from './itemStyle';
+import { edgePanSettingsOf, glideSettingsOf } from './motionSettings';
 
 type Mode = 'move' | 'resize' | 'split' | 'band' | 'pan' | 'draw' | 'create' | 'pinch' | 'hold' | 'tap';
 
@@ -55,11 +73,25 @@ interface Gesture {
   multi?: MultiMember[];
   patches?: PatchMap;
   reflowOps?: Op[];
+  /** World distance the camera moved under the held cards (edge pan, D-117); added to the drag. */
+  po?: Point;
+  /** caps.move `{ handle: 'header' }` and the press was not on the card's header: the card does not move. */
+  noMove?: boolean;
   // split
   split?: SplitSession | null;
+  /** 'seam' between linked cards (D-123: the second card keeps its size unless Cmd is held), 'frame' a template line. */
+  splitKind?: 'seam' | 'frame';
   // band
   base?: string[];
+  /** D-96: the unlocked section the band started in; a click (no drag) selects it. */
+  inZone?: string | null;
   // pan, pinch
+  /** Touch or pen pointer: no glide after a pan. */
+  touch?: boolean;
+  /** D-109: the pan's last moments (screen px, ms), for the glide after it. */
+  trail?: TrailSample[];
+  /** D-96 pan mode: a click (no drag) on the empty board clears the selection. */
+  panClick?: boolean;
   cam0?: Camera;
   dist0?: number;
   center0?: Point;
@@ -92,6 +124,24 @@ const KEEPS_POINTER =
  * A press that does not move stays their click; a move past `dragStartLate` (6 px) moves the card (D-79).
  */
 const LATE_PART = `[data-nodrag],[data-jk-interactive],${NATIVE_CONTROL}`;
+/** A card's header part: where a card whose caps.move is `{ handle: 'header' }` can be picked up. */
+const HEADER_PART = '[data-jk-part="header"],[data-jk-part="head"],header';
+/**
+ * Double-clicks that belong to the card's own parts: buttons, links, fields, editable text, media and frames. The board
+ * neither edits nor centres from there (D-109).
+ */
+const DBL_OWN =
+  'button,a,input,textarea,select,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[data-typing],video,audio,iframe';
+/** An inline text editor, open in a card. */
+const EDITOR = 'textarea,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"]';
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const raf = (f: (t: number) => void): number =>
+  typeof requestAnimationFrame === 'function'
+    ? requestAnimationFrame(f)
+    : (setTimeout(() => f(now()), 16) as unknown as number);
+const caf = (h: number) =>
+  typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(h) : clearTimeout(h as unknown as number);
+
 /** A press on an element's own scroll bar (Board.jsx `onBar`). */
 const onScrollBar = (t: Element, e: PointerEvent) => {
   const el = t as HTMLElement;
@@ -138,6 +188,15 @@ export interface SessionHandle {
   setSpace(on: boolean): void;
   /** Ctrl physically held (tells a trackpad pinch from Ctrl-wheel). */
   setCtrl(on: boolean): void;
+  /**
+   * Shift and Cmd (or Ctrl) pressed or let go without a pointer move: the select cursor (D-96), the seam lock look and
+   * a seam drag in progress (D-123) follow at once.
+   */
+  setKeyMods(mods: { shift: boolean; meta: boolean }): void;
+  /** The item under the pointer (the session's own hover), or null. */
+  hovered(): string | null;
+  /** Stop the glide after a mouse pan, if one is running. */
+  stopGlide(): void;
   active(): boolean;
 }
 
@@ -155,6 +214,13 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
   let wheelT: ReturnType<typeof setTimeout> | null = null;
   let lastMove: PointerEvent | null = null;
   const settleTimers = new Set<ReturnType<typeof setTimeout>>();
+  /** Shift / Cmd from the keys since the last pointer move (null: read them from the event). */
+  let keyMods: { shift: boolean; meta: boolean } | null = null;
+  let cursorSel = false;
+  let edgeRaf = 0;
+  let edgeLast = 0;
+  let glide: { raf: number; s: GlideState; last: number; cam: Camera } | null = null;
+  const dblTimers = new Set<ReturnType<typeof setTimeout>>();
 
   const S = () => c.opts().settings;
   const rel = (e: { clientX: number; clientY: number }): Point => {
@@ -162,12 +228,37 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const toWorld = (p: Point) => screenToWorld(p, c.cam.get());
+  const metaOf = (e: { metaKey: boolean; ctrlKey: boolean }) => keyMods?.meta ?? (e.metaKey || e.ctrlKey);
+  const shiftOf = (e: { shiftKey: boolean }) => keyMods?.shift ?? e.shiftKey;
   const mods = (e: { shiftKey: boolean; altKey: boolean; metaKey: boolean; ctrlKey: boolean }): Modifiers => ({
-    shift: e.shiftKey,
+    shift: shiftOf(e),
     alt: e.altKey,
-    meta: e.metaKey || e.ctrlKey,
+    meta: metaOf(e),
     space,
   });
+  const dragMode = () => c.opts().dragMode ?? 'select';
+
+  // ------------------------------------------------------------------ D-96: what a drag on the empty board does
+  /**
+   * A press at screen point `p` with nothing under it: select (a band) or pan. Inside a zone a drag always selects; on
+   * the open board it pans in pan mode unless Shift or Cmd is held.
+   */
+  function emptyDrag(p: Point, shift: boolean, meta: boolean): { select: boolean; zone: Item | null } {
+    const zone = c.zoneAt(toWorld(p));
+    return { zone, select: !!zone || dragMode() !== 'pan' || shift || meta };
+  }
+  /** The zone a click on its empty inside selects: an unlocked section (caps.handles.set 'section'). */
+  const clickSelects = (z: Item | null): string | null => {
+    if (!z || z.locked) return null;
+    const cp = c.caps(z);
+    return cp.handles?.set === 'section' && cp.move !== false ? z.id : null;
+  };
+  function setSelectCursor(on: boolean) {
+    if (on === cursorSel) return;
+    cursorSel = on;
+    if (on) root.setAttribute('data-cursor', 'select');
+    else root.removeAttribute('data-cursor');
+  }
   const el = (id: string) => rt.elementFor(id);
 
   // ------------------------------------------------------------------ DOM restore
@@ -186,6 +277,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     e.classList.remove('jk-part');
     e.removeAttribute('data-lifted');
     e.removeAttribute('data-held');
+    e.removeAttribute('data-carried');
     e.style.removeProperty('--jd-lift-o');
   }
 
@@ -225,7 +317,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     const e = lastMove;
     if (!e || g) return;
     const st = c.state();
-    if (st.tool !== 'select' || space) return;
+    if (st.tool !== 'select' || space) return setSelectCursor(false);
     const p = rel(e);
     const t = e.target as Element | null;
     let h =
@@ -241,6 +333,10 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     const ph = st.phase === 'idle' || st.phase === 'hover' ? (h ? 'hover' : 'idle') : st.phase;
     if (hitKey(h) !== hitKey(st.hover) || ph !== st.phase) c.setState({ hover: h, phase: ph });
     if (!st.overlay) root.style.cursor = cursorFor(h);
+    // D-96: over the empty inside of a zone (or, in pan mode with Shift or Cmd, the empty board) a drag selects
+    const empty = !h && !e.buttons && !!t && (t === root || t === world || !!t.closest?.('[data-jk-part="grid"]'));
+    const zone = empty && !c.opts().readOnly ? c.zoneAt(toWorld(p)) : null;
+    setSelectCursor(!!zone || (empty && !c.opts().readOnly && dragMode() === 'pan' && (shiftOf(e) || metaOf(e))));
   }
   const cursorFor = (h: Hit | null): string => {
     if (!h) return '';
@@ -343,6 +439,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
 
   // ------------------------------------------------------------------ pointer down
   function onDown(e: PointerEvent) {
+    stopGlide();
     if (e.button === 2) return;
     const p = rel(e);
     const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
@@ -363,6 +460,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     const control = !!itemEl && !!t.closest?.(NATIVE_CONTROL);
     const late = !!itemEl && !!t.closest?.(LATE_PART);
     if (typeof document !== 'undefined' && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    setSelectCursor(false);
 
     // two fingers: pan and pinch
     if (touch && pointers.size === 2) {
@@ -437,9 +535,17 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     // a control in a pass-through container body (no card under it) is only a control: no marquee from it
     if (!hit && late) return;
     if (!hit) {
+      const d = emptyDrag(p, e.shiftKey, e.metaKey || e.ctrlKey);
+      if (!d.select) {
+        // D-96 pan mode: the empty board moves (the closed hand shows once it does, D-108); a click clears the selection
+        startPan(e, p, t, false, true);
+        g!.panClick = true;
+        return;
+      }
       g = base('band', e, p, null, t);
       g.threshold = S().dragStart;
       g.base = e.shiftKey ? [...st.selection] : [];
+      g.inZone = clickSelects(d.zone);
       return;
     }
     if (hit.kind === 'seam') {
@@ -461,13 +567,19 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     g = base('move', e, p, hit, t);
     g.lead = hit.id;
     g.threshold = late ? S().dragStartLate : S().dragStart;
+    // a card that moves by its header only (caps.move { handle: 'header' }): a press elsewhere selects, never moves
+    const mv = c.item(hit.id) ? c.caps(c.item(hit.id)!).move : undefined;
+    if (typeof mv === 'object' && mv.handle === 'header') {
+      const head = t.closest?.(HEADER_PART);
+      g.noMove = !head || !itemEl || itemEl.dataset.id !== hit.id || !itemEl.contains(head);
+    }
     // a button or link: not selected and not lifted on the press, so its click lands first (D-33); a drag still moves it
     g.control = control;
     if (control) return;
     g.selectOnUp = pressSelect(hit.id, e);
     c.setState({ pressed: hit, phase: 'press' });
     const lead = c.item(hit.id);
-    if (lead && c.caps(lead).move !== false && !c.isZone(lead)) {
+    if (lead && !g.noMove && c.caps(lead).move !== false && !c.isZone(lead)) {
       markHeld([hit.id], true);
       animateHeld(1);
     }
@@ -488,16 +600,84 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       startBoxes: new Map(),
       startItems: new Map(),
       moved: false,
+      touch: e.pointerType === 'touch' || e.pointerType === 'pen',
     };
   }
 
-  function startPan(e: PointerEvent, p: Point, t: Element, fromTap: boolean) {
+  /** `lazy`: the closed hand shows from the first move, not on the press (D-108). */
+  function startPan(e: PointerEvent, p: Point, t: Element, fromTap: boolean, lazy = false) {
     g = base('pan', e, p, null, t);
     g.pending = false;
     g.moved = fromTap;
     g.cam0 = c.cam.get();
-    root.setAttribute('data-panning', '');
+    g.trail = [];
+    if (!lazy) root.setAttribute('data-panning', '');
     c.setState({ phase: 'pan' });
+  }
+
+  // ------------------------------------------------------------------ D-109: the glide after a mouse pan
+  function stopGlide() {
+    if (!glide) return;
+    if (glide.raf) caf(glide.raf);
+    glide = null;
+  }
+  function runGlide(st: GlideState) {
+    stopGlide();
+    glide = { raf: 0, s: st, last: now(), cam: c.cam.get() };
+    glide.raf = raf(glideTick);
+  }
+  function glideTick(t: number) {
+    const gl = glide;
+    if (!gl) return;
+    gl.raf = 0;
+    const cur = c.cam.get();
+    // anything else moved the camera (a key, a zoom, the app): the glide gives way
+    if (cur.x !== gl.cam.x || cur.y !== gl.cam.y || cur.z !== gl.cam.z) return stopGlide();
+    const dt = Math.max(0, t - gl.last);
+    gl.last = t;
+    const r = glideStep(gl.s, dt, glideSettingsOf(S().look));
+    c.cam.set({ x: cur.x + r.delta.x, y: cur.y + r.delta.y, z: cur.z });
+    const after = c.cam.get();
+    gl.cam = after;
+    if (!r.next || glideHitEdge(r.delta, { x: after.x - cur.x, y: after.y - cur.y }, r.stopAtEdge)) return stopGlide();
+    gl.s = r.next;
+    gl.raf = raf(glideTick);
+  }
+
+  // ------------------------------------------------------------------ D-117: edge pan while holding a card
+  function stopEdge() {
+    if (edgeRaf) caf(edgeRaf);
+    edgeRaf = 0;
+    edgeLast = 0;
+  }
+  function edgeKick() {
+    const gs = g;
+    if (edgeRaf || !gs || gs.mode !== 'move' || gs.pending || gs.touch) return;
+    if (edgePanSettingsOf(S().look).dragEdge === false) return;
+    edgeRaf = raf(edgeTick);
+  }
+  function edgeTick(t: number) {
+    edgeRaf = 0;
+    const gs = g;
+    const ev = lastMove;
+    // not while a dock or tab target is lit (Board.jsx edgeTick); the next pointer move starts it again
+    const ik = gs?.intent?.kind;
+    if (!gs || gs.mode !== 'move' || gs.pending || !ev || ik === 'dock' || ik === 'tab') return void (edgeLast = 0);
+    const v = edgePanVelocity(gs.last, c.cam.viewport(), edgePanSettingsOf(S().look));
+    if (!v.x && !v.y) return void (edgeLast = 0);
+    const dt = edgeLast ? Math.min(EDGE_MAX_DT, Math.max(0, t - edgeLast)) : 16;
+    edgeLast = t;
+    const c0 = c.cam.get();
+    c.cam.set({ x: c0.x + v.x * dt, y: c0.y + v.y * dt, z: c0.z });
+    const c1 = c.cam.get();
+    if (c1.x !== c0.x || c1.y !== c0.y) {
+      // the held cards stay under the pointer: add the world distance the camera really moved
+      const po = (gs.po ??= { x: 0, y: 0 });
+      po.x -= (c1.x - c0.x) / c1.z;
+      po.y -= (c1.y - c0.y) / c1.z;
+      moveStep(ev, gs.last);
+    }
+    edgeRaf = raf(edgeTick);
   }
 
   // ------------------------------------------------------------------ gesture starts
@@ -535,16 +715,27 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       if (it) gs.startItems.set(id, it);
     }
     gs.duplicate = e.altKey && canCopy(Object.fromEntries(all.map((x) => [x.id, x])), roots);
-    gs.assist = leadZone ? null : setupAssist(gs, all);
+    // a zone that is not solid turns the assist off (createAssist); a solid one keeps the safe distance (D-105)
+    gs.assist = setupAssist(gs, all);
     gs.offset = { x: 0, y: 0 };
+    gs.po = { x: 0, y: 0 };
     const h = html();
     h?.classList.add('jk-dragging');
+    // D-110: a moving zone and what it carries draw above the rest in their own order (--z-carried + z, the zone under
+    // its cards), without the held card's lifted look; held cards go above everything (--z-lifted + z)
+    const zoneCarry = carry.some((id) => !!c.item(id) && c.isZone(c.item(id)!));
     for (const id of carry) {
       const x = el(id);
       if (!x) continue;
-      x.setAttribute('data-lifted', '');
-      x.setAttribute('data-held', '');
-      x.style.zIndex = `calc(var(--z-lifted, 5700) + ${c.zOf(id)})`;
+      if (zoneCarry) {
+        x.setAttribute('data-carried', '');
+        x.removeAttribute('data-held');
+        x.style.zIndex = `calc(var(--z-carried, 5600) + ${c.zOf(id)})`;
+      } else {
+        x.setAttribute('data-lifted', '');
+        x.setAttribute('data-held', '');
+        x.style.zIndex = `calc(var(--z-lifted, 5700) + ${c.zOf(id)})`;
+      }
       x.removeAttribute('data-glide');
     }
     setHov(null);
@@ -580,6 +771,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       safeArea: s.look.safeArea !== false,
       connect: true,
       isZone: c.isZone,
+      solid: (it) => !!c.caps(it).solid,
       canLink: (it) => !!c.caps(it).link,
       ...(snapper ? { snapper } : {}),
     });
@@ -604,6 +796,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     if (!sm) return false;
     if (sm.split) {
       gs.mode = 'split';
+      gs.splitKind = sm.split.kind;
       gs.split = sm.split.begin();
       gs.ids = it.glue ? groupIdsOf(all, it.id) : [it.id];
       snapshot(gs);
@@ -646,7 +839,9 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         return r ? { w: Math.max(160, r.min.w), h: Math.max(72, r.min.h) } : { w: 160, h: 72 };
       },
     });
-    gs.split = seamSplit(model, h.a, h.b, h.axis === 'row' ? 'x' : 'y').begin();
+    const sp = seamSplit(model, h.a, h.b, h.axis === 'row' ? 'x' : 'y');
+    gs.splitKind = sp.kind;
+    gs.split = sp.begin();
     gs.ids = groupIdsOf(all, h.a);
     snapshot(gs);
     return !!gs.split;
@@ -664,6 +859,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
   // ------------------------------------------------------------------ moves
   function onMove(e: PointerEvent) {
     lastMove = e;
+    keyMods = null;
     const p = rel(e);
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, p);
     c.setPointerWorld(toWorld(p));
@@ -716,7 +912,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       }
     }
     let ok = true;
-    if (gs.mode === 'move') ok = beginMove(e);
+    if (gs.mode === 'move') ok = !gs.noMove && beginMove(e);
     else if (gs.mode === 'resize') ok = beginResize();
     else if (gs.mode === 'split') ok = beginSplit();
     else if (gs.mode === 'band') {
@@ -740,9 +936,13 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     const gs = g!;
     const cam = c.cam.get();
     switch (gs.mode) {
-      case 'pan':
+      case 'pan': {
+        if (!root.hasAttribute('data-panning')) root.setAttribute('data-panning', '');
         c.cam.set({ x: gs.cam0!.x + p.x - gs.start.x, y: gs.cam0!.y + p.y - gs.start.y, z: gs.cam0!.z });
+        if (!gs.touch)
+          gs.trail = trimTrail([...(gs.trail ?? []), { x: p.x, y: p.y, t: now() }], glideSettingsOf(S().look));
         return;
+      }
       case 'move':
         return moveStep(e, p);
       case 'resize':
@@ -750,7 +950,10 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       case 'split': {
         const dx = (p.x - gs.start.x) / cam.z;
         const dy = (p.y - gs.start.y) / cam.z;
-        gs.patches = gs.split ? gs.split.apply(dx, dy, e.metaKey || e.ctrlKey) : {};
+        // D-123: on a seam the second card keeps its size (lock) unless Cmd is held; a template line never locks
+        const meta = metaOf(e);
+        gs.patches = gs.split ? gs.split.apply(dx, dy, gs.splitKind === 'frame' ? false : !meta) : {};
+        if (meta !== c.state().modifiers.meta) c.setState({ modifiers: mods(e) });
         previewPatches(gs.patches, 'split');
         return;
       }
@@ -778,7 +981,8 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     const gs = g!;
     const s = S();
     const z = c.cam.get().z;
-    const raw = { x: (p.x - gs.start.x) / z, y: (p.y - gs.start.y) / z };
+    const po = gs.po ?? { x: 0, y: 0 };
+    const raw = { x: (p.x - gs.start.x) / z + po.x, y: (p.y - gs.start.y) / z + po.y };
     let off = raw;
     let guides: GuideLineView[] = [];
     let join = null;
@@ -888,6 +1092,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     });
     paintFx(gs.ids);
     emit({ kind: 'move', boxes, intent });
+    edgeKick();
   }
 
   const movedItems = (_gs?: Gesture): Item[] =>
@@ -1104,9 +1309,16 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       case 'split':
         commitPatches(gs);
         break;
-      case 'pan':
-        if (!gs.moved && c.state().tool === 'pan') rt.clearSelection();
+      case 'pan': {
+        if (!gs.moved && (c.state().tool === 'pan' || gs.panClick)) rt.clearSelection();
+        // D-109: with a mouse the board glides on after a pan (not on touch, not under reduced motion)
+        const gset = glideSettingsOf(S().look);
+        const v =
+          gs.moved && !gs.touch && !prefersReducedMotion() ? releaseVelocity(gs.trail ?? [], now(), gset) : null;
+        const st = v ? startGlide(v, gset) : null;
+        if (st) runGlide(st);
         break;
+      }
       case 'draw':
         commitDraw(gs);
         break;
@@ -1128,7 +1340,9 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       return;
     }
     if (gs.mode === 'band' || gs.mode === 'tap') {
-      if (!e.shiftKey && st.selection.length) rt.clearSelection();
+      // D-96: a click on the empty inside of an unlocked section selects the section
+      if (!e.shiftKey && gs.inZone) rt.select([gs.inZone]);
+      else if (!e.shiftKey && st.selection.length) rt.clearSelection();
       return;
     }
     if (gs.mode === 'create') commitCreate(gs, false);
@@ -1304,12 +1518,14 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
   function end() {
     const gs = g;
     g = null;
+    stopEdge();
     if (gs) {
       if (gs.timer) clearTimeout(gs.timer);
       for (const id of gs.ids) {
         const x = el(id);
         x?.removeAttribute('data-lifted');
         x?.removeAttribute('data-held');
+        x?.removeAttribute('data-carried');
         if (x) x.style.zIndex = String(c.zOf(id));
       }
       if (gs.lead) markHeld([gs.lead], false);
@@ -1380,30 +1596,44 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
   };
   c.cancelGesture = cancel;
 
-  // ------------------------------------------------------------------ wheel: pan, zoom, pinch
+  // ------------------------------------------------------------------ wheel: pan, zoom, pinch (D-101, D-111)
   function onWheel(e: WheelEvent) {
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const going = now < panUntil;
-    const zoom = e.ctrlKey || e.metaKey;
+    stopGlide();
+    const t0 = now();
+    const going = t0 < panUntil;
+    const mod = e.ctrlKey || e.metaKey;
     const t = e.target as Element | null;
     const st = c.state();
-    if (st.editing && t && el(st.editing)?.contains(t) && !zoom) return;
+    if (st.editing && t && el(st.editing)?.contains(t) && !mod) return;
     // chrome that owns the wheel (mini map, dock sidebars, menus): never pan or zoom the board from there
     if (t?.closest?.('[data-jk-nowheel]')) {
       if (!t || !canScroll(t, e.deltaX, e.deltaY, root)) e.preventDefault();
       return;
     }
-    if (!zoom && !going && t && canScroll(t, e.deltaX, e.deltaY, root)) return;
+    const legacy = e as WheelEvent & { wheelDeltaY?: number; wheelDelta?: number };
+    const input = {
+      deltaX: e.deltaX,
+      deltaY: e.deltaY,
+      deltaMode: e.deltaMode,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+      shiftKey: e.shiftKey,
+      wheelDeltaY: legacy.wheelDeltaY,
+      wheelDelta: legacy.wheelDelta,
+      ctrlDown,
+      // a pan that started on the board keeps panning over lists until the gesture pauses (220 ms, D-79)
+      overScrollable: !going && !!t && canScroll(t, e.deltaX, e.deltaY, root),
+    };
+    const what = wheelIntent(input, c.opts().wheelMode ?? 'scroll');
+    if (what === 'native') return;
     e.preventDefault();
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
-    if (zoom) {
-      const pinch = e.ctrlKey && !e.metaKey && !ctrlDown;
-      c.cam.zoomBy(Math.exp(-e.deltaY * k * 0.0045 * (pinch ? S().pinchBoost : 1)), rel(e));
+    if (what === 'zoom') {
+      c.cam.zoomBy(Math.exp(-e.deltaY * k * 0.0045 * (isPinch(input) ? S().pinchBoost : 1)), rel(e));
     } else {
       const cam = c.cam.get();
       c.cam.set({ x: cam.x - e.deltaX * k, y: cam.y - e.deltaY * k, z: cam.z });
-      // a pan keeps going over cards and lists until the gesture pauses (220 ms, D-79)
-      panUntil = now + 220;
+      panUntil = t0 + 220;
       root.setAttribute('data-wheel-pan', '');
       if (wheelT) clearTimeout(wheelT);
       wheelT = setTimeout(() => root.removeAttribute('data-wheel-pan'), 240);
@@ -1415,16 +1645,59 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     cancel();
   }
 
+  /** The item ids double-click and C centre for `id`: a linked card brings its group when a click selects it (look.seam). */
+  const centreIds = (id: string): string[] => {
+    const it = c.item(id);
+    return it?.glue && S().look.seam !== false ? groupIdsOf(c.items(), id) : [id];
+  };
+  /** Cards double-click centres: not zones and not drawings (the draw tool's type). */
+  const centres = (it: Item) => !c.isZone(it) && it.type !== c.opts().toolTypes.draw;
+
+  /**
+   * Double-click on a card: edit it (a note or text opens its editor); a card that opens nothing goes to the middle of
+   * the screen at 100% (D-105, D-106, D-109, `look.dblCenter`). The card's own double-click wins: one that stops the
+   * event or prevents its default (a file opening its viewer) is not centred, and neither is a press on a button, link,
+   * field, editable text, media or frame inside it.
+   */
   function onDblClick(e: MouseEvent) {
-    if (c.opts().readOnly) return;
     const t = e.target as Element;
     if (t.closest?.('[data-jk-interactive]')) return;
+    if (t !== root && !world.contains(t)) return;
     const st = c.state();
     const h = c.hitAt(rel(e), { touch: st.touch });
-    if (h?.kind === 'item' && h.zone === 'body' && h.id !== st.editing) {
-      rt.select([h.id]);
-      rt.setEditing(h.id);
+    if (h?.kind !== 'item' || h.zone !== 'body' || h.id === st.editing) return;
+    const id = h.id;
+    const it = c.item(id);
+    if (!it) return;
+    const own = !!t.closest?.(DBL_OWN);
+    if (!c.opts().readOnly && !own) {
+      rt.select([id]);
+      rt.setEditing(id);
     }
+    if (c.isZone(it)) return;
+    // did the card claim it? Its own handler runs after this one (React listens above the board): if the event never
+    // reaches the document it was stopped. Decide once it has gone through.
+    const doc = root.ownerDocument;
+    let reached = false;
+    const mark = (ev: Event) => {
+      if (ev === e) reached = true;
+    };
+    doc.addEventListener('dblclick', mark);
+    const timer = setTimeout(() => {
+      dblTimers.delete(timer);
+      doc.removeEventListener('dblclick', mark);
+      const x = el(id);
+      const editor =
+        !!x &&
+        ((!!doc.activeElement && x.contains(doc.activeElement) && !!doc.activeElement.closest?.(`${EDITOR},input`)) ||
+          !!x.querySelector(EDITOR));
+      // a card with no editor does not stay in editing (it would stop taking presses)
+      if (!editor && c.state().editing === id) rt.setEditing(null);
+      const claimed = !reached || e.defaultPrevented;
+      if (editor || claimed || own || !centres(it) || S().look.dblCenter === false) return;
+      c.cam.centerOn(centreIds(id), { zoom: 'fit' });
+    }, 0);
+    dblTimers.add(timer);
   }
 
   function onContext(e: MouseEvent) {
@@ -1445,6 +1718,8 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
 
   function onLeave() {
     if (g) return;
+    lastMove = null;
+    setSelectCursor(false);
     setHov(null);
     const st = c.state();
     if (st.hover || st.phase === 'hover')
@@ -1475,6 +1750,10 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       if (heldRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(heldRaf);
       if (wheelT) clearTimeout(wheelT);
       settleTimers.forEach((t) => clearTimeout(t));
+      dblTimers.forEach((t) => clearTimeout(t));
+      stopGlide();
+      stopEdge();
+      setSelectCursor(false);
       c.cancelGesture = () => {};
       c.onStoreChange = () => {};
     },
@@ -1488,6 +1767,17 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     setCtrl(on) {
       ctrlDown = on;
     },
+    setKeyMods(m) {
+      keyMods = { shift: m.shift, meta: m.meta };
+      const st = c.state();
+      if (st.modifiers.shift !== m.shift || st.modifiers.meta !== m.meta)
+        c.setState({ modifiers: { ...st.modifiers, shift: m.shift, meta: m.meta } });
+      // a seam drag re-applies with the new lock; idle, the select cursor follows
+      if (g && !g.pending && g.mode === 'split' && lastMove) step(lastMove, g.last);
+      else if (!g) scheduleHover();
+    },
+    hovered: () => hovId,
+    stopGlide,
     active: () => !!g && !g.pending,
   };
 }

@@ -92,3 +92,20 @@ export const ClickToUse: Story = {
     await expect(canvasElement.querySelector('[data-jk-part="use-page"]')).not.toBeNull();
   },
 };
+
+/** D-113, idle: the page shows but ignores the pointer until it is clicked once. */
+export const Idle: Story = {
+  render: () => <Win data={{ url: 'https://studio.example.org/launch' }} />,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-jk-part="use-page"]')).not.toBeNull();
+  },
+};
+
+/** D-113, live: after one click the page takes the pointer and the hint is gone. */
+export const Live: Story = {
+  render: () => <Win data={{ url: 'https://studio.example.org/launch' }} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(canvasElement.querySelector('[data-jk-part="use-page"]')!);
+    await expect(canvasElement.querySelector('[data-jk-part="use-page"]')).toBeNull();
+  },
+};

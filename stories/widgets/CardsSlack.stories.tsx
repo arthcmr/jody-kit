@@ -98,7 +98,9 @@ export const ThreadOpen: Story = {
   play: async ({ canvasElement }) => {
     const c = await openThread(canvasElement);
     await expect(c.getByText('Thread')).toBeInTheDocument();
-    await expect(c.getByRole('button', { name: 'Put on board' })).toBeInTheDocument();
+    // Put on board stays reachable inside the open thread (the other rows keep their own).
+    const thread = within(canvasElement.querySelector<HTMLElement>('[data-jk-part="thread"]')!);
+    await expect(thread.getByRole('button', { name: 'Put on board' })).toBeInTheDocument();
   },
 };
 export const ThreadOpenDark: Story = { ...ThreadOpen, globals: { theme: 'dark' } };

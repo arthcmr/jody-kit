@@ -71,7 +71,7 @@ export const Idle: Story = {
     const c = within(canvasElement);
     await expect(c.getByText('Click the clock to set how long')).toBeInTheDocument();
     await expect(c.getByText('Pick a station')).toBeInTheDocument();
-    await userEvent.click(c.getByRole('button', { name: 'Add 5 minutes' }));
+    await userEvent.click(c.getByRole('button', { name: 'Add 5 min' }));
     await userEvent.click(c.getByRole('button', { name: /Rain on a roof/ }));
     await expect(c.getByText('Paused · Rain on a roof')).toBeInTheDocument();
   },

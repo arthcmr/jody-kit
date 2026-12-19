@@ -206,6 +206,10 @@ describe('CommandBar', () => {
       );
     }
     render(<C />);
+    // The open Modal moves focus inside after its entry delay. Let that settle, then move to the launcher, so the
+    // Modal's own initial focus cannot land after the bar closes and take the focus the bar just gave back.
+    const under = screen.getByRole('dialog', { name: 'Under' });
+    await waitFor(() => expect(under).toContainElement(document.activeElement as HTMLElement));
     const launcher = screen.getByText('launcher');
     launcher.focus();
     await user.keyboard('{Enter}');

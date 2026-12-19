@@ -27,7 +27,7 @@ export function Frame({
 export function makeUpdates(): UpdateItem[] {
   const cats = { new: 'Canvas', improved: 'Cards', fixed: 'Fixes' } as const;
   const rows = changelog(9);
-  return rows.map((r, i) => {
+  const seeded = rows.map((r, i) => {
     const base = {
       id: r.id,
       category: cats[r.tag],
@@ -51,7 +51,84 @@ export function makeUpdates(): UpdateItem[] {
       };
     return { ...base, kind: 'built' as const };
   });
+  return [...seeded, ...syncUpdates];
 }
+
+const built = (id: string, category: string, title: string, now: string, before?: string): UpdateItem => ({
+  id,
+  category,
+  title,
+  date: 'This week',
+  now,
+  before,
+  kind: 'built',
+});
+
+/** Entries for the board, cards and inbox work of the latest sync, in the kit's own words. */
+const syncUpdates: UpdateItem[] = [
+  built(
+    'sync-timer-music',
+    'Cards',
+    'Timer and music on the board',
+    'A timer card and a music card sit on the board like any other card.',
+  ),
+  built(
+    'sync-calendar-views',
+    'Cards',
+    'Calendar views',
+    'Switch the calendar between year, month, week and day.',
+    'It showed one month.',
+  ),
+  built(
+    'sync-slack-replies',
+    'Cards',
+    "Slack replies in Slack's look",
+    'A thread opens with replies, a reply box and a short tools row, set in the Slack font stack.',
+  ),
+  built(
+    'sync-gmail-more',
+    'Inbox',
+    'More than one Gmail',
+    'Read several inboxes. The inbox shows them together or one per tab.',
+    'One account only.',
+  ),
+  built(
+    'sync-drag-mode',
+    'Canvas',
+    'Choose what a drag does',
+    'A drag on the empty board selects or pans, as you set it. A zone always selects.',
+  ),
+  built(
+    'sync-wheel-zoom',
+    'Canvas',
+    'Zoom with the mouse wheel',
+    'Scrolling can zoom at the pointer. Hold Shift to move the board instead.',
+    'The wheel only moved the board.',
+  ),
+  {
+    ...built(
+      'sync-glide',
+      'Canvas',
+      'Double-click to centre, and gliding pans',
+      'Double-click an empty spot to bring it to the middle. A fast pan glides to a stop.',
+    ),
+    kind: 'toggle',
+    enabled: true,
+  },
+  built(
+    'sync-section-grip',
+    'Canvas',
+    'Sections with a grip',
+    'Each section has a grip strip to pick it up, even when it is zoomed out.',
+  ),
+  built(
+    'sync-no-rotate',
+    'Canvas',
+    'Nothing rotates',
+    'Cards, notes and images stay straight. Old tilts are ignored.',
+    'Items could be turned.',
+  ),
+];
 
 /** Seeded organization members, with one pending. */
 export function makeMembers(): OrgMemberItem[] {

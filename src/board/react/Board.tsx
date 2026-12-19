@@ -14,8 +14,8 @@ import {
 } from 'react';
 import type { BoardStore, Camera, InteractionSettings, Item, Txn } from '../core/types';
 import { resolveSettings, type SettingsInput } from '../core/model';
-import { pathOf } from '../core/geometry';
-import { createBoardRuntime, type BoardController, type ToolTypes } from './createRuntime';
+import { pathOf, type WheelMode } from '../core/geometry';
+import { createBoardRuntime, type BoardController, type DragMode, type ToolTypes } from './createRuntime';
 import { createControlledStore, type ControlledStore } from './controlled';
 import { attachSession, type SessionHandle } from './session';
 import { attachKeys, installActions } from './keys';
@@ -48,6 +48,20 @@ export interface BoardProps {
   toolTypes?: ToolTypes;
   /** Look and pan only. */
   readOnly?: boolean;
+  /**
+   * What a click and drag on the empty board does (D-96, Settings > Canvas > Click and drag). 'select' (default): a
+   * selection band; Space, the hand tool or the middle button pan. 'pan': the drag moves the board and holding Shift or
+   * Cmd selects instead. Either way a drag on the empty inside of a zone (a section, a template, Links, the calendar)
+   * selects what is in it, and a click there selects an unlocked section. Changes apply at once.
+   */
+  dragMode?: DragMode;
+  /**
+   * What the mouse wheel does (D-101, D-111, Settings > Canvas > Mouse wheel). 'scroll' (default): the wheel moves the
+   * board, Cmd or Ctrl zooms. 'zoom': a mouse wheel zooms at the pointer with or without Cmd, Shift + wheel moves the
+   * board. A trackpad always moves the board with two fingers and zooms with a pinch, and a list under the pointer
+   * still scrolls. Changes apply at once.
+   */
+  wheelMode?: WheelMode;
   /** Key bindings. Default DEFAULT_KEYMAP. */
   keymap?: readonly KeyBinding[];
   /** UI strings (Txn labels, menu, errors). */
@@ -88,6 +102,8 @@ export const Board = forwardRef<BoardRuntime | null, BoardProps>(function Board(
     camera,
     toolTypes = NO_TYPES,
     readOnly = false,
+    dragMode = 'select',
+    wheelMode = 'scroll',
     keymap = DEFAULT_KEYMAP,
     labels: labelsIn,
     className,
@@ -119,6 +135,8 @@ export const Board = forwardRef<BoardRuntime | null, BoardProps>(function Board(
         callbacks,
         toolTypes,
         readOnly,
+        dragMode,
+        wheelMode,
         keymap,
         labels,
         onToolChange,
@@ -141,7 +159,7 @@ export const Board = forwardRef<BoardRuntime | null, BoardProps>(function Board(
   }, [c]);
 
   // props into the controller (no re-creation)
-  c.update({ widgets, settings, callbacks, toolTypes, readOnly, keymap, labels, onToolChange });
+  c.update({ widgets, settings, callbacks, toolTypes, readOnly, dragMode, wheelMode, keymap, labels, onToolChange });
 
   // controlled data
   useLayoutEffect(() => {
@@ -213,6 +231,7 @@ export const Board = forwardRef<BoardRuntime | null, BoardProps>(function Board(
         ref={rootRef}
         data-jk="board"
         data-tool={tl}
+        data-drag-mode={dragMode}
         data-view-only={readOnly ? '' : undefined}
         role="application"
         aria-label={props['aria-label'] ?? labels.board}

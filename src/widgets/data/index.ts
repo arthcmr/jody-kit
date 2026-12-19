@@ -1,6 +1,13 @@
 // Sub-barrel, owned by the data widgets unit.
 export { CardFrame, type CardFrameProps } from './CardFrame';
-export { type CardFrameVariant, type CardFrameFoldLook, type CardFrameState, useCardFrame } from './cardFrameContext';
+export {
+  type CardFrameVariant,
+  type CardFrameFoldLook,
+  type CardFrameState,
+  type CardFrameAttention,
+  useCardFrame,
+} from './cardFrameContext';
+export { AttentionPill, type AttentionPillProps } from './AttentionPill';
 export {
   CardFrameHeader,
   headerIconButton,
@@ -26,6 +33,16 @@ export {
   type CardFrameStateLabels,
   type CardFrameStateViewProps,
 } from './CardFrameStates';
+export { DeltaChip, readDelta, type DeltaChipProps, type DeltaChipLabels, type DeltaReading } from './DeltaChip';
+export { Funnel, type FunnelProps, type FunnelStage, type FunnelLabels } from './Funnel';
+export { HeatStrip, type HeatStripProps, type HeatStripCell, type HeatStripLabels } from './HeatStrip';
+export {
+  StatusTimeline,
+  type StatusTimelineProps,
+  type StatusTimelineLane,
+  type StatusTimelineBar,
+  type StatusTimelineLabels,
+} from './StatusTimeline';
 export { widgetMenuItems, type WidgetMenuCtx, type WidgetMenuLabels } from './widgetMenu';
 
 export {

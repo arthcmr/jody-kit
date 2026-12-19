@@ -8,7 +8,7 @@ export type { SkeletonProps, SkeletonShape } from './Skeleton';
 export { StreamingCaret } from './StreamingCaret';
 export type { StreamingCaretProps } from './StreamingCaret';
 export { Progress } from './Progress';
-export type { ProgressProps, ProgressSize, ProgressTone } from './Progress';
+export type { ProgressProps, ProgressSize, ProgressTone, ProgressSegment } from './Progress';
 export { ProgressRing } from './ProgressRing';
 export type { ProgressRingProps } from './ProgressRing';
 export { Surface } from './Surface';

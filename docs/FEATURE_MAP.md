@@ -8,7 +8,7 @@ How to read it:
 - Test files are Vitest files next to the source (relative to the module folder) unless a path is given. "none found" means no test file names the export (it may be exercised indirectly; see docs/10-status.md).
 - Status: **done** (source, story and test exist), **partial** (something is missing or approximated, the note says what), **not built**.
 - A passing test or story is not claimed here: this map records that a test or story exists. Whether they pass on a given day is `npm test` and `npm run test:stories`.
-- Totals: 158 story files (`*.stories.tsx` under `stories/`), 195 unit test files (`*.test.ts` and `*.test.tsx` outside `e2e/`), 510 source files in `src` (`.ts` and `.tsx`, tests excluded), counted with `git ls-files` on Dec 18, 2026 (PT). The figures before the sync (152, 185 and 481) were counted another way, so not every difference is a new file.
+- Totals: 158 story files (`*.stories.tsx` under `stories/`), 195 unit test files (`*.test.ts` and `*.test.tsx` outside `e2e/`), 510 source files in `src` (`.ts` and `.tsx`, tests excluded), counted with `git ls-files` on Dec 18, 2026 (PT). The figures before the sync (152, 185 and 481) were counted another way, so not every difference is a new file. After the executive cards foundation (Dec 19, 2026 PT), counted on disk with `find`: 167 story files, 206 unit test files, 559 source files in `src`.
 
 ## Foundations
 
@@ -18,6 +18,7 @@ How to read it:
 | Palettes and colors (sticky, section, matrix, google, slack, `colorOf`, `stickyColor`) | `jody-kit/tokens` | `foundations-colors`, `foundations-stickypalette` | `colors.test.ts` | done |
 | Design variables (`DESIGN_DEF`, `cleanDesign`, `applyDesignVars`) | `jody-kit/tokens` | none | `designVars.test.ts` | partial (no story) |
 | Motion, type scale | `jody-kit/tokens` | `foundations-motion`, `foundations-typography`, `foundations-radiishadows`, `foundations-tokenstable` | `tokens.test.ts` | done |
+| State, attention, plan and heat tokens (`--state-good`, `-warn`, `-crit`, `-neutral` with `-soft` and `-ink`; `--attention-watch`, `--attention-act`; `--viz-plan`; `--heat-1` to `--heat-5`; `--figure-size`, `--figure-size-sm`), their names for TypeScript (`STATE_TONES`, `stateVar`, `ATTENTION_LEVELS`, `attentionVar`, `maxAttention`, `HEAT_STEPS`, `heatVar`, `VIZ_PLAN`) and Tailwind classes (`text-state-*`, `bg-state-*-soft`, `bg-attention-*`, `bg-heat-*`, `bg-viz-plan`, `text-figure`, `text-figure-sm`), JK-66 | `jody-kit/tokens`, `jody-kit/tokens.css` | `widgets-exec-displays`, `widgets-exec-parts-heatstrip`, `widgets-data-cardframe` (`AttentionLevels`) | `src/tokens/state.test.ts` (WCAG contrast computed from the CSS, both themes; the preset mapping) | done (no entry in the foundations token table story yet) |
 | `tokens.css` | `jody-kit/tokens.css` | `foundations-tokenstable` | `tokens.test.ts`, consumer test | done |
 | `styles.css` (prebuilt) | `jody-kit/styles.css` | none | consumer test (`no-tailwind`) | done |
 | Tailwind preset, and `createPreset({ components: false })` for a boot stylesheet (JK-62) | `jody-kit/tailwind-preset` | none | `src/tokens/tailwind-preset.test.ts` (snapshot, and the lean preset: base layer kept, component files dropped, utilities identical), consumer test | done |
@@ -35,7 +36,7 @@ How to read it:
 | `Input`, `Select` | `primitives-input`, `-select` | `Input.test.tsx` | done |
 | `Toggle` (and `Switch`) | `primitives-toggle` | `Toggle.test.tsx` | done |
 | `Avatar`, `JodyOrb`, `Skeleton`, `StreamingCaret` | `primitives-avatar`, `-jodyorb`, `-skeleton`, `-streamingcaret` | one test file each | done |
-| `Progress`, `ProgressRing` | `primitives-progress`, `-progressring` | `Progress.test.tsx` | done |
+| `Progress` (with `segments`, `marker`, `valueText`, size `lg`, tone `muted`: a stacked bar and a target bar, JK-67), `ProgressRing` | `primitives-progress` (`SegmentsAndMarker`, `SegmentsEdge`), `-progressring` | `Progress.test.tsx` | done |
 | `Surface`, `Card`, `Panel` | `primitives-surface`, `-card`, `-panel` | `Surface.test.tsx` | done |
 | `ListRow`, `KeyValueRow`, `Divider` | `primitives-listrow`, `-keyvaluerow`, `-divider` | `ListRow.test.tsx`, `KeyValueRow.test.tsx` | done |
 | `EmptyState`, `InlineEdit`, `Markdown`, `ScrollArea` | `primitives-emptystate`, `-inlineedit`, `-markdown`, `-scrollarea` | one test file each | done |
@@ -125,6 +126,8 @@ How to read it:
 | Export | Story id | Tests | Status |
 | :-- | :-- | :-- | :-- |
 | `Sparkline`, `KpiTile`, `LineChart`, `AreaChart`, `BarChart`, `BarList`, `Donut`, `AutoChart` | `charts-<name>` | `charts.test.tsx` | done |
+| `KpiTile` `variant: 'plain'`, `size: 'lg' \| 'xl'`, the `delta` slot and a sizable trend line (JK-67) | `charts-kpitile` (`PlainFigure`, `Sizes`) | `KpiTile.test.tsx` | done |
+| `formatValue` units `minutes`, `days`, `months`, `ratio`; `formatDate` (`DateStyle`), `formatDelta` | none | `core/format.test.ts` | done |
 | `ProgressRing` (also in primitives), `Legend`, `ChartTable` | `primitives-progressring`, `charts-donut` | `charts.test.tsx` | done |
 | `ChartFrame`, `ChartTooltip`, `useChartNav` | via chart stories | none found | partial (the keyboard stop per chart is `useChartNav`; no direct test) |
 | Chart core (`pickChart`, `profileColumns`, scales, paths, `evalFormula`) | none | `core/geometry.test.ts`, `core/profile.test.ts` | done |
@@ -231,6 +234,22 @@ The batteries-included layer (JK-46). `src/board/full/` holds `index.ts`, `FullB
 | `cardWidgets`, `CardsHostProvider`, `useCardsHost` | `widgets-cards-board-declarations` | `widgets.test.tsx` | done |
 | `TimerCard`, `MusicCard`, `TimerBody`, `MusicBody`, `chipWidgets`, `ChipsHostProvider`, `useChipsHost`, `ADD_MINUTE_STEPS`, `formatTimer` (the timer and music chips as board cards, D-122; bodies shared with the top bar panel; drawn by `CardFrame`'s `tile` variant) | `widgets-cards-timer-and-music` (`Idle`, `RunningAndPlaying`, `Dark`, `Selected`) | `src/widgets/chips/chips.test.tsx`, `src/navigation/chipBodies.test.tsx` | done |
 
+### Executive cards (`src/widgets/exec`, phase 3, JK-63 to JK-68)
+
+Exported from `jody-kit/widgets`. The worker guide is `docs/exec-cards.md`.
+
+| Export | Story id | Tests | Status |
+| :-- | :-- | :-- | :-- |
+| The contract: `ExecView` (14 kinds, `EXEC_VIEW_KINDS`), `ExecCardSpec`, `Take`, `Fmt`, `Rich`, `Tone`, `Who`, `PersonaId`, `SourceCategory`, `ExecSource`, `ExecCardState`, `ExecVariant` and the row and shape types; `defineExecCard`; `checkView`, `checkSpec`, `isEmptyView` | none (types and pure functions) | `exec/exec.test.ts` | done |
+| Formatting: `fmt`, `fmtFull`, `fmtValue`, `fmtDelta`, `deltaTone`, `rich`, `say`, the builders `money`, `count`, `percent`, `months`, `days`, `ratio`, `date`, `monthYear`, `shareOf`, `sum`; `EXEC_LABELS`, `resolveExecLabels` | none | `exec/exec.test.ts` | done |
+| `ExecCard` (tile frame, take as subtitle, attention from the spec, shaped loading placeholder, empty and error copy from the spec, provenance row, optional take and treatment switch) | `widgets-exec-cards-cfo` (`States`, `Week`, `Switch`) | `exec/ExecCard.test.tsx` | done |
+| `ExecDisplay` and the fourteen displays (`exec/displays/`: stat, target, ranked, promises, people, timeline, funnel, stacked, heat, series, table, thumbs, agenda, split); `ExecSkeleton` | `widgets-exec-displays` (one story per kind, each in nine states; `AllDark`, `EdgeDark`) | `exec/displays/displays.test.tsx` | done |
+| Row parts: `RankedRow`, `PromiseRow` (`promiseStatusLabel`), `PersonPulseRow`, `ThumbGrid`, `ProvenanceRow` (owner, `ConnectorLogo` monogram tiles with an empty logo slot, "as of") | `widgets-exec-parts-rows`, `-thumbgrid`, `-provenancerow` | `exec/parts/parts.test.tsx` | done |
+| Chart-like parts (in `src/widgets/data`): `DeltaChip` (`readDelta`), `Funnel`, `HeatStrip`, `StatusTimeline`; `AttentionPill` | `widgets-exec-parts-deltachip`, `-funnel`, `-heatstrip`, `-statustimeline`; `widgets-data-cardframe` (`AttentionLevels`) | `data/chartParts.test.tsx`, `data/CardFrame.test.tsx` | done |
+| `CardFrame` `attention`, `attentionLabel` and `skeleton` (JK-65) | `widgets-data-cardframe` (`AttentionLevels`, `AttentionLevelsDark`) | `data/CardFrame.test.tsx` (absent and calm are the same HTML on all four variants) | done |
+| Card registry: `EXEC_CARDS`, `EXEC_CARDS_BY_PERSONA`, `execCard`, `execCardsOf`, and one namespace per persona (`execCeo`, `execCfo`, `execCro`, `execCto`, `execCpo`, `execCmo`, `execDesign`, `execPeople`) | `widgets-exec-cards-cfo` (one story per card: eight variants, light and dark) | `exec/exec.test.ts`, `fixtures/exec/data/cfo.test.ts` | partial: the finance chief's five cards are built (`cfo.runway`, `cfo.spend`, `cfo.revenue`, `cfo.receivables`, `cfo.impact`); the other seven persona files are empty and wait for their workers |
+| The `exec` board item: `execWidget`, `execWidgets`, `ExecItem`, `ExecItemData`, `EXEC_KIND_SIZE`, `execViewSize` (the size at which a view fits, `EXEC_MAX_H`), `execCardSize`, `execKindOf`; `ExecHostProvider`, `useExecHost`, `ExecHost` | none of its own (drawn through `ExecCard`) | `exec/widgets.test.tsx` | done (registered in `createAllWidgets`; not on the master board or in the playground yet) |
+
 ## `jody-kit/media/model`
 
 | Export | Story id | Tests | Status |
@@ -270,6 +289,7 @@ All approximated from kit primitives by plan (JK-32); props and callbacks only.
 | :-- | :-- | :-- | :-- |
 | `createRng`, clock, people, companies, text, `createSeed`, generators | none | `fixtures/rng.test.ts`, `fixtures/fixtures.test.ts` (snapshot) | done |
 | Fixture boards (master, scenarios) | none | `fixtures/boards/boards.test.ts` | done (used by the playground, not exported) |
+| Executive fixtures (`fixtures/exec/`, JK-68): the company (`EXEC_WORLD`, `STORY`, `execOf`, `reportsOf`, `whoOf`), the week (`EXEC_DAYS`, `WEEK_MEETINGS`, `WEEK_PROMISES`, `WEEK_EVENTS`, `dayNow`), the selectors (`promisesOn`, `promisesByOwner`, `promisesDueOn`, `promisesMoving`, `dealsOn`, `dealsByStage`, `projectsOn`, `spendByCategory`, `meetingsFor`, `cashOn`, `burnOn`, `runwayOn`, `revenueOn`, `invoicesOn` and more), mock connectors (`EXEC_CONNECTORS`, `execSources`, `cardsUnlockedBy`; monograms, no logos), card data (`execData`, `execState`, `execEdges`, `execOwner`, `execAsOf`, `execHost`), `auditPersona`, `attentionArc`, `variantsOf`, `sampleView` | used by `widgets-exec-*` | `fixtures/exec/exec.test.ts`, `fixtures/exec/data/cfo.test.ts` | partial: data exists for the finance chief's cards; seven persona data files are empty. No persona boards yet |
 
 ## Board items and widget types
 
@@ -310,6 +330,7 @@ One row per registered type. "Def file" is where the `defineWidget` call is. "Pr
 | `widget-list`, `widget-checklist`, `widget-links`, `widget-files` | List, Checklist, Links, Files | same | `card` plus drop | card caps plus drop (notes and links become rows, files are added) | same |
 | `timer` | Timer card | `src/widgets/chips/widgets.tsx` | `card` (min 300 by 220, moved by the header, no link, no tabs, radius 22) | move (by the header), resize, fold, dock, corner | `def.sample` (seeded `item.data`) |
 | `music` | Music card | same | `card` (min 300 by 260, same options) | same | same |
+| `exec` | Executive card | `src/widgets/exec/widgets.tsx` | `card` (smallest size by the kind of view the variant draws, `EXEC_KIND_SIZE`; radius 22) | move, resize, link, fold, dock, tabs, corner; menu: the four takes and the other treatment | `execWidget.sample()` (the first registered card, no data: its empty state). Which card and variant is `item.data` (`card`, `take`, `display`), JK-64 |
 | `table` | Table card | `src/widgets/data/tableVizDefs.tsx` | `card` (min 320 by 200, fold to header, no tabs) | move, resize, link, fold, dock, corner | `sampleTableCard` |
 | `viz` | Chart card | same | `card` (min 360 by 260, fold to header, no tabs) | same | `sampleVizCard` |
 

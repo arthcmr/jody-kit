@@ -320,7 +320,17 @@ const createPreset = ({ components = true } = {}) => ({
         ok: h('--ok'),
         'ok-soft': h('--ok-soft'),
         inkp: h('--inkp'),
-        viz: { DEFAULT: h('--viz-1'), muted: h('--viz-muted'), grid: h('--viz-grid') },
+        viz: { DEFAULT: h('--viz-1'), muted: h('--viz-muted'), grid: h('--viz-grid'), plan: h('--viz-plan') },
+        // State, attention and heat (tokens.css Part 7, JK-66): text-state-crit-ink, bg-state-warn-soft, bg-attention-act, bg-heat-3.
+        state: Object.fromEntries(
+          ['good', 'warn', 'crit', 'neutral'].flatMap((t) => [
+            [t, h(`--state-${t}`)],
+            [`${t}-soft`, h(`--state-${t}-soft`)],
+            [`${t}-ink`, h(`--state-${t}-ink`)],
+          ]),
+        ),
+        attention: { watch: h('--attention-watch'), act: h('--attention-act') },
+        heat: Object.fromEntries([1, 2, 3, 4, 5].map((n) => [n, h(`--heat-${n}`)])),
         // Destructive red. Channels, so danger/50 works. New in the kit; #C2332B light, #E5484D dark.
         danger: v('--danger'),
       },
@@ -351,7 +361,12 @@ const createPreset = ({ components = true } = {}) => ({
         settle: 'var(--ease-settle)',
         cursor: 'var(--ease-cursor)',
       },
-      fontSize: { '2xs': ['0.6875rem', '1rem'] },
+      fontSize: {
+        '2xs': ['0.6875rem', '1rem'],
+        // The headline number of a data card and its smaller sibling (tokens.css Part 7). Tabular figures come from `tabular-nums`.
+        figure: ['var(--figure-size)', { lineHeight: '1.05', letterSpacing: '-0.02em', fontWeight: 'var(--figure-weight)' }],
+        'figure-sm': ['var(--figure-size-sm)', { lineHeight: '1.1', letterSpacing: '-0.015em', fontWeight: 'var(--figure-weight)' }],
+      },
       keyframes: {
         'jk-fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
         'jk-slide-up': { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'none' } },

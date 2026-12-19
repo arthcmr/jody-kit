@@ -58,7 +58,7 @@ function setup(items: Item[], props: Partial<FullBoardProps> = {}) {
 }
 
 describe('createAllWidgets', () => {
-  it('holds every unit: notes, containers, media, data widgets and cards, each type once', () => {
+  it('holds every unit: notes, containers, media, data widgets, cards and the executive card, each type once', () => {
     const types = allWidgets.map((w) => w.type);
     for (const t of [
       'sticky',
@@ -75,6 +75,7 @@ describe('createAllWidgets', () => {
       'link',
       'timer',
       'music',
+      'exec',
     ])
       expect(types).toContain(t);
     expect(new Set(types).size).toBe(types.length);

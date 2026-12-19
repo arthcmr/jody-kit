@@ -50,3 +50,67 @@ describe('ProgressRing', () => {
     expect(screen.getByText('25%')).toBeInTheDocument();
   });
 });
+
+describe('Progress: segments and marker', () => {
+  it('draws one fill per positive part, sized by flex-grow, with the rest of the track after them', () => {
+    const { container } = render(
+      <Progress
+        label="Month"
+        max={100}
+        segments={[
+          { value: 40, tone: 'viz', label: 'Booked: 40' },
+          { value: 0, tone: 'warn' },
+          { value: -5 },
+          { value: 20, color: 'var(--viz-2)', label: 'Promised: 20' },
+        ]}
+      />,
+    );
+    const track = screen.getByRole('progressbar', { name: 'Month' });
+    expect(track).toHaveAttribute('data-segments');
+    expect(track).toHaveAttribute('aria-valuenow', '60');
+    const fills = [...container.querySelectorAll('[data-jk-part="fill"]')] as HTMLElement[];
+    expect(fills).toHaveLength(2);
+    expect(fills[0]).toHaveAttribute('data-tone', 'viz');
+    expect(fills[0]).toHaveAttribute('title', 'Booked: 40');
+    expect(fills[0]!.style.flexGrow).toBe('40');
+    expect(fills[1]).not.toHaveAttribute('data-tone');
+    expect(fills[1]!.style.background).toBe('var(--viz-2)');
+    expect((container.querySelector('.jk-progress-rest') as HTMLElement).style.flexGrow).toBe('40');
+  });
+
+  it('shrinks parts that add up to more than max, and leaves no rest', () => {
+    const { container } = render(<Progress max={50} segments={[{ value: 60 }, { value: 40 }]} />);
+    const fills = [...container.querySelectorAll('[data-jk-part="fill"]')] as HTMLElement[];
+    expect(fills.map((f) => Number(f.style.flexGrow))).toEqual([30, 20]);
+    expect(container.querySelector('.jk-progress-rest')).toBeNull();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+  });
+
+  it('places the reference tick on the same scale, clamped to the track, with its name as the tooltip', () => {
+    const { container, rerender } = render(<Progress value={30} max={120} marker={90} markerLabel="Plan $90" />);
+    const marker = container.querySelector('[data-jk-part="marker"]') as HTMLElement;
+    expect(marker.style.left).toBe('75%');
+    expect(marker).toHaveAttribute('title', 'Plan $90');
+    expect(container.querySelector('[data-jk-part="rail"]')).not.toBeNull();
+    rerender(<Progress value={30} max={120} marker={500} />);
+    expect((container.querySelector('[data-jk-part="marker"]') as HTMLElement).style.left).toBe('100%');
+    rerender(<Progress value={30} max={120} marker={null} />);
+    expect(container.querySelector('[data-jk-part="rail"]')).toBeNull();
+    rerender(<Progress value={30} max={120} marker={Number.NaN} />);
+    expect(container.querySelector('[data-jk-part="marker"]')).toBeNull();
+  });
+
+  it('takes valueText, the lg size and the muted tone', () => {
+    const { container } = render(<Progress value={8} max={12} size="lg" tone="muted" valueText="$8 of $12 plan" />);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '$8 of $12 plan');
+    expect(container.firstElementChild).toHaveAttribute('data-size', 'lg');
+    expect(container.firstElementChild).toHaveAttribute('data-tone', 'muted');
+  });
+
+  it('with no segments and no marker it is the bar it always was', () => {
+    const { container } = render(<Progress value={3} />);
+    expect(container.innerHTML).toBe(
+      '<div data-jk="progress" data-size="sm" data-tone="accent" class="jk-progress flex items-center gap-2"><div role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="3" class="jk-progress-track"><span data-jk-part="fill" class="jk-progress-fill" style="width: 3%;"></span></div></div>',
+    );
+  });
+});

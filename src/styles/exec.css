@@ -1,0 +1,148 @@
+/* Executive cards (src/widgets/exec) and the generic data parts they are drawn with (DeltaChip, Funnel, HeatStrip,
+   StatusTimeline in src/widgets/data). What Tailwind utilities express badly: layouts that follow the size of the CARD,
+   not the window, through container queries on the display root. */
+
+/* The display root: every exec display sits in one. Its inline size drives the narrow and wide layouts below. */
+.jk-exec-view {
+  container-type: inline-size;
+  container-name: exec;
+  min-width: 0;
+  /* a display may fill the height its card gives it (a chart does); a list simply grows past it and the body scrolls */
+  height: 100%;
+  font-variant-numeric: tabular-nums;
+}
+/* inside a split a part is as tall as its content, so the two parts line up at the top */
+.jk-exec-split > .jk-exec-view {
+  height: auto;
+}
+
+/* StatusTimeline: a label column and a track column, the same on the axis row and on every lane. */
+.jk-stl {
+  container-type: inline-size;
+  min-width: 0;
+}
+.jk-stl-row {
+  display: grid;
+  grid-template-columns: minmax(72px, 34%) minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+}
+@container (max-width: 260px) {
+  .jk-stl-row {
+    grid-template-columns: minmax(56px, 40%) minmax(0, 1fr);
+  }
+  /* a narrow axis keeps every mark and writes every other date */
+  .jk-stl [data-jk-part='tick']:nth-of-type(even) {
+    color: transparent;
+  }
+}
+
+/* Funnel: the step line sits between two stages; the change of a stage hides on a narrow card. */
+.jk-funnel {
+  container-type: inline-size;
+  min-width: 0;
+}
+.jk-funnel-step {
+  padding: 3px 0 5px;
+}
+@container (max-width: 230px) {
+  .jk-funnel-delta {
+    display: none;
+  }
+}
+
+/* HeatStrip: row names never take more than a third of a grid. */
+.jk-heat {
+  min-width: 0;
+}
+.jk-heat-row {
+  max-width: 9em;
+}
+
+/* Split: two views side by side, stacked when the card is narrow. */
+.jk-exec-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+@container exec (min-width: 380px) {
+  .jk-exec-split[data-parts='2'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+  .jk-exec-split[data-parts='2'] > :first-child {
+    padding-right: 20px;
+    border-right: 1px solid var(--pline);
+  }
+}
+
+/* Rows: secondary cells give way first on a narrow card. */
+@container exec (max-width: 280px) {
+  .jk-exec-hide-narrow {
+    display: none !important;
+  }
+}
+@container exec (max-width: 220px) {
+  .jk-exec-hide-tight {
+    display: none !important;
+  }
+}
+
+/* Thumbnails: as many columns as fit, never fewer than two. */
+.jk-exec-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+
+/* Table cells of an exec table: numbers align to the end in tabular figures. */
+.jk-exec-table [data-jk='simple-table'] td,
+.jk-exec-table [data-jk='simple-table'] th {
+  white-space: nowrap;
+}
+
+/* Provenance row: owner, source tiles, "as of". Quiet, one line; the owner's name gives way before the time. */
+.jk-exec-prov {
+  container-type: inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--mute);
+}
+@container (max-width: 250px) {
+  .jk-exec-prov-role {
+    display: none;
+  }
+}
+@container (max-width: 190px) {
+  .jk-exec-prov-asof {
+    display: none;
+  }
+}
+/* A source tile: the neutral monogram until a logo is supplied (the slot is ConnectorLogo's `src`). */
+.jk-exec-src {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: var(--mute);
+  border: 1px solid var(--pline);
+}
+/* Not connected: a dashed tile on the panel, at full text contrast (the name says "not connected" too). */
+[data-off] > .jk-exec-src {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--mute);
+}
+
+/* The take and treatment switch in a card header. */
+.jk-exec-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 10px;
+}

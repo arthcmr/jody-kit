@@ -1,7 +1,13 @@
 // Number and date formatting for charts. Pure. The app hard-codes en-US; here `locale` is a parameter with that default.
 
-/** What a number measures. `hours` is a plain number with an `h` suffix. */
-export type ValueUnit = 'count' | 'money' | 'percent' | 'hours';
+/**
+ * What a number measures. `hours` is a plain number with an `h` suffix; `minutes`, `days` and `months` are durations with
+ * a spaced short suffix (`38 min`, `12 d`, `17.4 mo`); `ratio` is a multiple (`2.1x`).
+ */
+export type ValueUnit = 'count' | 'money' | 'percent' | 'hours' | 'minutes' | 'days' | 'months' | 'ratio';
+
+/** Suffix of each duration unit. Short forms, the same in every locale the kit ships (English copy). */
+const DURATION_SUFFIX: Partial<Record<ValueUnit, string>> = { minutes: ' min', days: ' d', months: ' mo' };
 
 /** Time grain of a date axis. */
 export type Grain = 'day' | 'week' | 'month' | 'quarter' | 'year';
@@ -30,6 +36,10 @@ export function formatValue(
   const abs = Math.abs(v);
   const nf = (o: Intl.NumberFormatOptions): string => new Intl.NumberFormat(locale, o).format(v);
   if (unit === 'percent') return `${nf({ maximumFractionDigits: abs < 10 ? 1 : 0 })}%`;
+  if (unit === 'ratio') return `${nf({ maximumFractionDigits: abs < 10 ? 1 : 0 })}x`;
+  const suffix = DURATION_SUFFIX[unit];
+  // durations keep one decimal under 100 (17.4 mo) and never abbreviate
+  if (suffix) return `${nf({ maximumFractionDigits: abs < 100 && !Number.isInteger(v) ? 1 : 0 })}${suffix}`;
   const body =
     compact && abs >= (compact === 'axis' ? 1000 : 10000)
       ? nf({ notation: 'compact', maximumFractionDigits: abs >= 1e6 ? 2 : 1 })
@@ -54,6 +64,48 @@ export function formatPeriod(t: number, grain: Grain = 'day', locale = 'en-US'):
     return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`;
   }
   return new Intl.DateTimeFormat(locale, { ...PERIOD_FMT[grain], timeZone: 'UTC' }).format(t);
+}
+
+/** How much of a date to write: "Jan 16", "Fri, Jan 16", "Fri", "Jun 2027" or "Jan 16, 2026". */
+export type DateStyle = 'day' | 'weekday' | 'dow' | 'monthYear' | 'full';
+
+const DATE_FMT: Record<DateStyle, Intl.DateTimeFormatOptions> = {
+  day: { month: 'short', day: 'numeric' },
+  weekday: { weekday: 'short', month: 'short', day: 'numeric' },
+  dow: { weekday: 'short' },
+  monthYear: { month: 'short', year: 'numeric' },
+  full: { month: 'short', day: 'numeric', year: 'numeric' },
+};
+
+/**
+ * A time (ms) as a calendar date in a zone (the runtime's zone when none is given, as `fmtTime`). A missing or invalid
+ * time is the missing glyph. Use `formatPeriod` for the period labels of a chart axis, which are UTC days.
+ */
+export function formatDate(
+  t: number | null | undefined,
+  style: DateStyle = 'day',
+  { locale = 'en-US', timeZone }: { locale?: string; timeZone?: string } = {},
+): string {
+  if (t === null || t === undefined || !Number.isFinite(t)) return MISSING;
+  return new Intl.DateTimeFormat(locale, { ...DATE_FMT[style], timeZone }).format(t);
+}
+
+/**
+ * A signed change for a delta line: "+12%", "-$84K", "+1.9 mo". Percent changes of a percentage read as points when
+ * `points` is set ("+2.5 pts"). Zero has no sign.
+ */
+export function formatDelta(
+  v: number | null | undefined,
+  unit: ValueUnit = 'count',
+  currency: string | null = null,
+  { points = false, ...opts }: FormatValueOptions & { points?: boolean } = {},
+): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return MISSING;
+  const body =
+    points && unit === 'percent'
+      ? `${formatValue(Math.abs(v), 'count', null, opts)} pts`
+      : formatValue(Math.abs(v), unit, currency, opts);
+  return v === 0 ? body : `${v > 0 ? '+' : '-'}${body}`;
 }
 
 /** Pick a grain that fits the distance in ms between two neighbouring points (for date axes without a grain). */

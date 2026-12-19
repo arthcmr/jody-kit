@@ -38,6 +38,7 @@ export const CardFrameBody = forwardRef<HTMLDivElement, CardFrameBodyProps>(func
     connectAction,
     connecting,
     detail,
+    skeleton,
     className,
     children,
     onScroll,
@@ -104,6 +105,7 @@ export const CardFrameBody = forwardRef<HTMLDivElement, CardFrameBodyProps>(func
           connectAction={connectAction}
           connecting={connecting}
           detail={detail}
+          skeleton={skeleton}
         />
       )}
     </div>

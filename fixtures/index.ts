@@ -22,6 +22,8 @@ export type {
   CalendarTone, PlanStepFixture, ChangelogEntryFixture, UpdateFixture, OrgMemberFixture, OnboardingRoleFixture,
 } from './generators';
 
+export * from './exec';
+
 import { fx } from './seed';
 /** Generators from the default 'jody-kit' seed. For a different seed use `createSeed(seed)`. */
 export const {

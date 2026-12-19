@@ -57,3 +57,14 @@ export { TYPE_SCALE, FONT_FAMILIES, roleOf, scaledSize } from './typeScale';
 export type { TextRole, TextStyle, TextStyleName, TextScales } from './typeScale';
 
 export { BUILD_VERSION } from './version';
+export {
+  STATE_TONES,
+  ATTENTION_LEVELS,
+  HEAT_STEPS,
+  VIZ_PLAN,
+  stateVar,
+  attentionVar,
+  maxAttention,
+  heatVar,
+} from './state';
+export type { StateTone, StatePart, AttentionLevel } from './state';

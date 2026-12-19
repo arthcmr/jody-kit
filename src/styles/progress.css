@@ -20,6 +20,10 @@
 .jk-ring[data-tone='viz'] {
   --jk-p-fill: var(--viz-1);
 }
+.jk-progress[data-tone='muted'],
+.jk-ring[data-tone='muted'] {
+  --jk-p-fill: var(--viz-muted);
+}
 .jk-progress[data-tone='neutral'],
 .jk-ring[data-tone='neutral'] {
   --jk-p-fill: color-mix(in srgb, var(--inkp) 70%, transparent);
@@ -41,6 +45,64 @@
 }
 .jk-progress[data-size='md'] .jk-progress-track {
   height: 8px;
+}
+.jk-progress[data-size='lg'] .jk-progress-track {
+  height: 12px;
+}
+/* Segments (a stacked bar): parts share the track by flex-grow, with a hairline of the panel between them. */
+.jk-progress-track[data-segments] {
+  display: flex;
+  gap: 2px;
+}
+.jk-progress-seg {
+  display: block;
+  flex: 0 0 0;
+  min-width: 2px;
+  height: 100%;
+  background: var(--jk-p-fill);
+}
+.jk-progress-rest {
+  display: block;
+  flex: 0 0 0;
+}
+.jk-progress-seg[data-tone='accent'] {
+  --jk-p-fill: rgb(var(--jody));
+}
+.jk-progress-seg[data-tone='ok'] {
+  --jk-p-fill: var(--ok);
+}
+.jk-progress-seg[data-tone='warn'] {
+  --jk-p-fill: rgb(var(--warn-icon));
+}
+.jk-progress-seg[data-tone='loss'] {
+  --jk-p-fill: rgb(var(--loss));
+}
+.jk-progress-seg[data-tone='viz'] {
+  --jk-p-fill: var(--viz-1);
+}
+.jk-progress-seg[data-tone='muted'] {
+  --jk-p-fill: var(--viz-muted);
+}
+.jk-progress-seg[data-tone='neutral'] {
+  --jk-p-fill: color-mix(in srgb, var(--inkp) 70%, transparent);
+}
+/* Reference tick (a target, a plan, the usual level): taller than the track, ringed by the panel so it reads on any fill. */
+.jk-progress-rail {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.jk-progress-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--viz-plan);
+  box-shadow: 0 0 0 1.5px var(--panel);
 }
 .jk-progress-fill {
   display: block;

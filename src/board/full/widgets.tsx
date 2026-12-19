@@ -1,4 +1,4 @@
-// The complete widget registry: every declaration the kit ships (notes, containers, media, data widgets, cards, the timer and music chips), with
+// The complete widget registry: every declaration the kit ships (notes, containers, media, data widgets, cards, the timer and music chips, the executive card), with
 // the cross-unit wiring an app would otherwise write itself. A `link` card inside a Links card draws as the set's tile.
 import type { ComponentType } from 'react';
 import type { Capabilities, DropTarget, Item } from '../core/types';
@@ -13,6 +13,7 @@ import { createMediaWidgets, type MediaWidgetContext } from '../../items/media/w
 import { cardWidgets } from '../../widgets/cards/widgets';
 import { chipWidgets } from '../../widgets/chips/widgets';
 import { createDataWidgets, type DataWidgetOptions } from '../../widgets/data/boardDefs';
+import { execWidgets } from '../../widgets/exec/widgets';
 
 export interface AllWidgetsOptions {
   /** Data widget options: clock, time zone, locale, row ids, host actions, renderers. */
@@ -125,6 +126,7 @@ export function createAllWidgets(opts: AllWidgetsOptions = {}): AnyWidgetDef[] {
     ...(data as unknown as AnyWidgetDef[]),
     ...(cards as unknown as AnyWidgetDef[]),
     ...(chipWidgets as unknown as AnyWidgetDef[]),
+    ...(execWidgets as unknown as AnyWidgetDef[]),
   ];
   if (!opts.extra?.length) return all;
   const byType = new Map(all.map((d) => [d.type, d]));

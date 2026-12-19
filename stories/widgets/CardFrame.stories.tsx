@@ -261,3 +261,44 @@ export const Tile: Story = {
     await expect(body).toHaveAttribute('data-scroll');
   },
 };
+
+const Attention = () => (
+  <div className="flex flex-wrap items-start gap-6">
+    {(['calm', 'watch', 'act'] as const).map((level) => (
+      <div key={level} style={{ width: 300, height: 190 }}>
+        <CardFrame
+          variant="tile"
+          title="Runway"
+          label={`Runway, ${level}`}
+          subtitle={level === 'calm' ? 'Nothing is off' : 'Months of cash left'}
+          attention={level}
+          attentionLabel={level === 'watch' ? 'Watch' : 'Act'}
+          footer={<span className="text-[12px] text-[color:var(--mute)]">attention: {level}</span>}
+        >
+          <p className="m-0 text-figure-sm tabular-nums text-ink">16.5 mo</p>
+        </CardFrame>
+      </div>
+    ))}
+    <div style={{ width: 300, height: 190 }}>
+      <CardFrame title="Inbox" count={3} attention="watch" attentionLabel="Watch">
+        <p className="m-0 px-4 py-3 text-[13px] text-ink">The card variant takes it too.</p>
+      </CardFrame>
+    </div>
+  </div>
+);
+
+/**
+ * `attention` (JK-65): a card asks for attention only when something is off. `calm` is exactly the card it was;
+ * `watch` and `act` add a state rail and a faint tint, and `attentionLabel` says it in words.
+ */
+export const AttentionLevels: Story = {
+  render: () => <Attention />,
+  play: async ({ canvasElement }) => {
+    const frames = canvasElement.querySelectorAll('[data-jk="card-frame"]');
+    await expect(frames[0]).not.toHaveAttribute('data-attention');
+    await expect(frames[1]).toHaveAttribute('data-attention', 'watch');
+    await expect(frames[2]).toHaveAttribute('data-attention', 'act');
+    await expect(canvasElement.querySelectorAll('[data-jk="attention-pill"]')).toHaveLength(3);
+  },
+};
+export const AttentionLevelsDark: Story = { render: () => <Attention />, globals: { theme: 'dark' } };

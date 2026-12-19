@@ -24,6 +24,19 @@ export interface KpiTileProps extends Omit<HTMLAttributes<HTMLDivElement>, 'chil
   note?: ReactNode;
   /** Values for the small trend line. */
   spark?: readonly number[] | null;
+  /** `tile` (default) sits on the inner grey tile; `plain` has no fill and no padding, for a card whose one job is this number. */
+  variant?: 'tile' | 'plain';
+  /** Size of the number: `md` (default, 22 px), `lg` (`text-figure-sm`) or `xl` (`text-figure`, the headline of a card). */
+  size?: 'md' | 'lg' | 'xl';
+  /**
+   * Replaces the computed change line, for example with a direction-aware `DeltaChip`; `note` then shows after it.
+   * `false` leaves the line out.
+   */
+  delta?: ReactNode;
+  /** Trend line width in px. Default 64. */
+  sparkWidth?: number;
+  /** Trend line height in px. Default 20. */
+  sparkHeight?: number;
   /** BCP 47 locale. Default en-US. */
   locale?: string;
   labels?: Partial<ChartLabels>;
@@ -45,6 +58,11 @@ export const KpiTile = forwardRef<HTMLDivElement, KpiTileProps>(function KpiTile
     period,
     note,
     spark,
+    variant = 'tile',
+    size = 'md',
+    delta: deltaSlot,
+    sparkWidth,
+    sparkHeight,
     locale,
     labels,
     className,
@@ -65,8 +83,12 @@ export const KpiTile = forwardRef<HTMLDivElement, KpiTileProps>(function KpiTile
     <div
       ref={ref}
       data-jk="kpi-tile"
+      data-variant={variant === 'tile' ? undefined : variant}
+      data-size={size === 'md' ? undefined : size}
       className={cx(
-        'flex min-w-0 flex-1 flex-col gap-1 rounded-[12px] bg-[color:var(--panel2)] px-3 py-2.5',
+        variant === 'tile'
+          ? 'flex min-w-0 flex-1 flex-col gap-1 rounded-[12px] bg-[color:var(--panel2)] px-3 py-2.5'
+          : 'flex min-w-0 flex-1 flex-col gap-1.5',
         className,
       )}
       {...rest}
@@ -75,27 +97,51 @@ export const KpiTile = forwardRef<HTMLDivElement, KpiTileProps>(function KpiTile
         {label}
       </span>
       <span className="flex items-end justify-between gap-2">
-        <b data-jk-part="value" className="truncate text-[22px] font-semibold leading-none tracking-[-0.01em] text-ink">
+        <b
+          data-jk-part="value"
+          title={size !== 'md' && typeof shown === 'string' ? shown : undefined}
+          className={
+            size === 'md'
+              ? 'truncate text-[22px] font-semibold leading-none tracking-[-0.01em] text-ink'
+              : cx('truncate tabular-nums text-ink', size === 'xl' ? 'text-figure' : 'text-figure-sm')
+          }
+        >
           {shown}
         </b>
-        {spark && <Sparkline values={spark} />}
+        {spark &&
+          (sparkWidth === undefined && sparkHeight === undefined ? (
+            <Sparkline values={spark} />
+          ) : (
+            <Sparkline values={spark} width={sparkWidth} height={sparkHeight} />
+          ))}
       </span>
-      <span
-        data-jk-part="delta"
-        className="flex h-[15px] items-center gap-0.5 truncate text-[11.5px] text-[color:var(--mute)]"
-      >
-        {delta !== null ? (
-          <>
-            {delta >= 0 ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />}
-            {l.vsPrevious(
-              `${new Intl.NumberFormat(locale ?? 'en-US', { maximumFractionDigits: Math.abs(delta) >= 100 ? 0 : 1, minimumFractionDigits: Math.abs(delta) >= 100 ? 0 : 1 }).format(Math.abs(delta))}${pts ? ' pts' : '%'}`,
-              period ?? 'period',
-            )}
-          </>
-        ) : (
-          note
-        )}
-      </span>
+      {deltaSlot === false ? null : (
+        <span
+          data-jk-part="delta"
+          className={
+            deltaSlot == null
+              ? 'flex h-[15px] items-center gap-0.5 truncate text-[11.5px] text-[color:var(--mute)]'
+              : 'flex min-h-[15px] flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[color:var(--mute)]'
+          }
+        >
+          {deltaSlot != null ? (
+            <>
+              {deltaSlot}
+              {note}
+            </>
+          ) : delta !== null ? (
+            <>
+              {delta >= 0 ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />}
+              {l.vsPrevious(
+                `${new Intl.NumberFormat(locale ?? 'en-US', { maximumFractionDigits: Math.abs(delta) >= 100 ? 0 : 1, minimumFractionDigits: Math.abs(delta) >= 100 ? 0 : 1 }).format(Math.abs(delta))}${pts ? ' pts' : '%'}`,
+                period ?? 'period',
+              )}
+            </>
+          ) : (
+            note
+          )}
+        </span>
+      )}
     </div>
   );
 });

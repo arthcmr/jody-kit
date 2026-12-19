@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CardFrame } from './CardFrame';
+import { AttentionPill } from './AttentionPill';
 import { hasMoreBelow } from './CardFrameBody';
 import { widgetMenuItems } from './widgetMenu';
 import { CardFrameTabs } from './CardFrameTabs';
@@ -286,5 +287,98 @@ describe('inbox actions', () => {
   it('builds addAccount and reconnect', () => {
     expect(widgetAction('addAccount', undefined)).toEqual({ name: 'addAccount', payload: undefined });
     expect(widgetAction('reconnect', { account: 'a@example.com' }).payload).toEqual({ account: 'a@example.com' });
+  });
+});
+
+describe('CardFrame attention', () => {
+  const VARIANTS = ['card', 'docked', 'flat', 'tile'] as const;
+
+  it('absent, and calm, change nothing: the same HTML as before the prop existed, on every variant', () => {
+    for (const variant of VARIANTS) {
+      const plain = render(
+        <CardFrame variant={variant} title="Runway" subtitle="Months left" footer="foot">
+          <p>content</p>
+        </CardFrame>,
+      );
+      const html = plain.container.innerHTML;
+      plain.unmount();
+      const calm = render(
+        <CardFrame
+          variant={variant}
+          title="Runway"
+          subtitle="Months left"
+          footer="foot"
+          attention="calm"
+          attentionLabel="Watch"
+        >
+          <p>content</p>
+        </CardFrame>,
+      );
+      expect(calm.container.innerHTML).toBe(html);
+      expect(html).not.toContain('data-attention');
+      expect(html).not.toContain('attention-pill');
+      calm.unmount();
+    }
+  });
+
+  it('watch and act set the attribute the rail and tint hang on, and nothing else on the shell', () => {
+    for (const variant of VARIANTS) {
+      const { container, rerender, unmount } = render(<CardFrame variant={variant} title="Runway" />);
+      const classes = container.firstElementChild!.className;
+      rerender(<CardFrame variant={variant} title="Runway" attention="watch" />);
+      expect(container.firstElementChild).toHaveAttribute('data-attention', 'watch');
+      expect(container.firstElementChild!.className).toBe(classes);
+      rerender(<CardFrame variant={variant} title="Runway" attention="act" />);
+      expect(container.firstElementChild).toHaveAttribute('data-attention', 'act');
+      unmount();
+    }
+  });
+
+  it('attentionLabel says it in words, before the other header controls: never colour alone', () => {
+    render(
+      <CardFrame
+        variant="tile"
+        title="Runway"
+        attention="act"
+        attentionLabel="Act"
+        actions={<button type="button">More</button>}
+      />,
+    );
+    const pill = screen.getByText('Act');
+    expect(pill).toHaveAttribute('data-jk', 'attention-pill');
+    expect(pill).toHaveAttribute('data-level', 'act');
+    const header = frame().querySelector('[data-jk-part="header"]')!;
+    const order = [...header.querySelectorAll('[data-jk="attention-pill"], button')];
+    expect(order[0]).toBe(pill);
+  });
+
+  it('works in the composed form too, and a folded card keeps it', () => {
+    render(
+      <CardFrame variant="tile" label="Runway" attention="watch" folded>
+        <CardFrame.Header title="Runway" actions={<AttentionPill level="watch">Watch</AttentionPill>} />
+        <CardFrame.Body />
+      </CardFrame>,
+    );
+    expect(frame()).toHaveAttribute('data-attention', 'watch');
+    expect(frame()).toHaveAttribute('data-folded');
+    expect(screen.getByText('Watch')).toHaveAttribute('data-level', 'watch');
+  });
+
+  it('AttentionPill renders nothing for calm', () => {
+    const { container } = render(<AttentionPill level="calm">Calm</AttentionPill>);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('CardFrame loading placeholder', () => {
+  it('skeleton replaces the four bars and stays inside the loading status', () => {
+    render(<CardFrame title="Runway" state="loading" skeleton={<div data-testid="shaped" aria-hidden />} />);
+    const status = screen.getByRole('status', { name: 'Loading' });
+    expect(status).toContainElement(screen.getByTestId('shaped'));
+    expect(frame().querySelector('[data-jk-part="skeleton"]')).toBeNull();
+  });
+  it('without it the four bars show, as before', () => {
+    render(<CardFrame title="Runway" state="loading" />);
+    expect(frame().querySelectorAll('[data-jk-part="skeleton"] .jk-skeleton')).toHaveLength(4);
   });
 });

@@ -397,3 +397,50 @@
   --jd-hold-sh: none;
   --jd-hov-sh: none;
 }
+
+/* ---- Part 7: state, attention, plan and heat (JK-66; new in the kit, for the executive cards and any data card) ----
+   Three roles per state: the solid (fills, dots, bars: 3:1 or more on the panel), `-soft` (a tinted background) and `-ink`
+   (text on the soft background and on the panel: AA, 4.5:1 or more, in both themes; src/tokens/state.test.ts computes it).
+   Existing values are aliased where they are right: good is the board's `--ok`, warn is the alvo warning set, crit is the
+   alvo loss set (`--loss` still means "money down" and `--danger` "destructive"; `crit` means "this needs you").
+   Attention is what a card shows only when something is off: `watch` and `act`. `--viz-plan` is the plan, target or
+   reference line of a chart. `--heat-1` to `--heat-5` is one hue, lightest to strongest, for heat strips.
+   Figure sizes follow the Design area's display scale. */
+:root {
+  --state-good: var(--ok);
+  --state-good-soft: var(--ok-soft);
+  --state-good-ink: #17643a; /* a shade under --ok: 6.3:1 on the soft green, where --ok is 4.6:1 */
+  --state-warn: rgb(var(--warn-icon));
+  --state-warn-soft: rgb(var(--warn-bg));
+  --state-warn-ink: rgb(var(--warn-fg));
+  --state-crit: rgb(var(--loss));
+  --state-crit-soft: rgb(var(--loss-soft));
+  --state-crit-ink: rgb(var(--loss-strong));
+  --state-neutral: #8a8a8a;
+  --state-neutral-soft: rgb(var(--paper-3));
+  --state-neutral-ink: var(--mute);
+  --attention-watch: var(--state-warn);
+  --attention-act: var(--state-crit);
+  --viz-plan: #767676;
+  --heat-1: #e4effc;
+  --heat-2: #bcd7f7;
+  --heat-3: #86b7ee;
+  --heat-4: #4a92e2;
+  --heat-5: #1c62bd;
+  --figure-size: calc(34px * var(--ts-display, 1));
+  --figure-size-sm: calc(24px * var(--ts-display, 1));
+}
+:root[data-theme='dark'] {
+  /* dark: the solids are the light tints of each hue (they sit on #2c2c2c), the soft fills are deep and low in chroma so
+     a tinted row does not glow, and the inks are the lightest step. --state-good* follow --ok and --ok-soft. */
+  --state-good-ink: var(--ok);
+  --state-warn-soft: #3d2a0c; /* the alvo dark warn-bg (69 26 3) is a saturated brown; this sits closer to the panel */
+  --state-crit-soft: #44191a;
+  --state-neutral: #8f8f8f;
+  --viz-plan: #a0a0a0;
+  --heat-1: #263647;
+  --heat-2: #274a70;
+  --heat-3: #2a659f;
+  --heat-4: #3d8ad6;
+  --heat-5: #8cc2f7;
+}

@@ -2,6 +2,22 @@
 
 All notable changes to jody-kit. Dates in US Pacific Time. Semantic versioning; `0.x` until jody-app runs on the kit.
 
+## Unreleased: executive cards, foundation (Dec 19, 2026)
+
+The architecture for the executive dashboard cards, with one persona built as the worked example. Decisions JK-63 to JK-68 in [docs/08-decisions.md](docs/08-decisions.md); the guide for adding a persona is [docs/exec-cards.md](docs/exec-cards.md). Nothing existing changes its look or its markup.
+
+### Added
+
+- `jody-kit/widgets`: the executive cards module. The view-model union `ExecView` (fourteen kinds) and `ExecCardSpec`, `Take`, `defineExecCard`; `checkView`, `checkSpec`, `isEmptyView`; value builders and formatters (`money`, `months`, `say`, `fmt`, `rich` and more); `ExecCard`, `ExecDisplay` and one display per kind, `ExecSkeleton`; `ExecHostProvider`; the card registry (`EXEC_CARDS`, `execCard`, `execCardsOf`, one namespace per persona such as `execCfo`); the board item type `exec` (`execWidget`, `EXEC_KIND_SIZE`, `execCardSize`, and `execViewSize`: the size at which a card shows a view with nothing cut off), registered in `createAllWidgets`.
+- The chief financial officer's five cards, each with four takes in two treatments (40 variants): `cfo.runway`, `cfo.spend`, `cfo.revenue`, `cfo.receivables`, `cfo.impact`. The other seven persona files exist and are empty.
+- Generic parts: `DeltaChip`, `Funnel`, `HeatStrip`, `StatusTimeline`, `AttentionPill`, `RankedRow`, `PromiseRow`, `PersonPulseRow`, `ThumbGrid`, `ProvenanceRow` (owner, source tiles with an empty logo slot, "as of").
+- `CardFrame`: `attention` (`'calm'`, `'watch'`, `'act'`) and `attentionLabel`; `skeleton` on the frame, `CardFrame.Body` and `CardFrameStateView` (a loading placeholder shaped like the content).
+- `Progress`: `segments` (a stacked bar), `marker` and `markerLabel` (a reference tick), `valueText`, size `lg`, tone `muted`; `value` is optional with `segments`. `KpiTile`: `variant: 'plain'`, `size: 'lg' | 'xl'`, a `delta` slot, `sparkWidth`, `sparkHeight`.
+- `jody-kit/charts`: `formatValue` units `minutes`, `days`, `months` and `ratio`; `formatDate` and `formatDelta`.
+- Tokens: `--state-good`, `--state-warn`, `--state-crit`, `--state-neutral` with `-soft` and `-ink`; `--attention-watch`, `--attention-act`; `--viz-plan`; `--heat-1` to `--heat-5`; `--figure-size`, `--figure-size-sm`. `jody-kit/tokens`: `stateVar`, `attentionVar`, `maxAttention`, `heatVar` and their types. Tailwind: `text-state-*`, `bg-state-*-soft`, `bg-attention-*`, `bg-heat-*`, `bg-viz-plan`, `text-figure`, `text-figure-sm`.
+- `jody-kit/fixtures`: an invented company and its week (`EXEC_WORLD`, `STORY`, `WEEK_PROMISES` and the selectors over them), mock connectors with monograms and no logos (`EXEC_CONNECTORS`), card data for any day and scenario (`execData`, `execState`, `execHost`), `auditPersona`, `sampleView`.
+- Stories: `widgets-exec-cards-cfo`, `widgets-exec-displays`, `widgets-exec-parts-*`.
+
 ## Unreleased: sync to jody-app 12424b6 (Dec 18, 2026)
 
 The kit now targets jody-app at commit `12424b6` (decisions D-93 to D-123; the first cut targeted `ae1e4cd`). The reasons and the alternatives are JK-50 to JK-61 and the updated rows JK-16, JK-27, JK-30, JK-35, JK-38, JK-39 and JK-46 in [docs/08-decisions.md](docs/08-decisions.md). Several removals below break consumers of the first cut.

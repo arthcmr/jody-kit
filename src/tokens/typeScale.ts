@@ -40,6 +40,10 @@ export const TYPE_SCALE = {
   display32: { size: 32, role: 'display' },
   display36: { size: 36, role: 'display' },
   display40: { size: 40, role: 'display' },
+  /** The headline number of a data card (`text-figure`, `--figure-size`). */
+  figure: { size: 34, role: 'display' },
+  /** A secondary number (`text-figure-sm`, `--figure-size-sm`). Same size as `display24`. */
+  figureSm: { size: 24, role: 'display' },
 } as const satisfies Record<string, TextStyle>;
 
 /** A key of `TYPE_SCALE`. */

@@ -56,3 +56,69 @@ html[data-reduced-motion='true'] .jk-cf-chevron {
 .jk-status-dot[data-off] {
   background: #b4b0a8;
 }
+
+/* Attention (CardFrame `attention`, JK-65): a card that is off shows a short state rail on its leading edge and a faint
+   tint behind its header. `calm` sets no attribute, so a calm card is exactly the card it was. The rail is inset from
+   the corners, so it reads as a mark on any radius; the words come from AttentionPill. */
+[data-jk='card-frame'][data-attention='watch'] {
+  --jk-attn: var(--attention-watch);
+}
+[data-jk='card-frame'][data-attention='act'] {
+  --jk-attn: var(--attention-act);
+}
+[data-jk='card-frame'][data-attention] {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--jk-attn) 7%, transparent),
+    color-mix(in srgb, var(--jk-attn) 0%, transparent) 84px
+  );
+}
+[data-jk='card-frame'][data-attention]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--jk-attn);
+  pointer-events: none;
+}
+[data-jk='card-frame'][data-attention][data-folded]::before {
+  top: 12px;
+  bottom: 12px;
+}
+
+/* AttentionPill: the words for an attention level, on the state soft fill with a solid dot. */
+.jk-attn-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.jk-attn-pill[data-level='watch'] {
+  background: var(--state-warn-soft);
+  color: var(--state-warn-ink);
+}
+.jk-attn-pill[data-level='act'] {
+  background: var(--state-crit-soft);
+  color: var(--state-crit-ink);
+}
+.jk-attn-pill > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.jk-attn-pill[data-level='watch'] > i {
+  background: var(--attention-watch);
+}
+.jk-attn-pill[data-level='act'] > i {
+  background: var(--attention-act);
+}

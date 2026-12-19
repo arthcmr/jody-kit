@@ -8,6 +8,11 @@ import { createContext, useContext } from 'react';
 export type CardFrameVariant = 'card' | 'docked' | 'flat' | 'tile';
 /** How a folded card looks: only its header (`header`), or a 72 px bar (`bar`). */
 export type CardFrameFoldLook = 'header' | 'bar';
+/**
+ * How loudly a card asks for attention. `calm` (the default) draws nothing; `watch` and `act` add a state rail and a
+ * faint tint from the attention tokens. Colour is never the only cue: pair it with `attentionLabel` or an icon.
+ */
+export type CardFrameAttention = 'calm' | 'watch' | 'act';
 /** What the body shows: the content, or one of the built-in states. */
 export type CardFrameState = 'ready' | 'loading' | 'empty' | 'error' | 'connect';
 

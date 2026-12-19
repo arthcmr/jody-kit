@@ -4,6 +4,7 @@ import type { MenuEntry } from '../../overlays';
 import {
   CARD_FRAME_LOOK,
   CardFrameContext,
+  type CardFrameAttention,
   type CardFrameFoldLook,
   type CardFrameState,
   type CardFrameVariant,
@@ -17,6 +18,7 @@ import {
 import { CardFrameTabs } from './CardFrameTabs';
 import { CardFrameBody, CardFrameFooter, type CardFrameBodyPad } from './CardFrameBody';
 import type { CardFrameStateLabels } from './CardFrameStates';
+import { AttentionPill } from './AttentionPill';
 
 export interface CardFrameProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   /** `card` (board card), `docked` (sidebar window), `flat` (sidebar section) or `tile` (board card with a large icon tile, subtitle and one action). Default `card`. */
@@ -29,6 +31,13 @@ export interface CardFrameProps extends Omit<HTMLAttributes<HTMLElement>, 'title
   fresh?: boolean;
   /** Accessible name of the card. Defaults to `title`. */
   label?: string;
+  /**
+   * `watch` or `act` when something is off: a state rail and a faint tint from the attention tokens. Default `calm`,
+   * which changes nothing. Works on every variant.
+   */
+  attention?: CardFrameAttention;
+  /** Shorthand: the words for the attention level ("Watch", "Act"), drawn as a pill in the header so colour is not the only cue. */
+  attentionLabel?: string;
 
   // ---- shorthand: with `title` set, the frame draws its own header and wraps children in a body ----
   /** Shorthand: title of the built-in header. Without it, compose `CardFrame.Header` and `CardFrame.Body`. */
@@ -71,6 +80,8 @@ export interface CardFrameProps extends Omit<HTMLAttributes<HTMLElement>, 'title
   onConnect?: () => void;
   /** Shorthand: footer content. */
   footer?: ReactNode;
+  /** Shorthand: a loading placeholder shaped like the content, instead of the four bars. */
+  skeleton?: ReactNode;
   /** Content (body content in shorthand mode, else the parts). */
   children?: ReactNode;
 }
@@ -88,6 +99,8 @@ const CardFrameRoot = forwardRef<HTMLElement, CardFrameProps>(function CardFrame
     foldLook = 'header',
     fresh,
     label,
+    attention = 'calm',
+    attentionLabel,
     title,
     icon,
     iconTile,
@@ -108,12 +121,14 @@ const CardFrameRoot = forwardRef<HTMLElement, CardFrameProps>(function CardFrame
     onRetry,
     onConnect,
     footer,
+    skeleton,
     className,
     children,
     ...rest
   },
   ref,
 ) {
+  const loud = attention === 'calm' ? undefined : attention;
   const fold: false | CardFrameFoldLook = folded ? foldLook : false;
   const ctx = useMemo(() => ({ variant, folded: fold }), [variant, fold]);
   const shorthand = title !== undefined;
@@ -124,6 +139,7 @@ const CardFrameRoot = forwardRef<HTMLElement, CardFrameProps>(function CardFrame
         data-jk="card-frame"
         data-variant={variant}
         data-folded={fold || undefined}
+        data-attention={loud}
         data-card={variant === 'flat' ? undefined : 'card'}
         aria-label={label ?? title}
         aria-busy={busy || state === 'loading' || undefined}
@@ -142,13 +158,29 @@ const CardFrameRoot = forwardRef<HTMLElement, CardFrameProps>(function CardFrame
               source={source}
               busy={busy}
               meta={meta}
-              actions={actions}
+              actions={
+                loud && attentionLabel ? (
+                  <>
+                    <AttentionPill level={loud}>{attentionLabel}</AttentionPill>
+                    {actions}
+                  </>
+                ) : (
+                  actions
+                )
+              }
               menu={menu}
               onRename={onRename}
               onToggleFold={onToggleFold}
               labels={headerLabels}
             />
-            <CardFrameBody state={state} pad={pad} labels={labels} onRetry={onRetry} onConnect={onConnect}>
+            <CardFrameBody
+              state={state}
+              pad={pad}
+              labels={labels}
+              onRetry={onRetry}
+              onConnect={onConnect}
+              skeleton={skeleton}
+            >
               {children}
             </CardFrameBody>
             {footer != null && <CardFrameFooter>{footer}</CardFrameFooter>}

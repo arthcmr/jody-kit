@@ -72,6 +72,8 @@ export interface CardFrameStateViewProps {
   connecting?: boolean;
   /** Small print under the connect or error message. */
   detail?: ReactNode;
+  /** Replaces the four bars of `loading` with a placeholder shaped like the content. Decorative: mark it `aria-hidden`. */
+  skeleton?: ReactNode;
 }
 
 /** The body for a non-ready state. */
@@ -83,11 +85,12 @@ export function CardFrameStateView({
   connectAction,
   connecting,
   detail,
+  skeleton,
 }: CardFrameStateViewProps) {
   if (state === 'loading')
     return (
       <div role="status" aria-label={labels?.loading ?? 'Loading'} className="contents">
-        <CardFrameSkeleton />
+        {skeleton ?? <CardFrameSkeleton />}
       </div>
     );
   if (state === 'empty')

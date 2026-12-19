@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { KpiTile } from 'jody-kit/charts';
+import { DeltaChip } from 'jody-kit/widgets';
 import { lineData } from './_data';
 
 const spark = lineData(1, 12).series[0]!.values as number[];
@@ -61,3 +62,33 @@ export const Narrow: Story = {
   ],
 };
 export const Dark: Story = { globals: { theme: 'dark' } };
+
+/** `variant="plain"` with `size="xl"` is the headline number of a data card; `delta` takes a direction-aware chip. */
+export const PlainFigure: Story = {
+  args: {
+    variant: 'plain',
+    size: 'xl',
+    label: 'At the current burn',
+    value: 16.5,
+    display: '16.5 mo',
+    previous: undefined,
+    sparkWidth: 112,
+    sparkHeight: 36,
+    delta: <DeltaChip value={-2.4} unit="months" goodWhen="up" label="vs last month" />,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-jk-part="value"]')).toHaveTextContent('16.5 mo');
+    await expect(canvasElement.querySelector('[data-jk="delta-chip"]')).toHaveAttribute('data-tone', 'crit');
+  },
+};
+export const PlainFigureDark: Story = { ...PlainFigure, globals: { theme: 'dark' } };
+/** The three sizes of the number: `md` (the tile's 22 px), `lg` and `xl`. */
+export const Sizes: Story = {
+  render: (args) => (
+    <div className="flex w-full flex-col gap-4">
+      {(['md', 'lg', 'xl'] as const).map((size) => (
+        <KpiTile key={size} {...args} size={size} label={`Size ${size}`} />
+      ))}
+    </div>
+  ),
+};

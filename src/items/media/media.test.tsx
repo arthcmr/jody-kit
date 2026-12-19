@@ -388,7 +388,8 @@ describe('PromptNode', () => {
     const onRun = vi.fn(async function* (_p: string, _v: unknown, s: AbortSignal) {
       signal = s;
       yield 'partial';
-      await new Promise((r) => setTimeout(r, 20));
+      // hold the stream open until Stop; a fixed delay would race with the clicks on a slow machine
+      await new Promise<void>((r) => s.addEventListener('abort', () => r(), { once: true }));
       yield ' more';
     });
     const onDone = vi.fn();
@@ -427,14 +428,16 @@ describe('media widgets', () => {
   it('declares the six types', () => {
     expect(mediaWidgets.map((w) => w.type)).toEqual(['media', 'player', 'prompt', 'web', 'doc', 'edge']);
   });
-  it('keeps aspect for images and videos, but not audio, which neither links nor rotates', () => {
+  it('keeps aspect for images and videos, but not audio, which does not link; nothing rotates; all dock', () => {
     const c = def('media').caps as (i: MediaItem) => ReturnType<typeof caps>;
     expect(c(media({ kind: 'image' })).resize).toMatchObject({ aspect: 'keep', min: { w: 160, h: 120 } });
-    expect(c(media({ kind: 'video' })).rotate).toEqual({ snapDeg: 15 });
+    expect('rotate' in c(media({ kind: 'video' }))).toBe(false);
+    expect(c(media({ kind: 'video' })).dock).toEqual({});
     expect(c(media({ kind: 'pdf' })).resize).toMatchObject({ aspect: 'free' });
     const audio = c(media({ kind: 'audio' }));
     expect(audio.link).toBeFalsy();
-    expect(audio.rotate).toBeFalsy();
+    expect('rotate' in audio).toBe(false);
+    expect(audio.dock).toEqual({});
   });
   it('has the engine minimums and radii', () => {
     const at = (t: string) =>
@@ -442,7 +445,8 @@ describe('media widgets', () => {
     expect(at('web')).toMatchObject({ resize: { min: { w: 300, h: 300 } }, corner: { radius: 18 } });
     expect(at('player')).toMatchObject({ resize: { min: { w: 260, h: 160 } }, corner: { radius: 18 } });
     expect(at('prompt')).toMatchObject({ ports: { sides: ['w', 'e'] }, corner: { radius: 22 } });
-    expect(at('doc')).toMatchObject({ rotate: { snapDeg: 15 }, corner: { radius: 20 } });
+    expect(at('doc')).toMatchObject({ dock: {}, corner: { radius: 20 } });
+    expect('rotate' in (def('doc').caps as object)).toBe(false);
     expect(def('edge').caps).toEqual({ move: false, resize: false });
   });
   it('maps kinds for drops', () => {

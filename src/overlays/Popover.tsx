@@ -178,8 +178,12 @@ export function Popover({
   useOutsidePress([floatingRef, anchorElRef], close, { active: live && closeOnOutsidePress, isTop: layer.isTop });
   useIsomorphicLayoutEffect(() => {
     if (!live || !closeOnScroll) return;
+    const at = { x: window.scrollX, y: window.scrollY };
     const off = (e: Event) => {
       if (e.type === 'scroll' && e.target instanceof Node && floatingRef.current?.contains(e.target)) return;
+      // The browser can fire a scroll on the document while the panel mounts and takes focus, without the page
+      // having moved. That is not a reason to close what just opened.
+      if (e.type === 'scroll' && e.target === document && window.scrollX === at.x && window.scrollY === at.y) return;
       close();
     };
     window.addEventListener('resize', off);

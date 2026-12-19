@@ -43,12 +43,22 @@ test.describe('Board', () => {
 
   test('drop a card into a column', async ({ page }) => {
     await openStory(page, 'board-board--drop-into-containers');
+    // the story plays its own drop on load; let it finish so it does not race with this drag
+    await page.waitForFunction(() =>
+      ['finished', 'completed', 'errored', 'aborted'].includes(
+        (window as unknown as { __STORYBOOK_PREVIEW__?: { currentRender?: { phase?: string } } }).__STORYBOOK_PREVIEW__
+          ?.currentRender?.phase ?? '',
+      ),
+    );
     const card = item(page, 't1');
     const frame = (await item(page, 'kanban').boundingBox())!;
+    // aim at the middle of the part of the frame that is on screen (the frame is wider than a phone)
+    const vw = page.viewportSize()!.width;
+    const aim = { x: (frame.x + Math.min(frame.x + frame.width, vw)) / 2, y: frame.y + frame.height / 2 };
     const p = await mid(card);
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
-    await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2, { steps: 16 });
+    await page.mouse.move(aim.x, aim.y, { steps: 16 });
     await page.mouse.up();
     const r = (await card.boundingBox())!;
     expect(r.y).toBeLessThan(frame.y + frame.height);

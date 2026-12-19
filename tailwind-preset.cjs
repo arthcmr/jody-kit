@@ -217,17 +217,24 @@ function readCssDir(dir) {
     });
 }
 
-const cssLayers = plugin(({ addBase, addComponents }) => {
+// Two plugins, not one with a flag: Tailwind caches a context by a hash of the config in which a function counts by its
+// source text, so `createPreset({ components: false })` must differ from the full preset in its plugin list.
+const baseLayer = plugin(({ addBase }) => {
   const base = readCssDir(path.join(stylesDir, 'base'));
   if (base.length) addBase(base);
-  const components = readCssDir(stylesDir);
-  if (components.length) addComponents(components);
+});
+const componentLayer = plugin(({ addComponents }) => {
+  const files = readCssDir(stylesDir);
+  if (files.length) addComponents(files);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
 // 3 and 4. The preset.
-/** @type {import('tailwindcss').Config} */
-module.exports = {
+/**
+ * @param {{ components?: boolean }} [options] `components: false` leaves the kit's component CSS (src/styles/*.css) out.
+ * @returns {import('tailwindcss').Config}
+ */
+const createPreset = ({ components = true } = {}) => ({
   // Same as jody-app's tailwind.config.js: dark mode follows data-theme on <html>.
   darkMode: ['selector', '[data-theme="dark"]'],
   future: { hoverOnlyWhenSupported: true },
@@ -383,7 +390,16 @@ module.exports = {
     plugin(({ addBase }) => {
       addBase(kitBase);
     }),
-    // Kit component CSS (section 2).
-    cssLayers,
+    // Kit CSS files (section 2): the base layer always; the component files unless `components: false`. That option
+    // is for a boot stylesheet: a rule with no class in its selector (`[data-jk=board] ...`) cannot be dropped by
+    // Tailwind's content scan, so a boot build that renders no kit markup would carry those rules for nothing. The
+    // stylesheet loaded with the app uses the full preset and gets them all.
+    baseLayer,
+    ...(components ? [componentLayer] : []),
   ],
-};
+});
+
+// The preset itself is the full one. `createPreset` hangs off it, not enumerable, so Tailwind never sees it as a
+// config key: `presets: [kitPreset.createPreset({ components: false })]` for a boot stylesheet.
+module.exports = createPreset();
+Object.defineProperty(module.exports, 'createPreset', { value: createPreset, enumerable: false });

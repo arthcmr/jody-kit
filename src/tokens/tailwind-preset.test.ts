@@ -191,4 +191,40 @@ describe('tailwind preset', () => {
   it('matches the utilities snapshot', () => {
     expect(utilities).toMatchSnapshot();
   });
+
+  describe('createPreset({ components: false })', () => {
+    const runWith = async (p: unknown, input: string) =>
+      (
+        await postcss([
+          tailwindcss({
+            presets: [p as never],
+            content: [{ raw: CLASSES.join(' '), extension: 'html' }],
+            corePlugins: { preflight: false },
+          }),
+        ]).process(input, { from: undefined })
+      ).css;
+    const ALL = '@tailwind base;\n@tailwind components;\n@tailwind utilities;';
+
+    it('is a function on the preset that Tailwind does not see as a config key', () => {
+      expect(typeof preset.createPreset).toBe('function');
+      expect(Object.keys(preset)).not.toContain('createPreset');
+      expect(Object.keys(preset.createPreset())).toEqual(Object.keys(preset));
+    });
+
+    it('with no options gives the same CSS as the preset', async () => {
+      expect(await runWith(preset.createPreset(), ALL)).toBe(css);
+    });
+
+    it('keeps the base layer and the utilities, and drops the component files', async () => {
+      const lean = await runWith(preset.createPreset({ components: false }), ALL);
+      // base layer: keyframes, the animation classes, global rules
+      for (const re of [/@keyframes jk-pop-in/, /\.anim-pop\s*\{/, /::selection/]) expect(lean, String(re)).toMatch(re);
+      // utilities are the same mapping
+      expect(await runWith(preset.createPreset({ components: false }), '@tailwind utilities;')).toBe(utilities);
+      // component files: neither their classes nor their classless rules
+      for (const re of [/\.jk-panel\s*\{/, /\.jk-band\s*\{/, /\[data-jk=['"]?board['"]?\]/, /html\[data-cards='lab'\]/])
+        expect(lean, String(re)).not.toMatch(re);
+      expect(lean.length).toBeLessThan(css.length);
+    });
+  });
 });

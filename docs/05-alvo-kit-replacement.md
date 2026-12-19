@@ -99,6 +99,8 @@ Three checks run in the kit's own test suite; the first reads jody-app read-only
 
 ## 5. The swap, when integration happens later
 
+**Done in jody-app on Dec 19, 2026 (PT), branch `01-integrate-jody-kit`, decisions D-126 to D-128 there.** What differed from the steps below: the boot Tailwind config takes `kitPreset.createPreset({ components: false })` (JK-62); `newtab/styles.css` and the popup import `jody-kit/tokens.css` and the app's own copies of the token blocks are gone (the token step in `gen-config.mjs` too); the app keeps `--focus` at ink for now (JK-11 is the owner's call there); a `scripts/check-kit.mjs` check stops `dev`, `build` and `test` when the kit is not built. The kit board is wired behind the app's `board.kit` switch (`newtab/kit/`).
+
 For reference only. This is the work the developers do in jody-app after the kit is approved and built. It is deliberately not part of this plan's scope.
 
 1. `package.json`: remove `alvo-kit`, add `jody-kit` (`file:../jody-kit` or the tarball). Reinstall; the nested lucide-react and recharts disappear.

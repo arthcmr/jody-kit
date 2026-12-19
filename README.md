@@ -36,6 +36,14 @@ export default {
 import 'jody-kit/tokens.css'; // light and dark tokens, import once on the boot path
 ```
 
+A boot stylesheet that draws no kit markup can leave the kit's component files out (JK-62). The base layer and every theme key stay, so utilities resolve the same; the stylesheet loaded with the app uses the full preset:
+
+```js
+// tailwind.boot.config.js
+import kitPreset from 'jody-kit/tailwind-preset';
+export default { presets: [kitPreset.createPreset({ components: false })], content: ['./src/boot.js'] };
+```
+
 Without Tailwind, import `jody-kit/tokens.css` and `jody-kit/styles.css` (the prebuilt component CSS) instead of using the preset. Theme, accent and canvas are `data-theme`, `data-accent` and `data-canvas` on `<html>`; `applyTheme` from `jody-kit/tokens` sets them.
 
 ## Imports

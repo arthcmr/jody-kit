@@ -20,7 +20,7 @@ How to read it:
 | Motion, type scale | `jody-kit/tokens` | `foundations-motion`, `foundations-typography`, `foundations-radiishadows`, `foundations-tokenstable` | `tokens.test.ts` | done |
 | `tokens.css` | `jody-kit/tokens.css` | `foundations-tokenstable` | `tokens.test.ts`, consumer test | done |
 | `styles.css` (prebuilt) | `jody-kit/styles.css` | none | consumer test (`no-tailwind`) | done |
-| Tailwind preset | `jody-kit/tailwind-preset` | none | `src/tokens/tailwind-preset.test.ts` (snapshot), consumer test | done |
+| Tailwind preset, and `createPreset({ components: false })` for a boot stylesheet (JK-62) | `jody-kit/tailwind-preset` | none | `src/tokens/tailwind-preset.test.ts` (snapshot, and the lean preset: base layer kept, component files dropped, utilities identical), consumer test | done |
 | `jd-*` alias sheet | none | none | none | not built into the package (`scripts/gen-aliases.mjs` runs on demand; output is not in `dist/`) |
 | `KitProvider` (locale, storage, link renderer) | none | none | none | not built (components work without a provider; docs/03 section 4) |
 

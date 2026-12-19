@@ -8,6 +8,7 @@ The kit now targets jody-app at commit `12424b6` (decisions D-93 to D-123; the f
 
 ### Added
 
+- Tailwind preset: `kitPreset.createPreset({ components: false })` for a boot stylesheet that draws no kit markup (JK-62). The default export is unchanged.
 - `Board` props `dragMode` (`'select'` or `'pan'`, default `'select'`) and `wheelMode` (`'scroll'` or `'zoom'`, default `'scroll'`), applied at once; the board root carries `data-drag-mode`. The kit stores neither. Select cursor over the empty inside of a zone (`--cursor-select`). Stories `board-modes-and-moving-around` and `board-cursor-rules`.
 - Capabilities `handles` (`{ set, minZoom }`), `solid` and `resize.noEdges`; `dock.width` is optional. Presets: `card()` and `media()` declare `dock: {}`, `note()` declares the sticky handle set with sizing handles hidden below 76% zoom (`STICKY_MIN_ZOOM`), sections declare `noEdges: ['n']` and the section handle set, `frame`, `linkset` and `calendar` are `solid`.
 - `board/core`: `dockWidthFor`, `dockColumnCount`, `DOCK.maxCols`, `DOCK.autoMinW`, `DOCK.autoMaxW`, `floatOps`, `dockHitTest` and `dockBelow`; `placeIn`, `organizeOps` (section drop-in placement, on by default through `organizeOnDrop`); `PasteState`, `mainNoteOps`; mouse pan glide (`startGlide`, `glideStep`, `releaseVelocity`), edge pan (`edgeSpeed`, `edgePanVelocity`), `wheelIntent`, `WheelMode`; calendar views (`VIEWS`, `calViewOf`, `daysOf`, `stepAnchor`, `setViewOps`, `monthBox`); `NO_DOCK_TYPES`, `SOLID_TYPES`.

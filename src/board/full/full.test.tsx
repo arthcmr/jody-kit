@@ -6,6 +6,8 @@ import type { BoardRuntime } from '../react/runtime';
 import { FullBoard, toOverlayEntries, dayOf, type FullBoardProps } from './FullBoard';
 import { DockLayer } from './DockLayer';
 import { allWidgets, createAllWidgets, withLinkTiles } from './widgets';
+import { execWidgets } from '../../widgets/exec/widgets';
+import type { AnyWidgetDef } from '../react/defs';
 import { useNow } from '../../internal/clock';
 
 const NOW = Date.UTC(2026, 0, 15, 17, 41);
@@ -58,7 +60,7 @@ function setup(items: Item[], props: Partial<FullBoardProps> = {}) {
 }
 
 describe('createAllWidgets', () => {
-  it('holds every unit: notes, containers, media, data widgets, cards and the executive card, each type once', () => {
+  it('holds every default unit: notes, containers, media, data widgets and cards, each type once', () => {
     const types = allWidgets.map((w) => w.type);
     for (const t of [
       'sticky',
@@ -75,10 +77,15 @@ describe('createAllWidgets', () => {
       'link',
       'timer',
       'music',
-      'exec',
     ])
       expect(types).toContain(t);
     expect(new Set(types).size).toBe(types.length);
+  });
+  it('leaves the executive cards out by default; `extra: execWidgets` opts in (JK-70)', () => {
+    expect(allWidgets.some((w) => w.type === 'exec')).toBe(false);
+    const all = createAllWidgets({ extra: execWidgets as unknown as AnyWidgetDef[] });
+    expect(all.filter((w) => w.type === 'exec')).toHaveLength(1);
+    expect(all.length).toBe(allWidgets.length + 1);
   });
   it('lets `extra` replace a declaration by type', () => {
     const mine = { ...allWidgets.find((w) => w.type === 'sticky')!, title: 'Mine' };

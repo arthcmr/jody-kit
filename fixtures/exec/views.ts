@@ -1,6 +1,6 @@
 // One sample view of every kind, in a normal and an edge form, for the display stories and for any host that wants to
 // see a display without a card. Built from the same invented company as the cards.
-import { count, days, money, percent, say, type ExecView, type ExecViewKind } from 'jody-kit/widgets';
+import { count, days, money, percent, say, type ExecView, type ExecViewKind } from 'jody-kit/exec';
 import { DAY } from '../clock';
 import { dayNow, dayStart, EXEC_DAYS } from './week';
 import { EXEC_WORLD, reportsOf, whoOf } from './world';

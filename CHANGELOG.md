@@ -2,6 +2,22 @@
 
 All notable changes to jody-kit. Dates in US Pacific Time. Semantic versioning; `0.x` until jody-app runs on the kit.
 
+## Unreleased: executive cards, own subpaths and persona boards (Dec 19, 2026)
+
+Decisions JK-69 to JK-73 in [docs/08-decisions.md](docs/08-decisions.md). Sizes (gzip, `import *`): `widgets` 96.64 kB, `board/full` 245.27 kB, `fixtures` 12.61 kB, all back under their budgets; new `exec` 80.67 kB (budget 88.6), `fixtures/exec` 45.45 kB (budget 50.1).
+
+### Changed (breaking for consumers of the foundation)
+
+- The executive cards moved out of `jody-kit/widgets` into their own subpath, `jody-kit/exec`; their fixtures moved out of `jody-kit/fixtures` into `jody-kit/fixtures/exec` (JK-69). Change `from 'jody-kit/widgets'` to `from 'jody-kit/exec'` for every exec name, and the exec names of `jody-kit/fixtures` to `jody-kit/fixtures/exec`.
+- The `exec` item type is no longer in `createAllWidgets` / `allWidgets`: pass `widgetOptions={{ extra: execWidgets }}` to `FullBoard` to show the cards (JK-70).
+
+### Added
+
+- `jody-kit/exec`: the cross-area card "Promise with impact" (`cross.promise-impact`, one take; `execCross`, `EXEC_CROSS_CARDS`, `execCrossCards`), `ExecCardSpec.scope: 'cross'` and `ExecTakes` (four takes, or one for a cross-area card; JK-73); `SourceCard`, `execSourceSize` and `ExecItemData.source` (a connector as a small board card with the empty logo slot; JK-72); `ExecItemData.caption` and `ExecCard`'s `caption` (a short visible caption after the title).
+- `jody-kit/fixtures/exec`: persona boards, `execBoard(persona, day, opts)` and `execBriefingBoard(day)`, with `canShowExecCard`, `execBoardCards`, `execBoardSources`, `variantGrid`, `execVariantSize` (JK-71); `EXEC_CROSS_DATA`.
+- Playground: the page "Exec cards" (`#/exec/<person>/<day>/<scenario>`), with person, day and scenario switches along the bottom. e2e: `e2e/playground/exec-cards.spec.ts`.
+- Story: `widgets-exec-cards-cross-area`.
+
 ## Unreleased: executive cards, foundation (Dec 19, 2026)
 
 The architecture for the executive dashboard cards, with one persona built as the worked example. Decisions JK-63 to JK-68 in [docs/08-decisions.md](docs/08-decisions.md); the guide for adding a persona is [docs/exec-cards.md](docs/exec-cards.md). Nothing existing changes its look or its markup.

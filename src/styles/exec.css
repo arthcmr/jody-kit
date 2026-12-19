@@ -146,3 +146,8 @@
   gap: 8px;
   padding: 0 16px 10px;
 }
+/* The larger source tile of a source card (SourceCard). */
+.jk-exec-src-lg {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}

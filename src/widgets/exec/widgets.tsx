@@ -8,6 +8,7 @@ import { defineWidget, type AnyWidgetDef, type BoardWidgetDef, type WidgetRender
 import { CardFrame } from '../data/CardFrame';
 import { EXEC_CARDS, execCard } from './cards';
 import { ExecCard } from './ExecCard';
+import { SourceCard } from './parts/SourceCard';
 import { useExecHost } from './host';
 import { EXEC_KIND_SIZE, execViewSize } from './size';
 import { resolveExecLabels } from './labels';
@@ -33,6 +34,29 @@ export interface ExecItemData extends Record<string, unknown> {
   asOf?: number;
   /** Accessible name of the card, for a board that shows the same card and take more than once. */
   label?: string;
+  /** A short visible caption after the title ("Take 2 · B"), for a board that compares variants side by side. */
+  caption?: string;
+  /**
+   * Draws a source card instead of a card (JK-72): a connector's monogram tile, name, category, status and the cards it
+   * feeds. `card`, `take` and `display` are then ignored.
+   */
+  source?: ExecSourceItem;
+}
+
+/** `item.data.source` of an `exec` item that draws a source card. */
+export interface ExecSourceItem {
+  /** Name of the integration. */
+  name: string;
+  /** What it fills, in a few words. */
+  category: string;
+  /** Two letters for the neutral tile. */
+  monogram?: string;
+  /** The logo slot. */
+  logo?: string;
+  /** Where it stands ("Mock"). */
+  status: string;
+  /** Titles of the cards it feeds. */
+  feeds: string[];
 }
 /** An executive card on the board. */
 export type ExecItem = Item<ExecItemData>;
@@ -78,6 +102,18 @@ export function execCardSize(
 function ExecRender({ item, api }: WidgetRenderProps<ExecItem>) {
   const host = useExecHost();
   const d = item.data ?? ({} as ExecItemData);
+  if (d.source)
+    return (
+      <SourceCard
+        name={d.source.name}
+        category={d.source.category}
+        monogram={d.source.monogram}
+        logo={d.source.logo}
+        status={d.source.status}
+        feeds={d.source.feeds ?? []}
+        folded={api.folded}
+      />
+    );
   const spec = execCard(d.card, host.specs ?? EXEC_CARDS);
   const labels = resolveExecLabels(host.labels);
   if (!spec)
@@ -109,6 +145,7 @@ function ExecRender({ item, api }: WidgetRenderProps<ExecItem>) {
       labels={host.labels}
       folded={api.folded}
       label={typeof d.label === 'string' ? d.label : undefined}
+      caption={typeof d.caption === 'string' ? d.caption : undefined}
       onRetry={onRetry ? () => onRetry(spec.id) : undefined}
       onVariantChange={onVariantChange ? (next) => onVariantChange(item.id, next) : undefined}
     />
@@ -132,6 +169,7 @@ export const execWidget: ExecWidgetDef = Object.assign(
     render: ExecRender,
     caps: (item) => {
       const d = item.data ?? ({} as ExecItemData);
+      if (d.source) return card({ min: { w: 220, h: 120 }, corner: { radius: 22 } });
       const kind = execKindOf(d.card, clampTake(d.take), treatmentOf(d.display));
       return card({ min: { ...(kind ? EXEC_KIND_SIZE[kind] : FALLBACK).min }, corner: { radius: 22 } });
     },
@@ -143,7 +181,7 @@ export const execWidget: ExecWidgetDef = Object.assign(
     }),
     menu: (api) => {
       const d = api.item.data ?? ({} as ExecItemData);
-      const spec = execCard(d.card);
+      const spec = d.source ? undefined : execCard(d.card);
       if (!spec) return [];
       const take = clampTake(d.take);
       const display = treatmentOf(d.display);

@@ -19,6 +19,18 @@ Touch only these (`<p>` is `ceo`, `cro`, `cto`, `cpo`, `cmo`, `design` or `peopl
 
 Do not edit the registry, the displays, the parts, `world.ts`, `week.ts`, `selectors.ts` or another persona's files. If a kind cannot show what you need, or the week lacks a fact, say so in your report.
 
+## Imports (JK-69)
+
+The cards and their fixtures have their own subpaths, so apps that do not show them do not pay for them:
+
+| What | Import from | Inside the kit |
+| :-- | :-- | :-- |
+| Types, builders, `ExecCard`, the registry, `execWidgets`, `ExecHostProvider` | `jody-kit/exec` | card files use relative paths (`../types`, `../format`) |
+| The company, the week, selectors, `execData`, `execHost`, the persona boards | `jody-kit/fixtures/exec` | fixture files use relative paths (`../selectors`) |
+| The clock and seeds (`FIXED_NOW`, `FIXED_TIME_ZONE`, `streamFor`) | `jody-kit/fixtures` | `../../clock`, `../../helpers` |
+
+`jody-kit/widgets` and `jody-kit/fixtures` no longer export any of it, and the default board registry (`allWidgets`) has no `exec` type: a board that shows cards passes `widgetOptions={{ extra: execWidgets }}` (JK-70). A test or story copied from the CFO's before this change imports from the old paths: change `'jody-kit/widgets'` to `'jody-kit/exec'` and the exec names from `'jody-kit/fixtures'` to `'jody-kit/fixtures/exec'`.
+
 ## Steps, per card
 
 1. **Schema.** Declare `export interface <Name>Data` with TSDoc on every field. Minimal and source-agnostic: what a host could fill from any backend. Amounts are numbers, times are epoch ms (noon local for a calendar day), people are `Who`. No provider names, no preformatted strings, no `today` read from a clock: the host passes it.
@@ -30,6 +42,12 @@ Do not edit the registry, the displays, the parts, `world.ts`, `week.ts`, `selec
 7. **Tone.** `good`, `warn`, `crit` or `neutral` on rows, bars and numbers, from the same thresholds as attention. Leave it out when nothing is judged. Colour is never the only cue: give a `status` word too.
 8. **Empty and error.** `emptyText` says what would appear and which source category is missing, in one or two sentences. A treatment given empty data returns a view with no rows; the card then shows `emptyText` by itself. If "nothing" is itself the answer (nothing is late), return a `summary` or `note` that says so.
 9. **Register.** Add the spec to `<P>_CARDS`, in the order of the brief. The people persona's cards set `privacy: 'restricted'`.
+
+## Boards and the cross-area card
+
+You do not lay anything out. `execBoard(persona, day)` (`fixtures/exec/boards.ts`, JK-71) builds your board from the registry: a "Connected sources" row of source cards (one per mock connector your cards read, with what each feeds), then a section per card in the order of `<P>_CARDS`, titled with the card's title, its question under the title, and its eight variants in a 4 by 2 grid (columns: takes 1 to 4; rows: A, then B), each captioned "Take 2 · B" and sized by `execViewSize` for that day's data. So the sizes your treatments return are the sizes on the board: if a card is clipped on the board, it is clipped in your story too. Restricted cards appear only on their owner's board and the chief executive's. `execBriefingBoard(day)` finds the chief executive's cards by id (`ceo.briefing`, `ceo.promises`, `ceo.owe`, `ceo.company`), else by title. The playground page "Exec cards" (`#/exec/<person>/<day>/<scenario>`) shows every board.
+
+"Promise with impact" (`cross.promise-impact`, `src/widgets/exec/cards/cross.ts`, JK-73) is a cross-area card: `scope: 'cross'`, one take, shown on the chief executive's board. `execCardsOf('ceo')` leaves it out, so your counts do not change; `execCrossCards('ceo')` lists it.
 
 ## Fixture data
 

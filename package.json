@@ -89,6 +89,10 @@
       "types": "./dist/widgets/index.d.ts",
       "import": "./dist/widgets/index.js"
     },
+    "./exec": {
+      "types": "./dist/exec/index.d.ts",
+      "import": "./dist/exec/index.js"
+    },
     "./media/model": {
       "types": "./dist/media/model/index.d.ts",
       "import": "./dist/media/model/index.js"
@@ -108,6 +112,10 @@
     "./fixtures": {
       "types": "./dist/fixtures/index.d.ts",
       "import": "./dist/fixtures/index.js"
+    },
+    "./fixtures/exec": {
+      "types": "./dist/fixtures/exec/index.d.ts",
+      "import": "./dist/fixtures/exec/index.js"
     },
     "./tokens": {
       "types": "./dist/tokens/index.d.ts",

@@ -7,7 +7,7 @@
 //
 // A board shows the company as it stood at 9:41 that morning. Every fact has a `from` day: the first morning whose
 // board shows it. Something that happened on Tuesday afternoon is `from: 'wed'`.
-import type { PromiseStatus } from 'jody-kit/widgets';
+import type { PromiseStatus } from 'jody-kit/exec';
 import { DAY, HOUR, MINUTE, januaryDay } from '../clock';
 import { EXEC_WORLD, STORY, execCustomer, jan } from './world';
 

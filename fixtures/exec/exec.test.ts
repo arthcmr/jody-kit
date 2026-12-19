@@ -1,6 +1,6 @@
 // The invented company and its week: deterministic, invented, and consistent with itself.
 import { describe, expect, it } from 'vitest';
-import { EXEC_CARDS, EXEC_VIEW_KINDS, PERSONA_IDS, SOURCE_CATEGORIES, checkView } from 'jody-kit/widgets';
+import { EXEC_CARDS, EXEC_VIEW_KINDS, PERSONA_IDS, SOURCE_CATEGORIES, checkView } from 'jody-kit/exec';
 import { scanText } from '../../scripts/check-fixtures.mjs';
 import { FIXED_NOW } from '../clock';
 import { COMPANIES } from '../companies';
@@ -266,7 +266,7 @@ describe('mock connectors', () => {
     for (const cat of SOURCE_CATEGORIES) expect(connectorsFor(cat)[0]?.status, cat).toBe('connected');
   });
   it('say which cards they unlock, and every card gets one source per category it reads', () => {
-    expect(cardsUnlockedBy('mercury')).toEqual(['cfo.runway']);
+    expect(cardsUnlockedBy('mercury')).toEqual(expect.arrayContaining(['cfo.runway', 'cross.promise-impact']));
     expect(cardsUnlockedBy('stripe')).toEqual(expect.arrayContaining(['cfo.revenue', 'cfo.receivables', 'cfo.impact']));
     expect(cardsUnlockedBy('nope')).toEqual([]);
     for (const spec of EXEC_CARDS) {

@@ -1,8 +1,8 @@
 // RankedRow, PromiseRow and PersonPulseRow: the three rows the list displays are made of.
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { PersonPulseRow, PromiseRow, RankedRow } from 'jody-kit/widgets';
-import { execOf, reportsOf } from 'jody-kit/fixtures';
+import { PersonPulseRow, PromiseRow, RankedRow } from 'jody-kit/exec';
+import { execOf, reportsOf } from 'jody-kit/fixtures/exec';
 
 const LONG =
   'A name that goes on well past the width of any card, to prove that it truncates with a tooltip and never spills';

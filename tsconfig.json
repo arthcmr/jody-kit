@@ -19,6 +19,7 @@
     "paths": {
       "jody-kit/board": ["./src/board/react/index.ts"],
       "jody-kit/fixtures": ["./fixtures/index.ts"],
+      "jody-kit/fixtures/exec": ["./fixtures/exec/index.ts"],
       "jody-kit/*": ["./src/*/index.ts"]
     }
   },

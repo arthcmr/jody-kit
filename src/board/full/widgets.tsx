@@ -1,5 +1,6 @@
-// The complete widget registry: every declaration the kit ships (notes, containers, media, data widgets, cards, the timer and music chips, the executive card), with
-// the cross-unit wiring an app would otherwise write itself. A `link` card inside a Links card draws as the set's tile.
+// The complete widget registry: every declaration the kit ships by default (notes, containers, media, data widgets, cards,
+// the timer and music chips), with the cross-unit wiring an app would otherwise write itself. A `link` card inside a
+// Links card draws as the set's tile. Opt-in units (the executive cards, jody-kit/exec) join through `extra`.
 import type { ComponentType } from 'react';
 import type { Capabilities, DropTarget, Item } from '../core/types';
 import { calendarDropTarget } from '../core/layout/calendar';
@@ -13,14 +14,16 @@ import { createMediaWidgets, type MediaWidgetContext } from '../../items/media/w
 import { cardWidgets } from '../../widgets/cards/widgets';
 import { chipWidgets } from '../../widgets/chips/widgets';
 import { createDataWidgets, type DataWidgetOptions } from '../../widgets/data/boardDefs';
-import { execWidgets } from '../../widgets/exec/widgets';
 
 export interface AllWidgetsOptions {
   /** Data widget options: clock, time zone, locale, row ids, host actions, renderers. */
   data?: DataWidgetOptions;
   /** Media options: lightbox, model renderer, player source, prompt and web props. Default `{ lightbox: true }`. */
   media?: MediaWidgetContext;
-  /** Replace or add declarations by type (applied last). */
+  /**
+   * Replace or add declarations by type (applied last). Opt-in units go here: the executive cards are not in the
+   * default registry (JK-70), so a host that shows them passes `execWidgets` from jody-kit/exec.
+   */
   extra?: readonly AnyWidgetDef[];
   /** Today as 'YYYY-MM-DD', read when a note is dropped on a calendar (the day it lands on). Default: the host clock. */
   today?: () => string;
@@ -126,7 +129,6 @@ export function createAllWidgets(opts: AllWidgetsOptions = {}): AnyWidgetDef[] {
     ...(data as unknown as AnyWidgetDef[]),
     ...(cards as unknown as AnyWidgetDef[]),
     ...(chipWidgets as unknown as AnyWidgetDef[]),
-    ...(execWidgets as unknown as AnyWidgetDef[]),
   ];
   if (!opts.extra?.length) return all;
   const byType = new Map(all.map((d) => [d.type, d]));

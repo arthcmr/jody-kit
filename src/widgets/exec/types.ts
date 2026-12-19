@@ -520,6 +520,9 @@ export interface Take<D> {
   b(d: D): ExecView;
 }
 
+/** A card's takes: four for a persona's card, one for a cross-area card (JK-73). */
+export type ExecTakes<D> = [Take<D>, Take<D>, Take<D>, Take<D>] | [Take<D>];
+
 /** A card: one question, answered from typed, source-agnostic data `D` that a host fills from any backend. */
 export interface ExecCardSpec<D = unknown> {
   /** `<persona>.<card>`, for example `cfo.runway`. */
@@ -534,14 +537,19 @@ export interface ExecCardSpec<D = unknown> {
   sources: SourceCategory[];
   /** `restricted`: people data. A host shows it only on its owner's board and the chief executive's. */
   privacy?: 'restricted';
+  /**
+   * `cross`: a cross-area card (JK-73). It reads several people's areas, is shown to `persona` (who it is for), has id
+   * `cross.<card>`, and is built once: a single take. `execCardsOf(persona)` leaves it out; `execCrossCards` lists it.
+   */
+  scope?: 'cross';
   /** What the empty card says: what would appear, and which source category is missing. One or two sentences. */
   emptyText: string;
   /** What the card says when its data could not be read. Default: "Couldn't refresh {title}." */
   errorText?: string;
   /** When the card asks for attention. State the thresholds in its TSDoc. `calm` is the normal answer. */
   attention(d: D): CardFrameAttention;
-  /** Four takes, the default first. */
-  takes: [Take<D>, Take<D>, Take<D>, Take<D>];
+  /** Four takes, the default first. A cross-area card (`scope: 'cross'`) has exactly one. */
+  takes: ExecTakes<D>;
 }
 
 /** A spec whose data type is not known here (a registry entry). */

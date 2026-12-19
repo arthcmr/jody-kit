@@ -149,8 +149,10 @@ Visual baselines exist for macOS and Linux (`*-darwin.png` and `*-linux.png`). T
 | `jody-kit/board/full` | `FullBoard` (Board with every kit widget, handles and chrome; the mini map only when asked for), `DockLayer`, `allWidgets` |
 | `jody-kit/items` | Board items: notes, containers (Kanban, Links, Section, Calendar, Matrix, Archive), media, web window |
 | `jody-kit/widgets` | `CardFrame`, 12 data widgets, table and chart cards, brief, connector, Slack and task cards, timer and music cards |
+| `jody-kit/exec` | Executive cards: `ExecCard`, the card registry, the `exec` board item (`execWidgets`, opt in through `FullBoard`'s `widgetOptions.extra`), `ExecHostProvider`. Its own subpath so apps without them do not pay for them |
 | `jody-kit/media/model` | 3D model view (needs `three`) |
 | `jody-kit/agent` | `AgentCursor`, `JodyOrb`, cursor engine |
 | `jody-kit/surfaces` | Settings, updates panel, org, onboarding, popup, plan view (approximations of app screens) |
 | `jody-kit/devtools` | Dev panel, JSON viewer, capability table, profile switcher; never for production |
 | `jody-kit/fixtures` | Seeded synthetic data generators for tests and stories |
+| `jody-kit/fixtures/exec` | The executive cards' invented company and week, card data for any day (`execData`, `execHost`), persona boards (`execBoard`, `execBriefingBoard`) |

@@ -84,11 +84,13 @@ One package, subpath imports. There is no catch-all root entry, so a consumer ca
 | `jody-kit/board/full` | `FullBoard` (a `Board` with every widget, the handles overlay, chrome and dock sidebars; the mini map on request), `DockLayer`, `allWidgets`, `createAllWidgets`. Sits above `board`; nothing in `board` imports it | lazy, or boot for apps that want the whole board |
 | `jody-kit/items` | Board items (notes, containers, media) | boot for sticky, section, frame; rest lazy |
 | `jody-kit/widgets` | CardFrame, registry, widgets, cards, the timer and music cards (`chipWidgets`, `ChipsHostProvider`) | lazy |
+| `jody-kit/exec` | The executive cards (`ExecCard`, the card registry, `execWidgets`, `ExecHostProvider`). Code in `src/widgets/exec`, entry `src/exec/index.ts`; not in `allWidgets`: a host passes `execWidgets` through `widgetOptions.extra` (JK-69, JK-70) | lazy, opt-in |
 | `jody-kit/media/model` | 3D model view | lazy |
 | `jody-kit/agent` | `AgentCursor`, `JodyOrb` | lazy |
 | `jody-kit/surfaces` | Settings, onboarding, org, popup shells | lazy |
 | `jody-kit/devtools` | Lab and design tooling | never in production |
 | `jody-kit/fixtures` | Seeded data generators (useful for the app's own tests later) | tests only |
+| `jody-kit/fixtures/exec` | The executive cards' invented company, week, card data and persona boards (JK-69) | tests and test environments only |
 
 alvo-kit's subpath names `primitives`, `overlays` and `shortcuts` are kept with the same export names for the 11 symbols jody-app imports, so the swap in those files is a change of package name only.
 

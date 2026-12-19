@@ -3,7 +3,7 @@
 import { createElement } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ExecCard, execCardsOf, execCfo, isEmptyView, type ExecView } from 'jody-kit/widgets';
+import { ExecCard, execCardsOf, execCfo, isEmptyView, type ExecView } from 'jody-kit/exec';
 import { FIXED_TIME_ZONE } from '../../clock';
 import { attentionArc, auditPersona, variantsOf } from '../audit';
 import { execSources } from '../connectors';

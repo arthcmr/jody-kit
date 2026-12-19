@@ -1,6 +1,6 @@
 // Mock connectors: every source the brief names, as a neutral monogram tile. No logo is drawn or shipped: `logo` is
 // the slot the owner fills with official artwork later. Product names are used only as integration names.
-import { EXEC_CARDS, type ExecSource, type SourceCategory } from 'jody-kit/widgets';
+import { EXEC_CARDS, type ExecSource, type SourceCategory } from 'jody-kit/exec';
 
 /** A source a card can be filled from. */
 export interface ExecConnector {

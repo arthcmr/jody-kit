@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { ProvenanceRow } from 'jody-kit/widgets';
-import { EXEC_CONNECTORS, FIXED_NOW, FIXED_TIME_ZONE, asSource, execOf } from 'jody-kit/fixtures';
+import { ProvenanceRow } from 'jody-kit/exec';
+import { FIXED_NOW, FIXED_TIME_ZONE } from 'jody-kit/fixtures';
+import { EXEC_CONNECTORS, asSource, execOf } from 'jody-kit/fixtures/exec';
 
 const cfo = execOf('cfo');
 const sources = EXEC_CONNECTORS.filter((c) => ['mercury', 'ramp'].includes(c.id)).map(asSource);

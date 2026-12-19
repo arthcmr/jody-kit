@@ -13,9 +13,9 @@ import {
   type ExecViewKind,
   type TakeIndex,
   type TreatmentId,
-} from 'jody-kit/widgets';
+} from 'jody-kit/exec';
+import { FIXED_TIME_ZONE } from 'jody-kit/fixtures';
 import {
-  FIXED_TIME_ZONE,
   dayNow,
   execAsOf,
   execOwner,
@@ -24,7 +24,7 @@ import {
   variantsOf,
   type ExecDay,
   type ExecScenario,
-} from 'jody-kit/fixtures';
+} from 'jody-kit/fixtures/exec';
 
 export const TZ = FIXED_TIME_ZONE;
 

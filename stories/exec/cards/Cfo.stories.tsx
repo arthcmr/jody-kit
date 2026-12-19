@@ -4,8 +4,8 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { EXEC_DAYS, EXEC_DAY_LABELS, EXEC_SCENARIOS, attentionArc } from 'jody-kit/fixtures';
-import { execCardsOf, type ExecVariant } from 'jody-kit/widgets';
+import { EXEC_DAYS, EXEC_DAY_LABELS, EXEC_SCENARIOS, attentionArc } from 'jody-kit/fixtures/exec';
+import { execCardsOf, type ExecVariant } from 'jody-kit/exec';
 import { Canvas, Caption, FixtureCard, VariantGrid, overflowOffenders } from '../_shared';
 
 const PERSONA = 'cfo' as const;

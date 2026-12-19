@@ -1,6 +1,6 @@
 // Read the world and the week as they stood on a morning. Every persona's data file builds its cards from these, so a
 // figure two cards share is computed once. Pure: same day in, same answer out.
-import type { PromiseStatus, Who } from 'jody-kit/widgets';
+import type { PromiseStatus, Who } from 'jody-kit/exec';
 import { DAY } from '../clock';
 import { streamFor } from '../helpers';
 import {

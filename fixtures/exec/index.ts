@@ -1,5 +1,5 @@
-// Fixtures for the executive cards: the invented company, its week, the mock connectors, and the data of every card on
-// every day. Part of jody-kit/fixtures.
+// Public entry for jody-kit/fixtures/exec (JK-69): the executive cards' invented company, its week, the mock connectors,
+// the data of every card on every day, and the persona boards. Its own subpath so jody-kit/fixtures stays small.
 export { EXEC_SEED, EXEC_WORLD, STORY, DEAL_STAGES, execOf, execPerson, execCustomer, reportsOf, whoOf } from './world';
 export type { ExecWorld, ExecPerson, ExecCustomer, ExecDeal, ExecProject, ExecSpendCategory, DealStage } from './world';
 export {
@@ -63,8 +63,23 @@ export {
 export type { PromiseOnDay, DealOnDay, ProjectOnDay } from './selectors';
 export { EXEC_CONNECTORS, connectorsFor, cardsUnlockedBy, execSources, asSource } from './connectors';
 export type { ExecConnector } from './connectors';
-export { EXEC_DATA, EXEC_SCENARIOS, execData, execEdges, execState, execOwner, execAsOf, execHost } from './data';
+export { EXEC_DATA, EXEC_CROSS_DATA, EXEC_SCENARIOS, execData, execEdges, execState, execOwner, execAsOf, execHost } from './data';
 export type { ExecScenario, PersonaData } from './data';
 export { auditPersona, attentionArc, variantsOf } from './audit';
 export type { ExecVariantRef } from './audit';
 export { sampleView } from './views';
+export {
+  BRIEFING_CARDS,
+  EXEC_BOARD_GAP,
+  EXEC_SECTION_GAP,
+  SOURCE_CATEGORY_LABELS,
+  canShowExecCard,
+  execBoard,
+  execBoardCards,
+  execBoardSources,
+  execBriefingBoard,
+  execVariantSize,
+  variantGrid,
+} from './boards';
+export type { ExecBoardOptions } from './boards';
+export type { BoardFixture, RegionInfo } from '../boards/build';

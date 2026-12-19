@@ -29,6 +29,9 @@ const REQUIRED_EXPORTS = {
   'jody-kit/primitives': ['Button'],
   'jody-kit/tokens': ['applyTheme', 'resolveTheme', 'watchSystemTheme'],
   'jody-kit/fixtures': ['createRng'],
+  // JK-69: the executive cards and their fixtures are their own subpaths, out of jody-kit/widgets and jody-kit/fixtures
+  'jody-kit/exec': ['ExecCard', 'ExecHostProvider', 'execWidgets', 'EXEC_CARDS'],
+  'jody-kit/fixtures/exec': ['execBoard', 'execBriefingBoard', 'execHost', 'execData'],
 };
 /** The 11 symbols jody-app imports from alvo-kit today (docs/05 section 1), by their jody-kit subpath. */
 const ALVO_SYMBOLS = {

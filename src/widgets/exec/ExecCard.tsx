@@ -1,4 +1,12 @@
-import { forwardRef, useMemo, type ForwardedRef, type HTMLAttributes, type ReactElement, type Ref } from 'react';
+import {
+  forwardRef,
+  useMemo,
+  type ForwardedRef,
+  type HTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { useNow } from '../../internal/clock';
 import { cx } from '../../internal/cx';
 import { Segmented } from '../../primitives/Segmented';
@@ -54,6 +62,8 @@ export interface ExecCardProps<D = unknown> extends Omit<HTMLAttributes<HTMLElem
    * shows the same card and take more than once, so every card is a landmark with its own name.
    */
   label?: string;
+  /** A short caption after the title, quiet ("Take 2 · B"), for a board that compares the variants side by side. */
+  caption?: ReactNode;
 }
 
 /** A switch option: a short visible mark, with the full name as its tooltip and its accessible name. */
@@ -97,6 +107,7 @@ function ExecCardInner<D>(
     onVariantChange,
     folded,
     label,
+    caption,
     locale,
     timeZone,
     className,
@@ -140,6 +151,7 @@ function ExecCardInner<D>(
     >
       <CardFrame.Header
         title={spec.title}
+        count={caption}
         subtitle={t.label}
         meta={spec.question}
         actions={

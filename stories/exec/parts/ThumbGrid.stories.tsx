@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { ThumbGrid } from 'jody-kit/widgets';
-import { reportsOf } from 'jody-kit/fixtures';
+import { ThumbGrid } from 'jody-kit/exec';
+import { reportsOf } from 'jody-kit/fixtures/exec';
 
 const designers = reportsOf('design');
 const items = [

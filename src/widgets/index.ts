@@ -2,4 +2,4 @@
 export * from './data';
 export * from './cards';
 export * from './chips';
-export * from './exec';
+// The executive cards (src/widgets/exec) have their own subpath, jody-kit/exec (JK-69).

@@ -4,6 +4,7 @@ import { MasterBoard } from './pages/MasterBoard';
 import { Scenarios } from './pages/Scenarios';
 import { Gallery } from './pages/Gallery';
 import { TwoBoards } from './pages/TwoBoards';
+import { ExecCards } from './pages/ExecCards';
 import { ScenarioHost } from './scenarios/ScenarioHost';
 import { pageHref, useRoute, type PageId } from './route';
 
@@ -26,6 +27,7 @@ const PAGES: { id: PageId; label: string; render: () => ReactNode }[] = [
   { id: 'scenarios', label: 'Scenarios', render: () => <Scenarios /> },
   { id: 'gallery', label: 'Gallery', render: () => <Gallery /> },
   { id: 'two-boards', label: 'Two boards', render: () => <TwoBoards /> },
+  { id: 'exec', label: 'Exec cards', render: () => <ExecCards /> },
 ];
 const DEVICES: Record<Device, { w: number; h: number } | null> = {
   desktop: null,

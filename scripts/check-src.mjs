@@ -45,6 +45,8 @@ export const LAYERS = {
   surfaces: [...BASE, 'primitives', ...CONTROLS, ...DATA, ...BOARD, ...CONTENT, 'navigation'],
   // the full board: above board/react; it composes handles, chrome, items, widgets, overlays and navigation
   'board/full': [...BASE, 'primitives', ...CONTROLS, ...DATA, ...BOARD, ...CONTENT, 'navigation'],
+  // jody-kit/exec (JK-69): the entry of the executive cards, whose code lives in widgets/exec. It only re-exports them
+  exec: ['widgets'],
   devtools: null, // may import anything
   styles: [],
 };

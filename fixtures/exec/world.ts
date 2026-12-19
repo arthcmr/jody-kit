@@ -1,7 +1,7 @@
 // The invented company behind the executive cards: who works there, who it sells to, what it is building, what it
 // spends on and what is in the bank. Names come from the kit's seeded name and company banks; nothing is real. The few
 // numbers the week's story turns on are named constants (STORY), so every card that shows one reads the same value.
-import type { PersonaId, Who } from 'jody-kit/widgets';
+import type { PersonaId, Who } from 'jody-kit/exec';
 import { COMPANIES, type CompanyFixture } from '../companies';
 import { DAY, januaryDay } from '../clock';
 import { pickMany, slugify, streamFor } from '../helpers';

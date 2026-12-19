@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { StatusTimeline } from 'jody-kit/widgets';
-import { DAY, EXEC_WORLD, FIXED_NOW, FIXED_TIME_ZONE } from 'jody-kit/fixtures';
+import { DAY, FIXED_NOW, FIXED_TIME_ZONE } from 'jody-kit/fixtures';
+import { EXEC_WORLD } from 'jody-kit/fixtures/exec';
 
 const TONES = ['crit', 'good', 'warn', 'good', 'neutral'] as const;
 const WORDS = ['late', 'on track', 'at risk', 'on track', 'not started'];

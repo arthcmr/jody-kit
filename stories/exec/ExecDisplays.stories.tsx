@@ -2,8 +2,8 @@
 // edge data (long text, zeros and negatives, missing values, fifty rows), loading, empty and error.
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { EXEC_KIND_SIZE, EXEC_VIEW_KINDS, ExecCard, type ExecViewKind } from 'jody-kit/widgets';
-import { dayNow, execOwner, execSources, sampleView } from 'jody-kit/fixtures';
+import { EXEC_KIND_SIZE, EXEC_VIEW_KINDS, ExecCard, type ExecViewKind } from 'jody-kit/exec';
+import { dayNow, execOwner, execSources, sampleView } from 'jody-kit/fixtures/exec';
 import { Canvas, Caption, TZ, viewSpec } from './_shared';
 
 const meta = {

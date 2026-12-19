@@ -1,12 +1,13 @@
 // The playground's tiny hash router (the kit has none). Every page and every scenario has a stable URL:
 //   #/master  #/scenarios  #/gallery  #/two-boards       the playground's own pages
+//   #/exec/<person>/<day>/<scenario>                       the executive cards' persona boards (pages/ExecCards.tsx)
 //   #/s/<scenario-id>                                      one scenario, full screen, no playground chrome
 // Appearance can ride along as a query inside the hash: #/s/working?theme=dark&accent=orange&canvas=warm&motion=reduced
 import { useEffect, useState } from 'react';
 import type { Accent, Canvas, Theme } from 'jody-kit/tokens';
 
-export type PageId = 'master' | 'scenarios' | 'gallery' | 'two-boards';
-export const PAGE_IDS: readonly PageId[] = ['master', 'scenarios', 'gallery', 'two-boards'];
+export type PageId = 'master' | 'scenarios' | 'gallery' | 'two-boards' | 'exec';
+export const PAGE_IDS: readonly PageId[] = ['master', 'scenarios', 'gallery', 'two-boards', 'exec'];
 
 export type Route = { kind: 'page'; page: PageId } | { kind: 'scenario'; id: string };
 

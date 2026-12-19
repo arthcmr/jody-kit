@@ -9,7 +9,7 @@ import {
   type PersonaId,
   type TakeIndex,
   type TreatmentId,
-} from 'jody-kit/widgets';
+} from 'jody-kit/exec';
 import { EXEC_DATA, execData, execEdges } from './data';
 import { EXEC_DAYS, type ExecDay } from './week';
 

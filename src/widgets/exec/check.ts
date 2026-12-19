@@ -301,8 +301,10 @@ export function checkSpec(spec: AnyExecCardSpec, data?: unknown): string[] {
   const out: string[] = [];
   const at = spec?.id ?? 'spec';
   if (!PERSONA_IDS.includes(spec.persona)) out.push(`${at}.persona: unknown persona`);
-  if (!new RegExp(`^${spec.persona}\\.[a-z][a-z0-9-]*$`).test(spec.id ?? ''))
-    out.push(`${at}.id: must be "<persona>.<card>" in kebab case`);
+  const cross = spec.scope === 'cross';
+  if (spec.scope !== undefined && !cross) out.push(`${at}.scope: only "cross"`);
+  if (!new RegExp(`^${cross ? 'cross' : spec.persona}\\.[a-z][a-z0-9-]*$`).test(spec.id ?? ''))
+    out.push(`${at}.id: must be "${cross ? 'cross' : '<persona>'}.<card>" in kebab case`);
   for (const k of ['title', 'question', 'emptyText'] as const) {
     const v = spec[k];
     if (!text(v)) out.push(`${at}.${k}: missing`);
@@ -314,7 +316,8 @@ export function checkSpec(spec: AnyExecCardSpec, data?: unknown): string[] {
     for (const s of spec.sources)
       if (!SOURCE_CATEGORIES.includes(s)) out.push(`${at}.sources: "${String(s)}" is not a source category`);
   if (spec.privacy !== undefined && spec.privacy !== 'restricted') out.push(`${at}.privacy: only "restricted"`);
-  if (!Array.isArray(spec.takes) || spec.takes.length !== 4) return [...out, `${at}.takes: exactly four`];
+  if (!Array.isArray(spec.takes) || spec.takes.length !== (cross ? 1 : 4))
+    return [...out, `${at}.takes: exactly ${cross ? 'one (a cross-area card is built once)' : 'four'}`];
   const seen = new Set<string>();
   spec.takes.forEach((t, i) => {
     const ta = `${at}.takes[${i}]`;

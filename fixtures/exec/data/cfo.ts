@@ -1,7 +1,7 @@
 // Card data for the chief financial officer's five cards, for any day of the week. Nothing here is typed in by hand
 // per card: every figure comes from the world and the week through the selectors, so the deal value on this board is
 // the deal value on every board. This file is the worked example for the other personas (docs/exec-cards.md).
-import type { execCfo } from 'jody-kit/widgets';
+import type { execCfo } from 'jody-kit/exec';
 import { streamFor, walk } from '../../helpers';
 import {
   burnOn,

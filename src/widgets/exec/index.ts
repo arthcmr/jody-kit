@@ -9,6 +9,7 @@ export type {
   ExecCardSpec,
   ExecCardState,
   ExecSource,
+  ExecTakes,
   ExecUnit,
   ExecVariant,
   ExecView,
@@ -73,6 +74,7 @@ export { ExecHostProvider, useExecHost, type ExecHost } from './host';
 export { RankedRow, type RankedRowProps } from './parts/RankedRow';
 export { PromiseRow, promiseStatusLabel, type PromiseRowProps, type PromiseRowLabels } from './parts/PromiseRow';
 export { PersonPulseRow, type PersonPulseRowProps } from './parts/PersonPulseRow';
+export { SourceCard, type SourceCardProps } from './parts/SourceCard';
 export { ThumbGrid, type ThumbGridProps, type ThumbGridItem } from './parts/ThumbGrid';
 export {
   ProvenanceRow,
@@ -84,19 +86,29 @@ export {
 export {
   EXEC_CARDS,
   EXEC_CARDS_BY_PERSONA,
+  EXEC_CROSS_CARDS,
   execCard,
   execCardsOf,
+  execCrossCards,
   execCeo,
   execCfo,
   execCmo,
   execCpo,
   execCro,
+  execCross,
   execCto,
   execDesign,
   execPeople,
 } from './cards';
 
-export { EXEC_KIND_SIZE, MAX_H as EXEC_MAX_H, execViewSize, type ExecViewSizeOptions } from './size';
+export {
+  EXEC_KIND_SIZE,
+  EXEC_SOURCE_W,
+  MAX_H as EXEC_MAX_H,
+  execSourceSize,
+  execViewSize,
+  type ExecViewSizeOptions,
+} from './size';
 export {
   execCardSize,
   execKindOf,
@@ -104,5 +116,6 @@ export {
   execWidgets,
   type ExecItem,
   type ExecItemData,
+  type ExecSourceItem,
   type ExecWidgetDef,
 } from './widgets';

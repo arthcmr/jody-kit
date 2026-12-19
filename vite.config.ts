@@ -29,12 +29,14 @@ export const ENTRIES: Record<string, string> = {
   'board/full': 'src/board/full/index.ts',
   items: 'src/items/index.ts',
   widgets: 'src/widgets/index.ts',
+  exec: 'src/exec/index.ts',
   'media/model': 'src/media/model/index.ts',
   agent: 'src/agent/index.ts',
   surfaces: 'src/surfaces/index.ts',
   devtools: 'src/devtools/index.ts',
   tokens: 'src/tokens/index.ts',
   fixtures: 'fixtures/index.ts',
+  'fixtures/exec': 'fixtures/exec/index.ts',
 };
 
 const root = import.meta.dirname;

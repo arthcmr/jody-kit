@@ -7,7 +7,8 @@ import { ExecHostProvider, type ExecHost } from './host';
 import { count } from './format';
 import type { AnyExecCardSpec, ExecView } from './types';
 import { EXEC_KIND_SIZE } from './size';
-import { execWidget, execWidgets, type ExecItem, type ExecItemData } from './widgets';
+import { execCardSize, execWidget, execWidgets, type ExecItem, type ExecItemData } from './widgets';
+import { EXEC_CARDS } from './cards';
 
 const NOW = Date.UTC(2026, 0, 15, 17, 41);
 const item = (data: Partial<ExecItemData> = {}): ExecItem => ({
@@ -65,7 +66,8 @@ describe('the exec board item', () => {
 
   it('creates the first registered card at the size of its first variant, and samples it', () => {
     const made = execWidget.create!({ x: 10, y: 20 });
-    expect(made).toMatchObject({ x: 10, y: 20, w: EXEC_KIND_SIZE.stat.w, h: EXEC_KIND_SIZE.stat.h });
+    // whichever card the registry lists first (the persona workers add theirs), at its first variant's default size
+    expect(made).toMatchObject({ x: 10, y: 20, ...execCardSize(EXEC_CARDS[0]!.id) });
     expect(made.data).toMatchObject({ take: 0, display: 'a' });
     expect(execWidget.sample()).toEqual(made.data);
   });
@@ -177,5 +179,44 @@ describe('the exec board item', () => {
     entries[4]!.run();
     expect(update).toHaveBeenLastCalledWith({ display: 'b' }, { label: 'Change treatment' });
     expect(execWidget.menu!(mockApi(item({ card: 'nope' })))).toEqual([]);
+  });
+
+  it('shows a short visible caption after the title when the item has one (comparison boards)', () => {
+    draw(item({ caption: 'Take 1 · A', label: 'Runway, take 1, treatment A' }));
+    const el = screen.getByRole('region', { name: 'Runway, take 1, treatment A' });
+    expect(el.querySelector('[data-jk-part="count"]')).toHaveTextContent('Take 1 · A');
+  });
+
+  it('draws a source card for an item with `source` (JK-72): monogram tile, name, category, status, what it feeds', () => {
+    const it0 = item({
+      source: {
+        name: 'Mercury',
+        category: 'Bank',
+        monogram: 'Mc',
+        status: 'Mock',
+        feeds: ['Runway', 'Promise with impact'],
+      },
+    });
+    draw(it0);
+    const el = screen.getByRole('region', { name: 'Mercury, Bank, Mock' });
+    expect(el).toHaveAttribute('data-jk', 'exec-source');
+    expect(el.querySelector('[data-jk="connector-logo"]')).toHaveTextContent('Mc');
+    expect(el.querySelector('img')).toBeNull();
+    expect(el).toHaveTextContent('Feeds Runway, Promise with impact');
+    expect(el).toHaveTextContent('Mock');
+    expect(execWidget.menu!(mockApi(it0))).toEqual([]);
+    const caps = (execWidget.caps as (i: ExecItem) => Capabilities)(it0);
+    expect(caps.resize && caps.resize.min).toEqual({ w: 220, h: 120 });
+  });
+
+  it('draws a single-take card (cross-area) and offers its one take in the menu', () => {
+    const it0 = item({ card: 'cross.promise-impact' });
+    draw(it0);
+    expect(screen.getByRole('region', { name: /^Promise with impact: / })).toHaveAttribute(
+      'data-take',
+      'what-it-moves',
+    );
+    const entries = execWidget.menu!(mockApi(it0)) as Array<{ label: string }>;
+    expect(entries.map((e) => e.label)).toEqual(['1. What each promise moves', 'Show the other way (B)']);
   });
 });

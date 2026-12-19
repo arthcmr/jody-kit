@@ -22,7 +22,7 @@ export type {
   CalendarTone, PlanStepFixture, ChangelogEntryFixture, UpdateFixture, OrgMemberFixture, OnboardingRoleFixture,
 } from './generators';
 
-export * from './exec';
+// The executive cards' company, week and boards have their own subpath, jody-kit/fixtures/exec (JK-69).
 
 import { fx } from './seed';
 /** Generators from the default 'jody-kit' seed. For a different seed use `createSeed(seed)`. */

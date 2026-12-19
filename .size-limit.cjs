@@ -24,11 +24,13 @@ const BUDGETS = {
   './board/full': '246.8 kB',
   './items': '79 kB',
   './widgets': '102.2 kB',
+  './exec': '88.6 kB',
   './media/model': '2.4 kB',
   './agent': '8.2 kB',
   './surfaces': '23.8 kB',
   './devtools': '8.8 kB',
   './fixtures': '13.9 kB',
+  './fixtures/exec': '50.1 kB',
   './tokens': '6 kB',
 };
 const PEERS = ['react', 'react-dom', 'react/jsx-runtime', 'lucide-react', 'three', 'jody-kit'];

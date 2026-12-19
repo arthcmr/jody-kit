@@ -165,3 +165,16 @@ export function execViewSize(view: ExecView, opts: ExecViewSizeOptions = {}): { 
   const h = Math.ceil(contentHeight(view, w - SIDE) + chrome + 8);
   return { w, h: Math.min(MAX_H, Math.max(base.min.h, h)) };
 }
+
+/** Width of a source card on a board. */
+export const EXEC_SOURCE_W = 280;
+
+/**
+ * The size of a source card (`SourceCard`) that lists `feeds` card titles: its width and a height that fits the list
+ * at that width, so nothing is cut off.
+ */
+export function execSourceSize(feeds: readonly string[], width = EXEC_SOURCE_W): { w: number; h: number } {
+  const text = `Feeds ${feeds.length ? feeds.join(', ') : 'No card reads it yet.'}`;
+  const n = Math.max(1, Math.ceil((text.length * CHAR) / Math.max(60, width - SIDE)));
+  return { w: width, h: Math.ceil(HEADER + 6 + n * 18 + BODY_PAD + 8) };
+}

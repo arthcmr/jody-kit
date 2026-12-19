@@ -171,11 +171,13 @@ Measured on Dec 18, 2026 (PT) with `npm run size` after `npm run build`: gzip of
 | `jody-kit/board/full` | 224.30 | 246.8 kB |
 | `jody-kit/items` | 71.73 | 79 kB |
 | `jody-kit/widgets` | 92.86 | 102.2 kB |
+| `jody-kit/exec` | 80.67 | 88.6 kB |
 | `jody-kit/media/model` | 2.15 | 2.4 kB |
 | `jody-kit/agent` | 7.38 | 8.2 kB |
 | `jody-kit/surfaces` | 21.63 | 23.8 kB |
 | `jody-kit/devtools` | 7.98 | 8.8 kB |
 | `jody-kit/fixtures` | 12.61 | 13.9 kB |
+| `jody-kit/fixtures/exec` | 45.45 | 50.1 kB |
 | `jody-kit/tokens` | 5.41 | 6 kB |
 | `jody-kit/board/boot (paint path)` | 1.06 | 1.2 kB |
 
@@ -187,3 +189,4 @@ What the numbers say:
 - **`board/full`** (224 kB) is everything: it is the lazy chunk, never the boot path. In the jody-stack consumer it is a separate dynamic chunk.
 - **jody-stack consumer, boot headroom:** the app's boot + first render is 106.0 KB against the 120 KB gate, so the kit may add about 14.0 KB. `npm run test:consumers` builds a jody-app-shaped app (boot entry calling `paintBoot`, `Button` and `applyTheme` on first render) and counts only jody-kit's own code in the initial chunks (a build plugin minifies and gzips each kit module): **1.1 kB** in the boot entry and **2.2 kB** in boot + first render, so it passes with room to spare. That figure is the kit's contribution, not the consumer's total (which is mostly React).
 - **Sync to jody-app 12424b6 (Dec 18, 2026 PT):** two budgets were raised to the new measured size plus 10%. `board` went from 56.83 to 65.15 kB (drag and wheel modes, pan inertia, edge pan, dock hits and presses, section drop-in, the step slot layer) and `widgets` from 83.65 to 92.86 kB (timer and music cards with their bodies, the Slack thread, inbox account tabs). The other rows keep their first measurements; every other subpath is still under its budget.
+- **Executive cards, own subpaths (Dec 19, 2026 PT, JK-69):** the phase 3 foundation put the cards in `widgets`, `board/full` and `fixtures`, which broke all three budgets (115.98, 263.6 and 24.95 kB). With the cards in `jody-kit/exec` and `jody-kit/fixtures/exec` and the `exec` type out of the default registry (JK-70), the three are back under their unchanged budgets: `widgets` 96.64, `board/full` 245.27, `fixtures` 12.61 kB. The two new rows are measured with all 34 persona cards and the cross-area card registered (some persona files were still being finished), plus 10%. `board/full` has 1.5 kB of headroom left.

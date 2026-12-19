@@ -13,7 +13,8 @@ Rules every unit of work in jody-kit follows. Read this first, then the plan doc
 
 - Touch only the files and folders your task lists. Never edit `package.json`, lockfiles, root configs, `tailwind-preset.cjs`, or another module's files. If you need a dependency or a change in a shared file, say so in your final report and work around it.
 - Do not start servers on 6206, 6207, 6210 or 6211. A shared Storybook dev server may already be running on 6206 and a playground on 6210; use them.
-- Do not spawn subagents. Do not run `git commit`.
+- Use Opus and Sonnet subagents wherever possible to save tokens. Delegate read-only work (diffing the app, file mapping, inventory, dependency checks) and high-volume pattern work (stories, tests, fixtures, docs) to the faster, cheaper subagents, and keep the strongest model for architecture decisions, changes to shared primitives and the board layer, and the final review.
+- Do not run `git commit`.
 
 ## Stack (pinned)
 

@@ -44,15 +44,7 @@ export const RZ: Record<'both' | 'out' | 'in', Record<string, GlyphSpec>> = {
   },
 };
 
-/** The rotate glyph per quadrant of the pointer around the card's middle. */
-export const ROTATE: Record<'nw' | 'ne' | 'sw' | 'se', CursorGlyphName> = {
-  nw: 'rotateNw',
-  ne: 'rotateNe',
-  sw: 'rotateSw',
-  se: 'rotateSe',
-};
-
-/** Glyph colour group (engine GROUP): text cursors, the base set, resize and rotate arrows. */
+/** Glyph colour group (engine GROUP): text cursors, the base set, resize arrows. */
 export type GlyphGroup = 'text' | 'base' | 'arrow';
 export function groupOf(name: CursorGlyphName): GlyphGroup {
   if (name.startsWith('text')) return 'text';
@@ -192,10 +184,6 @@ export const FALLBACK: Partial<Record<CursorGlyphName, string>> = {
   text1: 'text',
   text2: 'text',
   text3: 'text',
-  rotateNw: 'alias',
-  rotateNe: 'alias',
-  rotateSw: 'alias',
-  rotateSe: 'alias',
 };
 
 export interface CursorCache {

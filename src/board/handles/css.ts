@@ -47,7 +47,6 @@ export const LAYER_CSS = `
 .jk-handles-hl.jk-on{opacity:1;transform:none}
 .jk-handles-corners{opacity:0;transition:none}
 .jk-handles-corners[data-on]{opacity:1;transition:opacity .15s}
-.jk-handles-zone{fill:color-mix(in srgb,var(--look-glow-col) 30%,transparent)}
 .jk-handles-icon,.jk-handles-html svg{fill:none;stroke:white;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .jk-handles-target{fill:transparent;stroke:none}
 .jk-handles-html{position:absolute;inset:0;pointer-events:none}

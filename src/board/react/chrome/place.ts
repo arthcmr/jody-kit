@@ -53,14 +53,3 @@ export function unionBox(boxes: readonly (Box | null | undefined)[]): Box | null
   }
   return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
-
-/** A box rotated by `deg` about its middle, as the axis-aligned box around it. */
-export function rotatedBounds(b: Box & { rot?: number }): Box {
-  const r = ((b.rot ?? 0) * Math.PI) / 180;
-  if (!r) return { x: b.x, y: b.y, w: b.w, h: b.h };
-  const c = Math.abs(Math.cos(r));
-  const s = Math.abs(Math.sin(r));
-  const w = b.w * c + b.h * s;
-  const h = b.w * s + b.h * c;
-  return { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h };
-}

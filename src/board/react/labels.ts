@@ -23,7 +23,6 @@ export interface BoardLabels {
   // transaction labels (undo UI)
   move: string;
   resize: string;
-  rotate: string;
   linkCards: string;
   unlinkCards: string;
   dock: string;
@@ -59,7 +58,6 @@ export const DEFAULT_LABELS: BoardLabels = {
   remove: 'Remove',
   move: 'Move',
   resize: 'Resize',
-  rotate: 'Rotate',
   linkCards: 'Link cards',
   unlinkCards: 'Unlink cards',
   dock: 'Dock',

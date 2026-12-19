@@ -1,15 +1,15 @@
 // The resize solver from jody-app cursors/engine.js `dragMove` (lines ~1825-2040), as pure functions.
 //
 // Per move (engine.js order):
-//   1. pointer delta rotated into the card's own frame, divided by the zoom;
+//   1. pointer delta divided by the zoom;
 //   2. aspect kept (caps.aspect 'keep', or Shift on a corner) through one scale factor, clamped to the minimum and to
 //      the maximum (caps.max, else 20000 / longest side); otherwise each moving edge clamped to the minimum;
 //   3. Option resizes from the centre (both sides move, x2), never on linked cards;
-//   4. the alignment snapper (not on a turned card or from the centre; Cmd turns it off);
+//   4. the alignment snapper (not from the centre; Cmd turns it off);
 //   5. `contain`: a container stops at what is inside it;
-//   6. stops: moving edges stop at the safe distance from other cards (not turned, not from the centre, not Cmd);
+//   6. stops: moving edges stop at the safe distance from other cards (not from the centre, not Cmd);
 //   7. several selected cards: the first to reach a card stops them all (`multiResize`);
-//   8. the opposite edge stays put in the card's turned frame: the centre is recomputed through the rotation;
+//   8. the opposite edge stays put (nothing rotates: owner decision C1, jody-app D-94);
 //   9. rounding; a folded card keeps its height; `sized.h` marks a height set by hand.
 //
 // What the original read implicitly, and what these take instead:
@@ -30,7 +30,6 @@ import { stopResize, type StopBox } from '../assist/stops';
 import { groupItems, markH, type BoardModel } from '../splits/model';
 import { groupPatches, groupSnapshot } from '../splits/splits';
 
-const DEG = Math.PI / 180;
 /** A resize handle zone: a side or a corner. */
 export type ResizeZone = Exclude<Zone, 'body'>;
 /** Largest scale for an aspect-kept resize without `caps.max`: the longest side up to 20000 (engine.js). */
@@ -66,8 +65,8 @@ export interface ResizeInput {
   /** The item as at gesture start. */
   item: Item;
   zone: ResizeZone;
-  /** Box (and rotation) at gesture start. Default: the item's shown box and rot. */
-  start?: Box & { rot?: number };
+  /** Box at gesture start. Default: the item's shown box. */
+  start?: Box;
   /** Pointer delta since the press, screen px. */
   delta: Point;
   /** Camera scale at gesture start. Default 1. */
@@ -82,10 +81,10 @@ export interface ResizeInput {
 }
 
 /** The new box, and the `sized` marks to write. */
-export type ResizeResult = Box & { rot?: number; sized?: Item['sized'] };
+export type ResizeResult = Box & { sized?: Item['sized'] };
 
 interface Solved {
-  k: Box & { rot: number };
+  k: Box;
   z: string;
   w: number;
   h: number;
@@ -93,8 +92,6 @@ interface Solved {
   fromC: boolean;
   folded: boolean;
   free: boolean;
-  co: number;
-  si: number;
 }
 
 /** Zone letters allowed by `caps.sides`. */
@@ -121,15 +118,12 @@ export function containBox(children: readonly Box[], pad = CONTAIN_PAD): Contain
 function solveSize(input: ResizeInput): Solved {
   const { item, caps } = input;
   const mods = input.modifiers ?? {};
-  const s0 = input.start ?? { ...boxOf(item), rot: item.rot ?? 0 };
-  const k = { x: s0.x, y: s0.y, w: s0.w, h: s0.h, rot: s0.rot ?? 0 };
+  const s0 = input.start ?? boxOf(item);
+  const k = { x: s0.x, y: s0.y, w: s0.w, h: s0.h };
   const z = allowedZone(input.zone, caps);
-  const th = k.rot * DEG;
-  const co = Math.cos(th);
-  const si = Math.sin(th);
   const zoom = input.zoom || 1;
-  const ux = (input.delta.x * co + input.delta.y * si) / zoom;
-  const uy = (-input.delta.x * si + input.delta.y * co) / zoom;
+  const ux = input.delta.x / zoom;
+  const uy = input.delta.y / zoom;
   const m: Size = caps.min;
   const folded = !!item.fold;
   const corner = z.length === 2;
@@ -156,8 +150,8 @@ function solveSize(input: ResizeInput): Solved {
     if (z.includes('s')) h = Math.min(mh, Math.max(m.h, k.h + am * uy));
     if (z.includes('n')) h = Math.min(mh, Math.max(m.h, k.h - am * uy));
   }
-  // guides: a moving edge locks onto nearby edges (not on a turned card or from the centre)
-  if (input.snapper && !k.rot && !fromC) {
+  // guides: a moving edge locks onto nearby edges (not from the centre)
+  if (input.snapper && !fromC) {
     const sides = {
       x: z.includes('e') ? ('right' as const) : z.includes('w') ? ('left' as const) : null,
       y: folded ? null : z.includes('s') ? ('bottom' as const) : z.includes('n') ? ('top' as const) : null,
@@ -180,23 +174,23 @@ function solveSize(input: ResizeInput): Solved {
     }
   }
   const cn = input.contain;
-  if (cn && !k.rot) {
+  if (cn) {
     if (z.includes('e')) w = Math.max(w, Math.min(k.w, cn.x1 - k.x));
     if (z.includes('w')) w = Math.max(w, Math.min(k.w, k.x + k.w - cn.x0));
     if (z.includes('s')) h = Math.max(h, Math.min(k.h, cn.y1 - k.y));
     if (z.includes('n')) h = Math.max(h, Math.min(k.h, k.y + k.h - cn.y0));
   }
-  if (input.stops && !k.rot && !fromC && !free) ({ w, h } = stopResize(input.stops, k, z as Zone, w, h, keep));
-  return { k, z, w, h, keep, fromC, folded, free, co, si };
+  if (input.stops && !fromC && !free) ({ w, h } = stopResize(input.stops, k, z as Zone, w, h, keep));
+  return { k, z, w, h, keep, fromC, folded, free };
 }
 
 function place(s: Solved, w: number, h: number, input: ResizeInput): ResizeResult {
-  const { k, z, fromC, co, si } = s;
-  // the opposite edge stays put, in the card's own turned frame
+  const { k, z, fromC } = s;
+  // the opposite edge stays put
   const sx = fromC ? 0 : z.includes('e') ? (w - k.w) / 2 : z.includes('w') ? -(w - k.w) / 2 : 0;
   const sy = fromC ? 0 : z.includes('s') ? (h - k.h) / 2 : z.includes('n') ? -(h - k.h) / 2 : 0;
-  const cx = k.x + k.w / 2 + sx * co - sy * si;
-  const cy = k.y + k.h / 2 + sx * si + sy * co;
+  const cx = k.x + k.w / 2 + sx;
+  const cy = k.y + k.h / 2 + sy;
   // a folded card keeps its stored height (the engine wrote no `h` for it)
   const out: ResizeResult = {
     x: Math.round(cx - w / 2),
@@ -204,7 +198,6 @@ function place(s: Solved, w: number, h: number, input: ResizeInput): ResizeResul
     w: Math.round(w),
     h: s.folded ? input.item.h : Math.round(h),
   };
-  if (k.rot) out.rot = k.rot;
   if (input.caps.autoHeight && !s.folded && out.h !== Math.round(k.h))
     out.sized = { ...(input.item.sized || {}), h: true };
   return out;
@@ -216,7 +209,7 @@ export function resizeStep(input: ResizeInput): ResizeResult {
   return place(s, s.w, s.h, input);
 }
 
-/** Another selected item that takes the same change in size. Leave out turned, linked and zone items. */
+/** Another selected item that takes the same change in size. Leave out linked and zone items. */
 export interface MultiMember {
   item: Item;
   min: Size;
@@ -226,14 +219,14 @@ export interface MultiMember {
 
 /**
  * Resize several selected items: the lead is solved as `resizeStep`, the first item to reach another card stops them
- * all (unless turned, from the centre or Cmd), and every other item takes the same change in width and height from
+ * all (unless from the centre or Cmd), and every other item takes the same change in width and height from
  * the same side (Option: centre). Returns patches for the lead and the others.
  */
 export function multiResize(input: ResizeInput, others: readonly MultiMember[]): PatchMap {
   const s = solveSize(input);
   let { w, h } = s;
   const { k, z, fromC, free } = s;
-  if (others.length && !k.rot && !fromC && !free) {
+  if (others.length && !fromC && !free) {
     for (const o of others) {
       if (!o.stops) continue;
       const ob = boxOf(o.item);

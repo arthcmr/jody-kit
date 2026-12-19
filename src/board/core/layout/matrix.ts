@@ -131,7 +131,7 @@ export const matrixDropLabel = (key: ZoneKey): string =>
 /** Moves a card into a zone: snaps to the first free slot, straightens, records `data.q` (planOps.js:55-66). */
 export function moveToZoneOps(m: MatrixBox, card: Item, key: ZoneKey, others: Box[]): Op[] {
   const p = freeSlot(m, key, others);
-  return [{ op: 'patch', id: card.id, set: { x: p.x, y: p.y, rot: 0 }, data: { q: key } }];
+  return [{ op: 'patch', id: card.id, set: { x: p.x, y: p.y }, data: { q: key } }];
 }
 
 /** The matrix drop target: the zone under the card lights up; on drop the card snaps into it. */

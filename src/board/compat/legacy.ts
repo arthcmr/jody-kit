@@ -1,5 +1,5 @@
-// The legacy codec (docs/04 section 5.3): jody-app's flat item records <-> the kit's Item. Pure and lossless:
-// toLegacyItem(fromLegacyItem(x)) deep-equals x for every jody-app item type.
+// The legacy codec (docs/04 section 5.3): jody-app's flat item records <-> the kit's Item. Pure and lossless except
+// for `rot`: toLegacyItem(fromLegacyItem(x)) deep-equals x without its `rot` for every jody-app item type.
 //
 // Relations become first-class fields:
 //   parent  <- stepOf + order (steps), inSet + setAt (Links members), archivedIn + archivedAt (archive), sticker
@@ -9,7 +9,8 @@
 //   fold    <- collapsed (widgets) or labFold (cards)
 //   tab     <- inTab (members), tabs + tab (hosts; their list stays in data, `fromLegacyBoard` fills member indices)
 //   sized   <- hSet, wSet (numbers stay in data too, as the set size)
-//   x y w h rot locked born by (user <-> you) as is
+//   x y w h locked born by (user <-> you) as is
+//   rot     is dropped: nothing rotates (owner decision C1, jody-app D-94); it is neither read nor written
 // Everything else, and any of the above whose value does not fit the kit field, stays in `data` under its own name.
 // What cannot be rebuilt from the kit fields (a missing w, which fold key, a cross side) is kept in `data.__compat`.
 
@@ -108,10 +109,7 @@ export function fromLegacyItem(x: LegacyItem, ctx: FromLegacyCtx = {}): Item {
       delete data[k];
     } else if (!(k in x)) absent(k);
   }
-  if (isNum(x.rot)) {
-    item.rot = x.rot;
-    delete data.rot;
-  }
+  delete data.rot; // C1: a stored rotation is ignored
   if (typeof x.locked === 'boolean') {
     item.locked = x.locked;
     delete data.locked;
@@ -247,7 +245,6 @@ export function toLegacyItem(item: Item, ctx: ToLegacyCtx = {}): LegacyItem {
     if (v === 0 && (absent.has(k) || k in rest)) continue; // keep what the record had (nothing, or a non-number)
     out[k] = v;
   }
-  if (item.rot !== undefined) out.rot = item.rot;
   if (item.locked !== undefined) out.locked = item.locked;
   if (item.born !== undefined) out.born = item.born;
   if (item.by !== undefined) out.by = item.by === 'you' && meta.by !== 'you' ? 'user' : item.by;

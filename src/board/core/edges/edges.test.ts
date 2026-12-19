@@ -94,7 +94,7 @@ describe('edgeGeom', () => {
 
 describe('ports', () => {
   const s = mk('s', 'sticky', 0, 0, 160, 112);
-  it('shows a port along e/w sides, clear of the corners, not on rotated cards', () => {
+  it('shows a port along e/w sides, clear of the corners', () => {
     expect(portAt(s, { x: 170, y: 56 }, 1)).toEqual({ id: 's', side: 'e', along: 0.5 });
     expect(portAt(s, { x: -10, y: 56 }, 1)).toMatchObject({ side: 'w' });
     expect(portAt(s, { x: 170, y: 10 }, 1)).toBeNull();
@@ -102,7 +102,6 @@ describe('ports', () => {
     expect(portAt(s, { x: 80, y: 120 }, 1)).toBeNull();
     expect(portAt(s, { x: 80, y: 120 }, 1, ['s'])).toMatchObject({ side: 's', along: 0.5 });
     expect(portAt(s, { x: 80, y: -10 }, 1, ['n'])).toMatchObject({ side: 'n' });
-    expect(portAt({ ...s, rot: 5 }, { x: 170, y: 56 }, 1)).toBeNull();
     expect(portAt(s, { x: 200, y: 56 }, 0.5)).toMatchObject({ side: 'e' });
   });
   it('places the dot outside the side and hides it at low zoom', () => {

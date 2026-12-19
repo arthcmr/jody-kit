@@ -9,7 +9,6 @@ import {
   multiResize,
   resizePatches,
   resizeStep,
-  rotateStep,
   type ResizeInput,
 } from './index';
 
@@ -129,35 +128,12 @@ describe('Option from the centre', () => {
   });
 });
 
-describe('rotated items', () => {
-  it('the delta is turned into the card frame and the opposite edge stays put', () => {
-    const r = card('r', 0, 0, 200, 100, { rot: 90 });
-    // turned 90deg: the card's own +x points down the screen
-    const out = resizeStep({ item: r, zone: 'e', delta: { x: 0, y: 40 }, caps });
-    expect(out.w).toBe(240);
-    expect(out.h).toBe(100);
-    expect(out.rot).toBe(90);
-    // the centre moves 20 down the screen; x stays
-    expect(out.x).toBe(-20);
-    expect(out.y).toBe(20);
-    // a pointer move across the turned edge does nothing
-    expect(resizeStep({ item: r, zone: 'e', delta: { x: 40, y: 0 }, caps }).w).toBe(200);
-  });
-  it('no snapper, contain or stops on a turned card', () => {
-    const r = card('r', 0, 0, 200, 100, { rot: 30 });
-    const snapper = { size: () => ({ dw: 50, dh: 0 }) };
-    const stops = [{ x: 210, y: 0, w: 10, h: 100, g: 0 }];
-    expect(
-      resizeStep({
-        item: r,
-        zone: 'e',
-        delta: { x: 0, y: 0 },
-        caps,
-        snapper,
-        stops,
-        contain: { x0: 0, y0: 0, x1: 500, y1: 500 },
-      }).w,
-    ).toBe(200);
+describe('a stored rot is ignored (nothing rotates, C1)', () => {
+  it('resizes in screen axes even when legacy data carried a rotation', () => {
+    const r = { ...card('r', 0, 0, 200, 100), rot: 90 } as ReturnType<typeof card>;
+    const out = resizeStep({ item: r, zone: 'e', delta: { x: 40, y: 0 }, caps });
+    expect(out).toEqual({ x: 0, y: 0, w: 240, h: 100 });
+    expect('rot' in out).toBe(false);
   });
 });
 
@@ -351,22 +327,6 @@ describe('groupResize', () => {
         { others: [{ item: card('b', 0, 0, 100, 100), min: caps.min }] },
       ).b,
     ).toEqual({ x: 0, w: 110 });
-  });
-});
-
-describe('rotateStep', () => {
-  const c = { x: 0, y: 0 };
-  it('turns by the pointer angle around the centre', () => {
-    expect(rotateStep({ rot: 0, center: c, from: { x: 100, y: 0 }, to: { x: 0, y: 100 } })).toBe(90);
-    expect(rotateStep({ rot: 10, center: c, from: { x: 100, y: 0 }, to: { x: 100, y: 10 } })).toBeCloseTo(15.7, 1);
-  });
-  it('Shift snaps to 15 degrees; wraps to [-180, 180)', () => {
-    expect(rotateStep({ rot: 0, center: c, from: { x: 100, y: 0 }, to: { x: 100, y: 40 }, shift: true })).toBe(15);
-    expect(
-      rotateStep({ rot: 0, center: c, from: { x: 100, y: 0 }, to: { x: 100, y: 40 }, shift: true, snapDeg: 45 }),
-    ).toBe(0);
-    expect(rotateStep({ rot: 170, center: c, from: { x: 100, y: 0 }, to: { x: 0, y: 100 } })).toBe(-100);
-    expect(rotateStep({ rot: 0, center: c, from: { x: 100, y: 0 }, to: { x: -100, y: 0 } })).toBe(-180);
   });
 });
 

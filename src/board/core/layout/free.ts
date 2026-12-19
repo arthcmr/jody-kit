@@ -251,7 +251,7 @@ export function archiveLayoutOps(
       n = 0;
     }
     const was = orig?.get(o.id) || o;
-    if (force.has(o.id) || was.x !== x || was.y !== y || was.rot) list.patch(o.id, { x, y, rot: 0 });
+    if (force.has(o.id) || was.x !== x || was.y !== y) list.patch(o.id, { x, y });
     x += w + ARCH.gap;
     widest = Math.max(widest, x - ARCH.gap - archive.x);
     row = Math.max(row, o.h || 120);

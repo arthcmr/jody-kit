@@ -1,0 +1,316 @@
+/* Slack thread look of the Slack card reply (D-102). Source: jody-app newtab/styles.css `.sk-*`.
+   Colours are the --sk-* custom properties below (light and dark, the app's values). The font is a token stack only:
+   the kit ships no font files, and an app that has Lato loads it under the name 'Jody Lato' (D-C3). */
+.jk-sk {
+  --sk-font: 'Jody Lato', Lato, 'Slack-Lato', 'Helvetica Neue', Helvetica, 'Segoe UI', Arial, sans-serif;
+  --sk-bg: #fff;
+  --sk-ink: #1d1c1d;
+  --sk-mute: rgba(29, 28, 29, 0.7);
+  --sk-faint: rgba(29, 28, 29, 0.5);
+  --sk-line: rgba(29, 28, 29, 0.13);
+  --sk-edge: rgba(29, 28, 29, 0.3);
+  --sk-edge-on: rgba(29, 28, 29, 0.5);
+  --sk-hov: rgba(29, 28, 29, 0.06);
+  --sk-green: #007a5a;
+  --sk-green-h: #148567;
+  --sk-on-green: #fff;
+  --sk-on-green-line: rgba(255, 255, 255, 0.3);
+  --sk-link: #1264a3;
+  --sk-at-bg: rgba(29, 155, 209, 0.1);
+  --sk-av-init: #4a154b;
+  --sk-on-av: #fff;
+  --sk-shadow: rgba(0, 0, 0, 0.08);
+  background: var(--sk-bg);
+  color: var(--sk-ink);
+  font-family: var(--sk-font);
+  font-size: 15px;
+  line-height: 1.46668;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: 6px;
+}
+:root[data-theme='dark'] .jk-sk,
+[data-theme='dark'] .jk-sk {
+  --sk-bg: #1a1d21;
+  --sk-ink: #d1d2d3;
+  --sk-mute: #ababad;
+  --sk-faint: rgba(209, 210, 211, 0.5);
+  --sk-line: rgba(209, 210, 211, 0.13);
+  --sk-edge: rgba(209, 210, 211, 0.3);
+  --sk-edge-on: rgba(209, 210, 211, 0.55);
+  --sk-hov: rgba(209, 210, 211, 0.08);
+  --sk-link: #1d9bd1;
+}
+.jk-sk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--sk-line);
+}
+.jk-sk-bar b {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.jk-sk-bar span {
+  font-size: 13px;
+  color: var(--sk-mute);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jk-sk-x {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--sk-mute);
+}
+.jk-sk-x:hover {
+  background: var(--sk-hov);
+  color: var(--sk-ink);
+}
+/* Put on board / Open in Slack stay reachable while the thread is open (owner decision A1). */
+.jk-sk-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px 0;
+}
+.jk-sk-msg {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 8px;
+  padding: 8px 20px 8px 16px;
+}
+.jk-sk-msg:hover {
+  background: color-mix(in srgb, var(--sk-ink) 4%, transparent);
+}
+.jk-sk-av {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--sk-hov);
+  margin-top: 2px;
+}
+.jk-sk-av-init {
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sk-on-av);
+  background: var(--sk-av-init);
+}
+.jk-sk-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1.38;
+}
+.jk-sk-head b {
+  font-size: 15px;
+  font-weight: 900;
+}
+.jk-sk-head time {
+  font-size: 12px;
+  color: var(--sk-mute);
+}
+.jk-sk-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.jk-sk-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 16px;
+  font-size: 13px;
+  color: var(--sk-mute);
+}
+.jk-sk-rule::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--sk-line);
+}
+.jk-sk-pad {
+  padding: 6px 16px 0;
+}
+.jk-sk-box {
+  border: 1px solid var(--sk-edge);
+  border-radius: 8px;
+  background: var(--sk-bg);
+  cursor: text;
+  transition: border-color 0.12s;
+}
+.jk-sk-box[data-on='true'] {
+  border-color: var(--sk-edge-on);
+  box-shadow: 0 1px 3px var(--sk-shadow);
+}
+.jk-sk-fmt,
+.jk-sk-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  color: var(--sk-mute);
+}
+.jk-sk-fmt {
+  opacity: 0.45;
+  transition: opacity 0.12s;
+}
+.jk-sk-box[data-on='true'] .jk-sk-fmt {
+  opacity: 1;
+}
+.jk-sk-fmt span,
+.jk-sk-tools > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+}
+.jk-sk-fmt i,
+.jk-sk-tools > i {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--sk-line);
+}
+.jk-sk-input {
+  display: block;
+  width: 100%;
+  min-height: 22px;
+  padding: 2px 12px 4px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--sk-ink);
+  font: inherit;
+  overflow-y: auto;
+}
+.jk-sk-input::placeholder {
+  color: var(--sk-faint);
+}
+.jk-sk-typing {
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+}
+.jk-sk-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 1.15em;
+  margin-left: 1px;
+  vertical-align: -0.2em;
+  background: var(--sk-ink);
+  animation: jk-sk-blink 1s steps(1) infinite;
+}
+@keyframes jk-sk-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.jk-sk-tools > .jk-sk-plus {
+  width: 24px;
+  height: 24px;
+  margin: 0 4px 0 2px;
+  border-radius: 999px;
+  background: var(--sk-hov);
+  color: var(--sk-ink);
+}
+.jk-sk-jody {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sk-mute);
+  white-space: nowrap;
+}
+.jk-sk-jody:hover:not(:disabled) {
+  background: var(--sk-hov);
+  color: var(--sk-ink);
+}
+.jk-sk-jody[data-busy='true'] svg {
+  animation: jk-spin 1.4s linear infinite;
+}
+.jk-sk-send {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  margin-left: 6px;
+  border-radius: 4px;
+  color: var(--sk-faint);
+}
+.jk-sk-send button,
+.jk-sk-send span {
+  display: grid;
+  place-items: center;
+  height: 28px;
+}
+.jk-sk-send button {
+  width: 32px;
+  border-radius: 4px 0 0 4px;
+}
+.jk-sk-send span {
+  width: 22px;
+  border-radius: 0 4px 4px 0;
+}
+.jk-sk-send i {
+  width: 1px;
+  height: 20px;
+  background: var(--sk-line);
+}
+.jk-sk-send[data-go='true'] {
+  background: var(--sk-green);
+  color: var(--sk-on-green);
+}
+.jk-sk-send[data-go='true'] i {
+  background: var(--sk-on-green-line);
+}
+.jk-sk-send[data-go='true'] button:hover {
+  background: var(--sk-green-h);
+}
+.jk-sk-hint {
+  min-height: 22px;
+  padding: 3px 2px 0;
+  font-size: 12px;
+  color: var(--sk-mute);
+}
+.jk-sk-hint b {
+  font-weight: 700;
+  color: var(--sk-ink);
+}
+.jk-sk-err {
+  margin: 0;
+  padding: 2px 2px 0;
+  font-size: 12.5px;
+  color: var(--sk-ink);
+}
+.jk-sk-at {
+  color: var(--sk-link);
+  background: var(--sk-at-bg);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+.jk-sk-link {
+  color: var(--sk-link);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-sk-caret {
+    animation: none;
+  }
+}
+:root[data-reduced-motion='true'] .jk-sk-caret {
+  animation: none;
+}

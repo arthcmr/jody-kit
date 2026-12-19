@@ -83,9 +83,9 @@ export interface Internals {
   childrenOf(id: string): Item[];
   dropCtx(target: Item): DropCtx;
   /** Stored box (tab members take their host's place; folded items their fold height). */
-  restBox(id: string): (Box & { rot?: number }) | null;
+  restBox(id: string): Box | null;
   /** Previewed boxes during a gesture. */
-  transient: Map<string, Box & { rot?: number }>;
+  transient: Map<string, Box>;
   canvasOrder(): readonly string[];
   zOf(id: string): number;
   isZone(item: Item): boolean;
@@ -174,7 +174,7 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
   const renderLs = new Set<() => void>();
   const els = new Map<string, HTMLElement>();
   const radii = new Map<string, number>();
-  const transient = new Map<string, Box & { rot?: number }>();
+  const transient = new Map<string, Box>();
   let root: HTMLElement | null = null;
   let overlays = 0;
   let committing = false;
@@ -241,13 +241,13 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
     return f ? f.height : null;
   };
 
-  const restBox = (id: string): (Box & { rot?: number }) | null => {
+  const restBox = (id: string): Box | null => {
     const it = item(id);
     if (!it) return null;
     const host = it.tab && it.tab.host !== it.id ? item(it.tab.host) : undefined;
     const b = host ?? it;
     const fh = foldH(b);
-    return { x: b.x, y: b.y, w: b.w, h: fh ?? b.h, ...(b.rot ? { rot: b.rot } : {}) };
+    return { x: b.x, y: b.y, w: b.w, h: fh ?? b.h };
   };
 
   const canvasOrder = (): string[] => {
@@ -279,11 +279,7 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
     const idx = createSpatialIndex();
     for (const id of canvasOrder()) {
       const b = restBox(id);
-      if (!b) continue;
-      if (b.rot) {
-        const r = Math.hypot(b.w, b.h) / 2;
-        idx.insert(id, { x: b.x + b.w / 2 - r, y: b.y + b.h / 2 - r, w: 2 * r, h: 2 * r });
-      } else idx.insert(id, b);
+      if (b) idx.insert(id, b);
     }
     c.index = idx;
     return idx;
@@ -407,7 +403,7 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
   };
 
   const selectionBox = (ids: readonly string[]): Box | null => {
-    const bs = ids.map((id) => restBox(id)).filter((b): b is Box & { rot?: number } => !!b);
+    const bs = ids.map((id) => restBox(id)).filter((b): b is Box => !!b);
     if (!bs.length) return null;
     const x = Math.min(...bs.map((b) => b.x));
     const y = Math.min(...bs.map((b) => b.y));
@@ -448,16 +444,13 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
     const s = o.settings;
     const touch = !!opt.touch;
     const hs = touch
-      ? { edgeOut: 22, edgeIn: 22, cornerZone: 44, rotStart: 0, rotRing: 0 }
+      ? { edgeOut: 22, edgeIn: 22, cornerZone: 44 }
       : {
           edgeOut: s.edgeOut,
           edgeIn: s.edgeIn,
           cornerZone: s.cornerZone,
           cornerOut: Number(s.look.cout ?? s.edgeOut),
           cornerIn: Number(s.look.cinn ?? s.edgeIn),
-          rotStart: Number(s.look.rotStart ?? 16),
-          rotRing: Number(s.look.rotr ?? 18),
-          rotSpread: Number(s.look.rotSpread ?? 90),
         };
     const reach = hitReach(hs, c.z);
     const ids = spatial().query({ x: w.x - reach, y: w.y - reach, w: 2 * reach, h: 2 * reach });
@@ -473,9 +466,7 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
       cands.push({
         id,
         box: { x: b.x, y: b.y, w: b.w, h: b.h },
-        rot: b.rot,
         sides: resizable && cp.resize ? (cp.resize.sides ?? 'all') : false,
-        rotate: !!cp.rotate && !o.readOnly && !touch,
         zone: !!cp.zone,
         header: Number(s.look.zoneHeader ?? ZONE_HEADER),
         selected: sel.has(id),
@@ -488,7 +479,7 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
     if (h.kind === 'seam') return h;
     // a port spot owns the middle of its side: no resize edge there (the dot pulls an arrow); inside the box the
     // card is still grabbed, outside it the dot takes the press (EdgesLayer stops it before the session)
-    if (!touch && internals.portsOn > 0 && h.zone.length === 1 && h.zone !== 'rotate' && h.zone !== 'body') {
+    if (!touch && internals.portsOn > 0 && h.zone.length === 1 && h.zone !== 'body') {
       const spot = portSpotAt(w);
       if (spot && spot.id === h.id && spot.side === h.zone) {
         const b = rt.boxOf(h.id);

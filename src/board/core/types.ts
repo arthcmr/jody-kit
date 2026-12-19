@@ -84,8 +84,6 @@ export interface Item<D = Record<string, unknown>> {
   y: number;
   w: number;
   h: number;
-  /** Rotation in degrees. */
-  rot?: number;
   parent?: ParentRef;
   glue?: GlueRef;
   dock?: DockRef;
@@ -221,16 +219,18 @@ export interface ResizeCap {
   autoHeight?: boolean;
   /** Live re-layout of children while resizing (frames, Links). */
   reflow?(item: Item, next: Box, ctx: DropCtx): Op[];
+  /** Edges that offer no resize handle; their corners still resize. */
+  noEdges?: Side[];
 }
 
 export interface Capabilities {
   move?: boolean | { handle?: 'any' | 'header' };
   resize?: false | ResizeCap;
-  rotate?: false | { snapDeg: number };
   /** Link and group with other cards, and ungroup. */
   link?: false | { axes: Axis[]; cross?: boolean };
   fold?: false | { height: number; look: 'bar' | 'header' };
-  dock?: false | { width: number; view?: string };
+  /** Width when docked. Omitted: the card's own width, clamped to DOCK.autoMinW..DOCK.autoMaxW. */
+  dock?: false | { width?: number; view?: string };
   tabs?: false | { max: number };
   /** Background container: pointer-through body, never lifted above cards. */
   zone?: boolean;
@@ -239,9 +239,16 @@ export interface Capabilities {
   ports?: false | { sides: Side[] };
   /** Corner radius in px, or a CSS variable name. Default reads the element's computed radius. */
   corner?: { radius: number | string };
+  /**
+   * Which corner-handle set the overlay draws, and the camera zoom (in percent, like `minz`) below which sizing handles
+   * are hidden.
+   */
+  handles?: { set?: 'card' | 'fold' | 'sticky' | 'section'; minZoom?: number };
+  /** A zone that keeps the safe distance from cards and other zones when moved; it never links or breaks through. */
+  solid?: boolean;
 }
 
-export type CapName = Exclude<keyof Capabilities, 'corner' | 'zone'>;
+export type CapName = Exclude<keyof Capabilities, 'corner' | 'zone' | 'handles' | 'solid'>;
 
 /** A menu entry contributed by a widget or a capability. */
 export interface MenuEntry {
@@ -347,8 +354,6 @@ export interface InteractionSettings {
   settle: number;
   /** Neighbors part animation, ms (220). */
   part: number;
-  /** Rotation snap with Shift, degrees (15). */
-  rotateSnap: number;
   /** Zoom limits as scales, and the scale shown as 100%. */
   minZoom: number;
   maxZoom: number;
@@ -373,9 +378,9 @@ export interface InteractionSettings {
 
 /** Transient frame emitted during a gesture (nothing is written to the store until release). */
 export interface GestureFrame {
-  kind: 'move' | 'resize' | 'rotate' | 'split' | 'band';
+  kind: 'move' | 'resize' | 'split' | 'band';
   /** Item boxes as currently previewed. */
-  boxes: Record<string, Box & { rot?: number }>;
+  boxes: Record<string, Box>;
   intent: Intent | null;
 }
 

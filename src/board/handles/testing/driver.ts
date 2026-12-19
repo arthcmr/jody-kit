@@ -12,7 +12,7 @@ export interface FakeDriverOptions {
   onCommit?(kind: 'move' | 'resize', boxes: Record<string, Box>): void;
 }
 
-const isSideOrCorner = (z: string): z is Side | Corner => z !== 'body' && z !== 'rotate';
+const isSideOrCorner = (z: string): z is Side | Corner => z !== 'body';
 
 /** Resizes `b` by a world delta from `zone`, keeping `min`. */
 export function resizeBox(b: Box, zone: Side | Corner, dx: number, dy: number, min = { w: 40, h: 40 }): Box {
@@ -81,7 +81,7 @@ export function driveFakeRuntime(rt: FakeRuntime, root: HTMLElement, opts: FakeD
       else if (!selection.includes(it.id)) selection = ids;
     }
     const zone = hit.kind === 'item' || hit.kind === 'dock' ? hit.zone : null;
-    const phase = hit.kind === 'seam' ? 'split' : zone === 'body' ? 'press' : zone === 'rotate' ? 'rotate' : 'resize';
+    const phase = hit.kind === 'seam' ? 'split' : zone === 'body' ? 'press' : 'resize';
     carried = it && zone === 'body' && !(e.metaKey || e.ctrlKey) ? groupIds(it.id) : it ? [it.id] : [];
     rt.setState({ selection, pressed: hit, hover: hit, phase, pointer: p, touch, modifiers: mods(e), held: 0 });
   }

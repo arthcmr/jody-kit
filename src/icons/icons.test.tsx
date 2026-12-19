@@ -62,8 +62,9 @@ describe('primitives', () => {
 });
 
 describe('cursor glyphs', () => {
-  it('ports all 22 glyphs', () => {
-    expect(CURSOR_GLYPH_NAMES).toHaveLength(22);
+  it('ports all 18 glyphs (no rotate cursors: nothing rotates)', () => {
+    expect(CURSOR_GLYPH_NAMES).toHaveLength(18);
+    expect(CURSOR_GLYPH_NAMES.some((n) => n.startsWith('rotate'))).toBe(false);
     expect(Object.keys(CURSOR_GLYPHS)).toEqual(CURSOR_GLYPH_NAMES);
   });
 
@@ -72,10 +73,11 @@ describe('cursor glyphs', () => {
     expect(container.querySelectorAll('path')).toHaveLength(CURSOR_GLYPHS[name].p.length);
   });
 
-  it('scales rotate cursors by their sc and honors ink and paper', () => {
-    const { container } = render(<CursorGlyph name="rotateNw" ink="blue" paper="yellow" />);
+  it('scales by `scale` and honors ink and paper', () => {
+    const { container } = render(<CursorGlyph name="arrow" scale={2} ink="blue" paper="yellow" />);
     const svg = container.querySelector('svg')!;
-    expect(svg).toHaveAttribute('width', String(+(13 * 2.425).toFixed(2)));
+    const w = +CURSOR_GLYPHS.arrow.vb.split(' ')[2]!;
+    expect(svg).toHaveAttribute('width', String(+(w * 2).toFixed(2)));
     const fills = [...container.querySelectorAll('path')].map((p) => p.getAttribute('fill'));
     expect(fills).toContain('blue');
     expect(fills).toContain('yellow');

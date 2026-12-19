@@ -79,13 +79,63 @@ export const StatesDark: Story = {
   globals: { theme: 'dark' },
 };
 
+const slow = (text: string) => async (_r: unknown, _c: string, ctx: { onText: (t: string) => void }) => {
+  const words = text.split(' ');
+  let acc = '';
+  for (const w of words) {
+    acc = acc ? `${acc} ${w}` : w;
+    ctx.onText(acc);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+};
+const openThread = async (canvasElement: HTMLElement, i = 0) => {
+  const c = within(canvasElement);
+  await userEvent.click(c.getAllByRole('button', { name: 'Reply' })[i]!);
+  return c;
+};
+
+export const ThreadOpen: Story = {
+  play: async ({ canvasElement }) => {
+    const c = await openThread(canvasElement);
+    await expect(c.getByText('Thread')).toBeInTheDocument();
+    await expect(c.getByRole('button', { name: 'Put on board' })).toBeInTheDocument();
+  },
+};
+export const ThreadOpenDark: Story = { ...ThreadOpen, globals: { theme: 'dark' } };
+export const ThreadDirectMessage: Story = {
+  play: async ({ canvasElement }) => {
+    const c = await openThread(canvasElement, 3);
+    await expect(c.getByPlaceholderText(/^Message /)).toBeInTheDocument();
+  },
+};
+export const Drafting: Story = {
+  args: {
+    onDraft: slow('Thanks for flagging this. I will read it this afternoon and answer by five.') as never,
+  },
+  play: async ({ canvasElement }) => {
+    const c = await openThread(canvasElement);
+    await userEvent.click(c.getByRole('button', { name: 'Jody, draft a reply' }));
+    await expect(c.getByText('is typing…')).toBeInTheDocument();
+  },
+};
+export const Sent: Story = {
+  args: { onSend: fn(async () => {}) },
+  play: async ({ canvasElement, args }) => {
+    const c = await openThread(canvasElement);
+    await userEvent.type(c.getByLabelText(/^Reply to /), 'On it, @team');
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onSend).toHaveBeenCalled();
+    await expect(await c.findByText('1 reply')).toBeInTheDocument();
+  },
+};
 export const ReplyFlow: Story = {
   play: async ({ canvasElement, args }) => {
-    const c = within(canvasElement);
-    await userEvent.click(c.getAllByRole('button', { name: 'Reply' })[0]!);
-    await userEvent.click(c.getByRole('button', { name: 'Jody, draft it' }));
-    await expect(await c.findByDisplayValue('Thanks, I will look at this today.')).toBeInTheDocument();
-    await userEvent.click(c.getByRole('button', { name: 'Send' }));
+    const c = await openThread(canvasElement);
+    await userEvent.click(c.getByRole('button', { name: 'Jody, draft a reply' }));
+    await expect(
+      await c.findByDisplayValue('Thanks, I will look at this today.', undefined, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    await userEvent.click(c.getByRole('button', { name: 'Send now' }));
     await expect(args.onSend).toHaveBeenCalled();
   },
 };

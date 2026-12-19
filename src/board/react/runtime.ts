@@ -28,15 +28,14 @@ export type Tool = 'select' | 'pan' | 'draw' | 'sticky' | 'section' | 'text';
 
 /** What the pointer is over. */
 export type Hit =
-  | { kind: 'item'; id: string; zone: Side | Corner | 'body' | 'rotate'; corner?: Corner }
+  | { kind: 'item'; id: string; zone: Side | Corner | 'body'; corner?: Corner }
   /** The seam between two linked cards, or a template line (resizes both neighbors). */
   | { kind: 'seam'; group: string; a: string; b: string; axis: 'row' | 'col'; rect: Box }
   /** A docked window (screen space). */
   | { kind: 'dock'; id: string; zone: Side | Corner | 'body' }
   | { kind: 'port'; id: string; side: Side };
 
-export type Phase =
-  'idle' | 'hover' | 'press' | 'drag' | 'resize' | 'rotate' | 'split' | 'band' | 'pan' | 'wire' | 'draw';
+export type Phase = 'idle' | 'hover' | 'press' | 'drag' | 'resize' | 'split' | 'band' | 'pan' | 'wire' | 'draw';
 
 export interface Modifiers {
   shift: boolean;
@@ -57,15 +56,15 @@ export interface GuideLineView {
 export interface SessionState {
   /**
    * 'hover' while idle with something under the pointer; 'press' from pointer down on an item or seam until the drag,
-   * resize, rotate or split starts (or the click ends); then the gesture's phase; 'idle' again after release or cancel.
+   * resize or split starts (or the click ends); then the gesture's phase; 'idle' again after release or cancel.
    */
   phase: Phase;
   tool: Tool;
   hover: Hit | null;
   /**
    * What the gesture started on. Set on pointer down: the body hit (`zone: 'body'`) for a body press (select / move,
-   * and the touch long-press when it lifts), the handle's hit (side or corner zone, `'rotate'`, or the seam) for a resize,
-   * rotate or split press. Null for empty canvas (marquee), pan, draw and creation tools. Cleared on release, cancel
+   * and the touch long-press when it lifts), the handle's hit (side or corner zone, or the seam) for a resize
+   * or split press. Null for empty canvas (marquee), pan, draw and creation tools. Cleared on release, cancel
    * (Esc, pointercancel) and when the gesture cannot start. The overlay squeezes and lifts the handles only when
    * `pressed.zone === 'body'`, and the board lifts the card by the same rule (liftScale x held).
    */
@@ -83,7 +82,7 @@ export interface SessionState {
    * cards in `boxes` are drawn shrunk by `settings.look.joinScale` and tilted by `look.joinTilt` (about their middle),
    * by the board on the wrappers and by the overlay on their handles, so the two line up.
    */
-  boxes: Readonly<Record<string, Box & { rot?: number }>>;
+  boxes: Readonly<Record<string, Box>>;
   /** What releasing would do. */
   intent: Intent | null;
   guides: readonly GuideLineView[];
@@ -161,7 +160,7 @@ export interface BoardRuntime {
   /** The wrapper element of an item (`[data-jk="board-item"][data-id]`), if rendered. */
   elementFor(id: string): HTMLElement | null;
   /** Current box of an item: the transient box during a gesture, else the stored one. World units. */
-  boxOf(id: string): (Box & { rot?: number }) | null;
+  boxOf(id: string): Box | null;
   /** Corner radius of an item in px (from caps.corner or the computed style, cached). */
   radiusOf(id: string): number;
   /** Hit test in screen px relative to the root. */

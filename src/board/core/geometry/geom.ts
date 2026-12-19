@@ -165,12 +165,12 @@ export function freeSlot(items: GeomItems, key: QuadrantKey | 'inbox' | 'jody', 
   return { x: p.x + 10, y: p.y + 10 };
 }
 
-// Tidy: every sticky inside the matrix snaps to its quadrant grid, straightened, keeping reading order.
-export function tidyPositions(items: GeomItems): Record<string, { x: number; y: number; rot: number }> {
+// Tidy: every sticky inside the matrix snaps to its quadrant grid, keeping reading order.
+export function tidyPositions(items: GeomItems): Record<string, { x: number; y: number }> {
   const m = getMatrix(items);
   if (!m) return {};
   const mb = asBox(m);
-  const out: Record<string, { x: number; y: number; rot: number }> = {};
+  const out: Record<string, { x: number; y: number }> = {};
   for (const k of QUADRANT_KEYS) {
     const { cols } = slotGrid(mb, k);
     // reading order: group into rows (y within 50px), then left to right
@@ -186,7 +186,7 @@ export function tidyPositions(items: GeomItems): Record<string, { x: number; y: 
     const list = rows.flatMap((r) => r.sort((a, b) => a.x - b.x));
     list.forEach((it, idx) => {
       const p = slotPos(mb, k, idx % cols, Math.floor(idx / cols));
-      out[it.id] = { x: p.x, y: p.y, rot: 0 };
+      out[it.id] = { x: p.x, y: p.y };
     });
   }
   return out;

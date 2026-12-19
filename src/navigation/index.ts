@@ -12,7 +12,19 @@ export { ZoomControl, type ZoomControlProps, type ZoomControlLabels, type ZoomSh
 export { PageSwitcher, type PageSwitcherProps, type PageSwitcherLabels, type PageInfo } from './PageSwitcher';
 export { AvatarMenu, type AvatarMenuProps, type AvatarMenuUser, type AvatarMenuLabels } from './AvatarMenu';
 export { SidebarToggle, type SidebarToggleProps } from './SidebarToggle';
-export { TimerChip, MusicChip, type TimerChipProps, type TimerChipLabels, type MusicChipProps } from './TimerChip';
+export {
+  TimerChip,
+  MusicChip,
+  ChipDockSpot,
+  inChipDockSpot,
+  CHIP_DRAG_THRESHOLD,
+  type TimerChipProps,
+  type TimerChipLabels,
+  type MusicChipProps,
+  type ChipDockSpotProps,
+  type ChipKind,
+  type ChipDragPoint,
+} from './TimerChip';
 
 export { Dock, type DockProps, type DockTool, type DockLabels, type DockStatus, type DockGalleryApi } from './Dock';
 export {

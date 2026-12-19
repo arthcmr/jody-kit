@@ -14,7 +14,7 @@ import { boardMenuEntries, lockOps, menuHeading } from './entries';
 import { useInGesture, useStoreVersion } from './hooks';
 import { KEYS_OFF, chromeZ } from './isolate';
 import { chromeLabels, type ChromeLabels } from './labels';
-import { placeBar, rotatedBounds, unionBox } from './place';
+import { placeBar, unionBox } from './place';
 
 /** What a custom bar renderer gets. */
 export interface SelectionBarRenderProps {
@@ -132,8 +132,7 @@ export function SelectionBar({
         if (it.dock) return docks[it.id] ?? null;
         const b = rt.boxOf(it.id);
         if (!b) return null;
-        const r = rotatedBounds(b);
-        return { x: r.x * cam.z + cam.x, y: r.y * cam.z + cam.y, w: r.w * cam.z, h: r.h * cam.z };
+        return { x: b.x * cam.z + cam.x, y: b.y * cam.z + cam.y, w: b.w * cam.z, h: b.h * cam.z };
       }),
     );
   })();

@@ -61,7 +61,6 @@ export function buildBootSnapshot(store: BoardStore, opts: SnapshotOptions = {})
       w: Math.round(it.w),
       h: Math.round(it.fold ? Math.min(it.h, opts.foldHeight ?? 72) : it.h),
     };
-    if (it.rot) base.r = Math.round(it.rot * 10) / 10;
     if (base.k === 'n') {
       const d = it.data as { color?: string; colorSet?: boolean };
       const c = stickyColor({ color: d.color, colorSet: d.colorSet, by: it.by });

@@ -28,8 +28,8 @@ export const TEXT_SIZE = { w: 220, h: 32 } as const;
 export const STICKER_SIZE = 30;
 
 /**
- * Capabilities of a sticky (unified profile). A main sticky: `note()` (aspect resize, rotate, steps, ports). A small
- * sticky or a sub-note: moves only (steps do not resize, rotate or hold steps; a small card is not resized). Link is
+ * Capabilities of a sticky (unified profile). A main sticky: `note()` (aspect resize, steps, ports, the sticky corner
+ * set). A small sticky or a sub-note: moves only (steps do not resize or hold steps; a small card is not resized). Link is
  * off (JK-15); `settings.enableByType.sticky.link = true` switches it on.
  */
 export function stickyCaps(item: StickyItem): Capabilities {

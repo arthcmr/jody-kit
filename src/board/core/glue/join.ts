@@ -146,7 +146,7 @@ export function joinPlan(
 }
 
 /**
- * The ops that join `ids` to `targetId` on `side`: `glue` on every member (rotation reset to 0) and the re-laid
+ * The ops that join `ids` to `targetId` on `side`: `glue` on every member and the re-laid
  * group (JOIN_GAP 8, the target's height in a row or width in a column). Null when the join is not allowed.
  */
 export function joinOps(
@@ -161,7 +161,7 @@ export function joinOps(
   const { list, ax, upd, cross } = joinPlan(ids, targetId, side, items, o);
   const g = t.glue?.g ?? (o.newGroupId ? o.newGroupId() : uniqueGroupId(items, targetId));
   for (const m of list) {
-    upd[m.id] = { ...upd[m.id], glue: cross ? { g, ax, cross: true } : { g, ax }, ...(m.rot ? { rot: 0 } : {}) };
+    upd[m.id] = { ...upd[m.id], glue: cross ? { g, ax, cross: true } : { g, ax } };
   }
   return patchesToOps(upd);
 }

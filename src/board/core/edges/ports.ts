@@ -33,8 +33,7 @@ export const portsVisible = (zoomPct: number, min: number = PORTS.minZoom): bool
 
 /**
  * The port under world point `p` on `item`, or null (StickyPorts.jsx `spotAt`): anywhere along an allowed side, from
- * `inside` px in to `reach` px out, at least `corner` px from the corners (which resize). Rotated cards (more than 2
- * degrees) have none.
+ * `inside` px in to `reach` px out, at least `corner` px from the corners (which resize).
  */
 export function portAt(
   item: Item,
@@ -44,7 +43,6 @@ export function portAt(
   o: Partial<typeof PORTS> = {},
 ): PortSpot | null {
   const z = zoom || 1;
-  if ((item.rot || 0) > 2 || (item.rot || 0) < -2) return null;
   const out = Math.max(6, o.reach ?? PORTS.reach) / z;
   const inn = (o.inside ?? PORTS.inside) / z;
   const corner = o.corner ?? PORTS.corner;

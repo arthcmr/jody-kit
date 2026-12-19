@@ -17,7 +17,6 @@ import {
   joinTile,
   nestTile,
   resizingTile,
-  rotateTile,
   seamTile,
   selectionTile,
   tabTile,
@@ -83,12 +82,12 @@ export const Held: Story = {
   ),
 };
 
-/** Selected rings: single, multi, a linked group of 3 (one ring), rotated 20 deg, a docked window, a dock stack. */
+/** Selected rings: single, multi, a linked group of 3 (one ring), a docked window, a dock stack. */
 export const Selection: Story = {
   render: () => (
     <Gallery
       cols={3}
-      tiles={(['single', 'multi', 'linked', 'rotated', 'docked', 'dock-stack'] as const).map((k) => ({
+      tiles={(['single', 'multi', 'linked', 'docked', 'dock-stack'] as const).map((k) => ({
         label: `Selected: ${k}`,
         spec: selectionTile(k),
       }))}
@@ -154,7 +153,7 @@ export const Seams: Story = {
   ),
 };
 
-/** Guides, the marquee band, touch handles and the rotate zone (trigger areas on). */
+/** Guides, the marquee band and touch handles. */
 export const GuidesBandTouch: Story = {
   render: () => (
     <Gallery
@@ -163,7 +162,6 @@ export const GuidesBandTouch: Story = {
         { label: 'Alignment guides', spec: guidesTile() },
         { label: 'Marquee band', spec: bandTile() },
         { label: 'Touch: large handles on the selection', spec: touchTile() },
-        { label: 'Rotate zone (trigger areas on)', spec: rotateTile() },
       ]}
     />
   ),
@@ -175,7 +173,7 @@ const glyphImg = (spec: GlyphSpec) => {
   return `data:image/svg+xml,${encodeURIComponent(g.svg)}`;
 };
 
-/** Every cursor glyph, and the resize arrows per zone, turned 0 and 20 degrees. */
+/** Every cursor glyph, and the resize arrows per zone. */
 export const CursorSheet: Story = {
   render: () => (
     <div style={{ display: 'grid', gap: 20, color: 'rgb(var(--ink))', fontSize: 11 }}>
@@ -199,27 +197,23 @@ export const CursorSheet: Story = {
         ))}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 72px)', gap: 10 }}>
-        {[0, 20].flatMap((rot) =>
-          Object.entries(RZ.both).map(([zone, s]) => (
-            <figure
-              key={zone + rot}
-              style={{
-                margin: 0,
-                display: 'grid',
-                justifyItems: 'center',
-                gap: 4,
-                padding: 8,
-                borderRadius: 10,
-                background: 'white',
-              }}
-            >
-              <img alt={`${zone} ${rot}`} src={glyphImg([s[0], s[1] + rot, s[2]])} />
-              <figcaption style={{ color: 'rgb(0 0 0 / 0.6)' }}>
-                {zone} {rot} deg
-              </figcaption>
-            </figure>
-          )),
-        )}
+        {Object.entries(RZ.both).map(([zone, s]) => (
+          <figure
+            key={zone}
+            style={{
+              margin: 0,
+              display: 'grid',
+              justifyItems: 'center',
+              gap: 4,
+              padding: 8,
+              borderRadius: 10,
+              background: 'white',
+            }}
+          >
+            <img alt={zone} src={glyphImg(s)} />
+            <figcaption style={{ color: 'rgb(0 0 0 / 0.6)' }}>{zone}</figcaption>
+          </figure>
+        ))}
       </div>
     </div>
   ),

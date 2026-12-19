@@ -8,6 +8,7 @@ import {
   SidebarToggle,
   TimerChip,
   MusicChip,
+  ChipDockSpot,
   TopBar,
   TopBarBrand,
   ViewSwitch,
@@ -203,5 +204,49 @@ export const Chips: Story = {
     const c = within(canvasElement);
     await userEvent.click(c.getByRole('button', { name: 'Start the timer' }));
     await expect(c.getByRole('button', { name: 'Pause the timer' })).toBeInTheDocument();
+  },
+};
+
+/** Dragging a chip more than 6 px shows a ghost label; letting go outside the dock spot reports the point. */
+export const ChipsDraggable: Story = {
+  render: function Render() {
+    const [out, setOut] = useState<string | null>(null);
+    const [timerOut, setTimerOut] = useState(false);
+    return (
+      <div className="flex flex-col gap-3 p-6">
+        <div className="flex items-center gap-3">
+          <MusicChip onOpen={() => {}} onDragOut={(k, p) => setOut(`${k} at ${p.x}, ${p.y}`)} />
+          <TimerChip
+            seconds={1500}
+            running={false}
+            onToggle={() => {}}
+            onOpen={() => {}}
+            cardOut={timerOut}
+            onDragOut={(k, p) => {
+              setOut(`${k} at ${p.x}, ${p.y}`);
+              setTimerOut(true);
+            }}
+          />
+          {timerOut && <ChipDockSpot kind="timer" />}
+        </div>
+        <p className="text-xs text-ink-2">{out ?? 'Drag a chip.'}</p>
+        <button type="button" className="jk-mini w-fit" onClick={() => setTimerOut(false)}>
+          Put the timer back
+        </button>
+      </div>
+    );
+  },
+};
+
+/** The dashed target shown while a chip card is dragged near the top right. */
+export const DockSpot: Story = {
+  render: () => (
+    <div className="flex items-center gap-3 p-6">
+      <ChipDockSpot kind="timer" />
+      <ChipDockSpot kind="music" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('Let go to put the timer back here')).toBeInTheDocument();
   },
 };

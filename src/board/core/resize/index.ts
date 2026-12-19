@@ -1,3 +1,3 @@
-// Resize and rotate solvers from the handles engine. Pure.
+// Resize solvers from the handles engine: cards on the board and docked windows. Pure.
 export * from './resize';
-export * from './rotate';
+export * from './dockResize';

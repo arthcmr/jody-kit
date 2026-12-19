@@ -209,9 +209,7 @@ function writeCell(list: OpList, r: Box, members: Item[], orig: Map<string, Item
   for (const o of members) {
     const p = pos[o.id]!;
     const was = orig.get(o.id) || o;
-    const flowed = !o.parent?.free;
-    if (force.has(o.id) || p.x !== was.x || p.y !== was.y || (flowed && was.rot))
-      list.patch(o.id, flowed ? { x: p.x, y: p.y, rot: 0 } : { x: p.x, y: p.y });
+    if (force.has(o.id) || p.x !== was.x || p.y !== was.y) list.patch(o.id, { x: p.x, y: p.y });
   }
 }
 

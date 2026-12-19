@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { geoOf, type HandleCtx } from './geometry';
-import { pickCursor, resizeSpec, rotateSpec, type CursorInput } from './cursorPick';
+import { pickCursor, resizeSpec, type CursorInput } from './cursorPick';
 
 const ctx = (look: Record<string, string | number | boolean> = {}): HandleCtx => ({ look, zoom: 1, kv: () => 0 });
 const g = geoOf('a', 'card', 0, 0, 200, 100, { R: 20, z: 1 });
@@ -53,10 +53,9 @@ describe('pickCursor', () => {
       'link',
     );
   });
-  it('resizing and rotating keep their cursors for the whole gesture', () => {
+  it('resizing keeps its cursor for the whole gesture', () => {
     expect(pick({ phase: 'resize', over: { kind: 'zone', zone: 'se', g } })?.name).toBe('resize');
     expect(pick({ phase: 'split', over: { kind: 'seam', axis: 'row' } })?.name).toBe('resize');
-    expect(pick({ phase: 'rotate', over: { kind: 'rotate', g } })?.name).toBe('rotate');
   });
   it('nothing under the pointer: the soft arrow', () => {
     expect(pick({})).toMatchObject({ name: 'arrow', force: false });
@@ -65,15 +64,11 @@ describe('pickCursor', () => {
 });
 
 describe('specs', () => {
-  it('resizeSpec turns the arrow with the card', () => {
-    const turned = { ...g, rot: 30 };
-    expect(resizeSpec('e', turned, 0, 0, ctx({ curve: false }))).toEqual(['resizeEw', 30, 0]);
+  it('resizeSpec leans the arrow with a held card (join tilt)', () => {
+    expect(resizeSpec('e', g, 0, 0, ctx({ curve: false }))).toEqual(['resizeEw', 0, 0]);
+    expect(resizeSpec('e', { ...g, tilt: -1.5 }, 0, 0, ctx({ curve: false }))).toEqual(['resizeEw', -1.5, 0]);
   });
   it('resizeSpec uses the one-way arrows when dir is not both', () => {
     expect(resizeSpec('e', g, 0, 0, ctx({ dir: 'one', point: 'out', curve: false }))[0]).toBe('resizeInW');
-  });
-  it('rotateSpec picks the quadrant of the pointer', () => {
-    expect(rotateSpec(g, 210, -10)[0]).toBe('rotateNe');
-    expect(rotateSpec(g, -10, 110)[0]).toBe('rotateSw');
   });
 });

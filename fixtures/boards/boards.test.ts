@@ -62,7 +62,7 @@ describe('master board', () => {
       ).toBe(true);
     expect(its.some((i) => i.fold)).toBe(true);
     expect(its.some((i) => i.locked)).toBe(true);
-    expect(its.some((i) => i.rot)).toBe(true);
+    expect(its.some((i) => 'rot' in i)).toBe(false); // C1: nothing is stored turned
     expect(its.filter((i) => i.glue?.g === 'g-kpis')).toHaveLength(3);
     expect(its.filter((i) => i.tab?.host === 'w-tabs-a').length).toBeGreaterThanOrEqual(2);
     expect(its.some((i) => i.born !== 0)).toBe(false);

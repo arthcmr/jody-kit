@@ -2,19 +2,19 @@
    Names gain the jk- prefix; the original name is in the comment. Not here, because another file owns them:
    jk-fade-in (preset kitBase), jk-shimmer and jk-caret (skeleton.css), jk-spin (input.css). */
 
-/* pop-in: a card or sticker appears (anim-pop). --rot keeps the item's own tilt. */
+/* pop-in: a card or sticker appears (anim-pop). Items draw straight (C1), so it ends unturned. */
 @keyframes jk-pop-in {
   0% {
     opacity: 0;
-    transform: scale(0.6) rotate(var(--rot, 0deg));
+    transform: scale(0.6);
   }
   60% {
     opacity: 1;
-    transform: scale(1.06) rotate(var(--rot, 0deg));
+    transform: scale(1.06);
   }
   100% {
     opacity: 1;
-    transform: scale(1) rotate(var(--rot, 0deg));
+    transform: scale(1);
   }
 }
 /* sticker-in */
@@ -29,7 +29,7 @@
   }
   100% {
     opacity: 1;
-    transform: scale(1) rotate(var(--rot, 0deg));
+    transform: scale(1) rotate(0deg);
   }
 }
 /* poof */

@@ -71,20 +71,18 @@ describe('reparent and relayout', () => {
   it('dispatches to the layout', () => {
     const P = mk('p', 'sticky', 0, 0, 160, 112);
     const kid = mk('k', 'sticky', 999, 999, 1, 1, { parent: { id: 'p', order: 0 } });
-    expect(relayoutChildren(P, [kid], specs.sticky!)).toEqual([
-      { op: 'patch', id: 'k', set: { ...stackSlot(P, 0), rot: 0 } },
-    ]);
+    expect(relayoutChildren(P, [kid], specs.sticky!)).toEqual([{ op: 'patch', id: 'k', set: { ...stackSlot(P, 0) } }]);
     const S = mk('s', 'linkset', 0, 0, 988, 780);
     expect(relayoutChildren(S, [mk('l', 'link', 0, 0, 300, 330, { parent: { id: 's', order: 0 } })], flowNest)).toEqual(
       [
-        { op: 'patch', id: 'l', set: { x: 24, y: 76, rot: 0 } },
+        { op: 'patch', id: 'l', set: { x: 24, y: 76 } },
         { op: 'patch', id: 's', set: { h: 76 + 330 + 24 } },
       ],
     );
     const F = mk('f', 'frame', 0, 0, 1242, 540, { data: frameDataFor(templateById('kanban')!)! });
     expect(
       relayoutChildren(F, [mk('c', 'sticky', 0, 0, 160, 112, { parent: { id: 'f', slot: 1, order: 0 } })], cellsNest),
-    ).toEqual([{ op: 'patch', id: 'c', set: { x: 434, y: 152, rot: 0 } }]);
+    ).toEqual([{ op: 'patch', id: 'c', set: { x: 434, y: 152 } }]);
     expect(relayoutChildren(F, [], freeNest)).toEqual([]);
     expect(relayoutChildren(P, [kid], specs.sticky!, { box: { x: 10, y: 10, w: 160, h: 112 } })[0]).toMatchObject({
       set: { x: 28 },

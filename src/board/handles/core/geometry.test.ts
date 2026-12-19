@@ -21,7 +21,6 @@ import {
   offRect,
   parseBezier,
   roomOf,
-  rotWedge,
   roundN,
   rr,
   selOffset,
@@ -64,8 +63,8 @@ describe('look readers', () => {
 });
 
 describe('frames', () => {
-  it('toLocal and fromLocal invert each other on a turned card', () => {
-    const g = { cx: 100, cy: 50, rot: 30 };
+  it('toLocal and fromLocal invert each other on a leaning card', () => {
+    const g = { cx: 100, cy: 50, tilt: 30 };
     const l = toLocal(g, 140, 90);
     const back = fromLocal(g, l.x, l.y);
     expect(back.x).toBeCloseTo(140, 9);
@@ -75,7 +74,7 @@ describe('frames', () => {
     const g = card(10, 20, 100, 60);
     expect([g.l, g.t, g.r, g.b, g.cx, g.cy]).toEqual([10, 20, 110, 80, 60, 50]);
     expect(g.N).toBe(4);
-    expect(g.rot).toBe(0);
+    expect(g.tilt).toBe(0);
   });
 });
 
@@ -198,13 +197,13 @@ describe('groups', () => {
     expect(r.cg!.nw.id).toBe('a');
     expect(r.cg!.se.id).toBe('b');
   });
-  it('groupRing needs two members with the same turn', () => {
+  it('groupRing needs two members with the same lean', () => {
     expect(groupRing(a, [a])).toBeNull();
-    expect(groupRing(a, [a, { ...b, rot: 10 }])).toBeNull();
+    expect(groupRing(a, [a, { ...b, tilt: 10 }])).toBeNull();
   });
-  it('a turned group is worked out in its own frame', () => {
-    const ra = { ...a, rot: 30 };
-    const rb = { ...b, rot: 30 };
+  it('a leaning group is worked out in its own frame', () => {
+    const ra = { ...a, tilt: 30 };
+    const rb = { ...b, tilt: 30 };
     const r = groupRing(ra, [ra, rb])!;
     expect(r.turn).toBe(30);
     expect(r.px).toBe(ra.cx);
@@ -238,9 +237,5 @@ describe('edge handle and easing', () => {
       expect(sqEase(1, { sqCurve: c })).toBeCloseTo(1, 5);
     }
     expect(sqEase(0.5, { sqEase: 'cubic-bezier(0, 0, 1, 1)' })).toBeCloseTo(0.5, 4);
-  });
-  it('rotWedge is empty without a ring width', () => {
-    expect(rotWedge(card(), 'ne', ctx({}, 1, { rotStart: 16, rotr: 0 }))).toBe('');
-    expect(rotWedge(card(), 'ne', ctx({}, 1, { rotStart: 16, rotr: 18 }))).toMatch(/^M.+Z$/);
   });
 });

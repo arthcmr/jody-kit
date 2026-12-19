@@ -38,7 +38,6 @@ export function useGestureFrames(rt: BoardRuntime, on = true): number {
 export const GESTURE_PHASES: ReadonlySet<SessionState['phase']> = new Set([
   'drag',
   'resize',
-  'rotate',
   'split',
   'band',
   'pan',

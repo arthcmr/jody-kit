@@ -4,9 +4,23 @@
 // A window's width is `dock.w` (else its board width); its set height is `dock.h`; `fold` collapses it to its header.
 // Pure and DOM-free.
 
-import type { DockRef, Item } from '../types';
+import type { Capabilities, DockRef, Item } from '../types';
 
-export const DOCK = { head: 64, pad: 8, gap: 8, snap: 44, minW: 260, maxW: 560, collapsedH: 58, minH: 120 };
+export const DOCK = {
+  head: 64,
+  pad: 8,
+  gap: 8,
+  snap: 44,
+  minW: 260,
+  maxW: 560,
+  collapsedH: 58,
+  minH: 120,
+  /** D-94: two docked columns at most, both sides together. */
+  maxCols: 2,
+  /** D-97: a card with no declared dock width docks at its own width, clamped to autoMinW..autoMaxW. */
+  autoMinW: 280,
+  autoMaxW: 480,
+};
 // D-36: floating sidebars between the top bar and the bottom row.
 export const FLOAT = { head: 68, foot: 88, pad: 12 };
 
@@ -232,6 +246,25 @@ export function previewRect(
 ): DockRect | null {
   const merged = mergeDock(widgets, applyDock(widgets, id, t));
   return dockLayout(merged, vw, vh, { ...fold, [t.side]: false }, opts).rects[id] || null;
+}
+
+/**
+ * The width a card takes in a sidebar (focus/dockOps.js `asDockable`, D-97): the width the user gave it there
+ * (`item.dock.w`), else the type's declared dock width (`caps.dock.width`), else its own width clamped to
+ * DOCK.autoMinW..DOCK.autoMaxW.
+ */
+export function dockWidthFor(
+  item: Pick<Item, 'w'> & { dock?: Partial<DockRef> },
+  cap: Capabilities['dock'] | undefined,
+): number {
+  if (item.dock?.w) return item.dock.w;
+  if (cap && cap.width) return cap.width;
+  return Math.max(DOCK.autoMinW, Math.min(DOCK.autoMaxW, Math.round(item.w || 360)));
+}
+
+/** D-94: how many docked columns there are, both sides together. */
+export function dockColumnCount(widgets: DockWindows): number {
+  return sideColumns(widgets, 'left').length + sideColumns(widgets, 'right').length;
 }
 
 /** Items (or windows) keyed by id. */

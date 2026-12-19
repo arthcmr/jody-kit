@@ -68,7 +68,7 @@ export const linkedRow = (y = 0): Item[] => [
   card('c', 376, y, 140, 120, { glue: { g: 'g', ax: 'row' } }),
 ];
 
-export function selectionTile(kind: 'single' | 'multi' | 'linked' | 'rotated' | 'docked' | 'dock-stack'): TileSpec {
+export function selectionTile(kind: 'single' | 'multi' | 'linked' | 'docked' | 'dock-stack'): TileSpec {
   const z = 0.9;
   const base = { camera: { x: 50, y: 50, z }, state: { selection: ['a'] } as State };
   switch (kind) {
@@ -84,8 +84,6 @@ export function selectionTile(kind: 'single' | 'multi' | 'linked' | 'rotated' | 
       };
     case 'linked':
       return { ...base, w: 570, h: 210, items: linkedRow(), state: { selection: ['a', 'b', 'c'] } };
-    case 'rotated':
-      return { ...base, camera: { x: 70, y: 70, z }, w: 330, h: 270, items: [card('a', 0, 0, 200, 140, { rot: 20 })] };
     case 'docked':
       return {
         w: 300,
@@ -288,15 +286,6 @@ export function seamTile(kind: 'hover' | 'cmd' | 'cmd-seam'): TileSpec {
   };
 }
 
-export const rotateTile = (): TileSpec => ({
-  w: 320,
-  h: 240,
-  camera: { x: 60, y: 60, z: 0.9 },
-  items: [card('a', 0, 0, 200, 140, { type: 'sticky', rot: 8 })],
-  settings: { look: { zones: true } },
-  state: { phase: 'hover', hover: { kind: 'item', id: 'a', zone: 'rotate', corner: 'ne' }, modifiers: mods },
-});
-
 export const groupHoverTile = (): TileSpec => ({
   w: 560,
   h: 220,
@@ -329,7 +318,7 @@ export const interactiveTile = (): TileSpec => ({
     card('a', 0, 0, 200, 140),
     card('b', 0, 200, 160, 120, { glue: { g: 'g', ax: 'row' } }),
     card('c', 168, 200, 160, 120, { glue: { g: 'g', ax: 'row' } }),
-    card('d', 260, 0, 160, 140, { type: 'sticky', rot: 4 }),
+    card('d', 260, 0, 160, 140, { type: 'sticky' }),
     card('k', 12, 12, 200, 356, { dock: { side: 'left', col: 0, row: 0, w: 200 } }),
   ],
   interactive: true,

@@ -123,6 +123,7 @@ export const frameWidget: ContainerWidgetDef<FrameItem> = withSample(
       ...zone({ min: { ...FRAME_MIN }, resize: { reflow: (it, next, ctx) => cellsReflow(it, next, ctx) } }),
       drop: frameDrop,
       nest: cellsNest,
+      solid: true, // D-105
       corner: { radius: 24 },
     },
     parityCaps: withParity('frame', {
@@ -170,6 +171,7 @@ export const linksetWidget: ContainerWidgetDef<LinkSetItem> = withSample(
       nest: flowNest,
       dock: { width: 420, view: 'compact' },
       fold: { height: 58, look: 'header' },
+      solid: true, // D-105
       corner: { radius: 24 },
     },
     parityCaps: withParity('linkset', {
@@ -195,9 +197,11 @@ export const linksetWidget: ContainerWidgetDef<LinkSetItem> = withSample(
 
 const areaDrop = freeDropTarget();
 const areaCaps: Capabilities = {
-  ...zone({ min: { ...AREA_MIN } }),
+  // D-96, D-122: no top edge (the top corners still size it); D-120: the section corner set
+  ...zone({ min: { ...AREA_MIN }, resize: { noEdges: ['n'] } }),
   drop: areaDrop,
   nest: freeNest,
+  handles: { set: 'section' },
   corner: { radius: 16 },
 };
 
@@ -264,6 +268,7 @@ export const calendarWidget: ContainerWidgetDef<CalendarItem> = withSample(
       drop: calendarDropTarget(),
       // D-63: the calendar carries the notes on the month it shows (by position, like a section)
       nest: calendarCarry,
+      solid: true, // D-105
       corner: { radius: 28 },
     },
     parityCaps: withParity('calendar', { drop: calendarDropTarget() }),

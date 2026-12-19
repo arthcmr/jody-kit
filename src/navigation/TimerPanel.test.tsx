@@ -38,13 +38,13 @@ describe('TimerPanel', () => {
     const add = vi.fn();
     const reset = vi.fn();
     const { rerender } = render(
-      <TimerPanel {...base} part="timer" onToggleRunning={toggle} onAddMinute={add} onReset={reset} />,
+      <TimerPanel {...base} part="timer" onToggleRunning={toggle} onAddMinutes={add} onReset={reset} />,
     );
     expect(screen.queryByRole('button', { name: /Reset the timer/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Start the timer' }));
-    await user.click(screen.getByRole('button', { name: '1 min' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 minute' }));
     expect(toggle).toHaveBeenCalled();
-    expect(add).toHaveBeenCalled();
+    expect(add).toHaveBeenCalledWith(1);
     rerender(
       <TimerPanel
         {...base}
@@ -52,7 +52,7 @@ describe('TimerPanel', () => {
         running
         part="timer"
         onToggleRunning={toggle}
-        onAddMinute={add}
+        onAddMinutes={add}
         onReset={reset}
       />,
     );
@@ -150,5 +150,42 @@ describe('TimerPanel', () => {
     render(<TimerPanel {...base} part="timer" onClose={close} />);
     await user.click(screen.getByRole('button', { name: 'Close timer' }));
     expect(close).toHaveBeenCalled();
+  });
+
+  it('adds 1, 5 and 10 minutes', async () => {
+    const user = userEvent.setup();
+    const add = vi.fn();
+    render(<TimerPanel {...base} part="timer" onAddMinutes={add} />);
+    await user.click(screen.getByRole('button', { name: 'Add 1 minute' }));
+    await user.click(screen.getByRole('button', { name: 'Add 5 minutes' }));
+    await user.click(screen.getByRole('button', { name: 'Add 10 minutes' }));
+    expect(add.mock.calls).toEqual([[1], [5], [10]]);
+    expect(screen.getByRole('button', { name: 'Add 10 minutes' })).toHaveTextContent('10 min');
+  });
+
+  it('keeps onAddMinute as an alias for one minute', async () => {
+    const user = userEvent.setup();
+    const add = vi.fn();
+    render(<TimerPanel {...base} part="timer" onAddMinute={add} />);
+    expect(screen.queryByRole('button', { name: 'Add 5 minutes' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Add 1 minute' }));
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows "On the board" only with the prop, in the timer and music parts', async () => {
+    const user = userEvent.setup();
+    const put = vi.fn();
+    const { rerender } = render(<TimerPanel {...base} part="timer" />);
+    expect(screen.queryByRole('button', { name: /On the board/ })).toBeNull();
+    rerender(<TimerPanel {...base} part="timer" onPutOnBoard={put} onClose={() => {}} />);
+    const btn = screen.getByRole('button', { name: /On the board/ });
+    expect(btn).toHaveAttribute('title', 'Put it on the board as a card (or drag the chip there)');
+    await user.click(btn);
+    expect(put).toHaveBeenCalledWith('timer');
+    rerender(<TimerPanel {...base} part="music" onPutOnBoard={put} />);
+    await user.click(screen.getByRole('button', { name: /On the board/ }));
+    expect(put).toHaveBeenLastCalledWith('music');
+    rerender(<TimerPanel {...base} part="both" onPutOnBoard={put} />);
+    expect(screen.queryByRole('button', { name: /On the board/ })).toBeNull();
   });
 });

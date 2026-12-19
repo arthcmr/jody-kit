@@ -6,13 +6,13 @@ import type { Box, Capabilities, Item } from '../core/types';
 export interface ItemFx {
   /** Scale about the middle (1 = none). */
   s?: number;
-  /** Extra degrees of rotation. */
+  /** Degrees a held card leans while a join or dock is previewed (look.joinTilt). Items themselves never turn (C1). */
   tilt?: number;
 }
 
-/** `translate(x, y) rotate(r) scale(s)`; with transform-origin at the middle, the card turns and scales about its middle. */
-export const transformOf = (b: { x: number; y: number; rot?: number }, fx?: ItemFx): string => {
-  const r = (b.rot ?? 0) + (fx?.tilt ?? 0);
+/** `translate(x, y) rotate(tilt) scale(s)`; with transform-origin at the middle, the gesture look is about the middle. */
+export const transformOf = (b: { x: number; y: number }, fx?: ItemFx): string => {
+  const r = fx?.tilt ?? 0;
   const s = fx?.s ?? 1;
   return `translate(${b.x}px, ${b.y}px)${r ? ` rotate(${r}deg)` : ''}${s !== 1 ? ` scale(${s})` : ''}`;
 };
@@ -22,7 +22,7 @@ export const autoHeightOf = (item: Item, caps: Capabilities): boolean =>
   !!(caps.resize && caps.resize.autoHeight) && !item.sized?.h && !item.fold;
 
 /** Write a previewed box straight to the wrapper. */
-export function placeEl(el: HTMLElement, b: Box & { rot?: number }, size = false, fx?: ItemFx): void {
+export function placeEl(el: HTMLElement, b: Box, size = false, fx?: ItemFx): void {
   el.style.transform = transformOf(b, fx);
   if (size) {
     el.style.width = `${b.w}px`;

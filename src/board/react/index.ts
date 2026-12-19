@@ -31,7 +31,6 @@ export {
   withDividers,
   placeBar,
   unionBox,
-  rotatedBounds,
   mapFrame,
   toMap,
   fromMap,

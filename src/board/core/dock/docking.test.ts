@@ -7,7 +7,9 @@ import {
   byId,
   columnHeights,
   columnsToDock,
+  dockColumnCount,
   dockLayout,
+  dockWidthFor,
   dockTarget,
   isDocked,
   mergeDock,
@@ -138,6 +140,35 @@ describe('docking extras', () => {
     const m = mergeDock({ a }, { a: { side: 'right', col: 1, row: 2 } });
     expect(m.a!.dock).toEqual({ side: 'right', col: 1, row: 2, w: 333 });
     expect(mergeDock({ a }, { a: null }).a!.dock).toBeUndefined();
+  });
+});
+
+describe('dock width and column count (D-94, D-97)', () => {
+  it('DOCK carries the column cap and the automatic width range', () => {
+    expect(DOCK.maxCols).toBe(2);
+    expect(DOCK.autoMinW).toBe(280);
+    expect(DOCK.autoMaxW).toBe(480);
+  });
+
+  it('dockWidthFor: the user width, then the declared width, then the clamped own width', () => {
+    expect(dockWidthFor({ w: 900, dock: { side: 'left', col: 0, row: 0, w: 333 } }, { width: 420 })).toBe(333);
+    expect(dockWidthFor({ w: 900 }, { width: 420 })).toBe(420);
+    expect(dockWidthFor({ w: 900 }, {})).toBe(480);
+    expect(dockWidthFor({ w: 120 }, {})).toBe(280);
+    expect(dockWidthFor({ w: 333.6 }, undefined)).toBe(334);
+    expect(dockWidthFor({ w: 0 }, false)).toBe(360);
+  });
+
+  it('dockColumnCount counts columns on both sides', () => {
+    expect(dockColumnCount({})).toBe(0);
+    const ws = byId([
+      W('a', 320, { side: 'left', col: 0, row: 0 }),
+      W('b', 320, { side: 'left', col: 0, row: 1 }),
+      W('c', 320, { side: 'right', col: 0, row: 0 }),
+      W('d'),
+    ]);
+    expect(dockColumnCount(ws)).toBe(2);
+    expect(dockColumnCount({ ...ws, e: W('e', 320, { side: 'right', col: 1, row: 0 }) })).toBe(3);
   });
 });
 

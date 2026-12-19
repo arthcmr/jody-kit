@@ -2,7 +2,7 @@
 //   halfW / linePath / roundN / sp / arcPath / rr (712-750), offCorner / offRect (269-295), toLocal / fromLocal (436-447),
 //   fitSize / zRef / zoomK / fitK / fitS / selWid / strokeOf / ARf / roomOf / gapAt / arcPctFor (953-1085),
 //   the frame closures cornerArc / figCorner / figSet (1176-1256), groupRing / cornerOn (828-874), handleTarget (756),
-//   curveAdj (618), bezierAt / sqEase (1454-1479), the debug trigger areas of drawZones (1520).
+//   curveAdj (618), bezierAt / sqEase (1454-1479).
 // The engine read `lab()`, `S`, `kv()` and `getCam()` from module globals; here every function takes a `HandleCtx`
 // (the resolved look bag, the zoom and the keyed-value reader) so the math stays DOM-free and testable.
 // String output keeps the engine's number formatting so `d` strings match the original byte for byte.
@@ -12,8 +12,6 @@ import type { Corner, Side } from '../../core/types';
 export const DEG = Math.PI / 180;
 /** Start angle of each corner's quarter (engine A0). */
 export const A0: Record<Corner, number> = { se: 0, sw: 90, nw: 180, ne: 270 };
-/** Direction of each corner's rotate wedge (engine RDIR). */
-export const RDIR: Record<Corner, number> = { nw: 225, ne: 315, sw: 135, se: 45 };
 export const CORNERS: readonly Corner[] = ['nw', 'ne', 'sw', 'se'];
 
 /** The look values the engine read through `lab()` and `S` (settings.look), flat. */
@@ -42,8 +40,11 @@ export interface Geo {
   R: number;
   /** Corner superellipse power: 2 a circle, 4 the CSS squircle. */
   N: number;
-  /** Rotation, degrees. */
-  rot: number;
+  /**
+   * Lean of the drawn card, degrees: only the gesture look (a held card about to join leans by look.joinTilt). Items
+   * themselves never turn (owner decision C1).
+   */
+  tilt: number;
   /** Camera scale (1 for docked windows). */
   z: number;
   collapsed?: boolean;
@@ -51,7 +52,7 @@ export interface Geo {
   dock?: boolean;
   /** A group ring: the card that owns each outer corner. */
   cg?: Record<Corner, Geo>;
-  /** A turned group ring: the turn and its pivot. */
+  /** A leaning group ring: the lean and its pivot. */
   turn?: number;
   px?: number;
   py?: number;
@@ -83,16 +84,16 @@ export function parseBezier(v: unknown): [number, number, number, number] | null
 
 // ---------------------------------------------------------------------------------- frames
 
-/** A screen point into the card's turned frame. */
-export function toLocal(g: Pick<Geo, 'cx' | 'cy' | 'rot'>, x: number, y: number): { x: number; y: number } {
-  const a = g.rot * DEG;
+/** A screen point into the card's leaning frame. */
+export function toLocal(g: Pick<Geo, 'cx' | 'cy' | 'tilt'>, x: number, y: number): { x: number; y: number } {
+  const a = g.tilt * DEG;
   const dx = x - g.cx;
   const dy = y - g.cy;
   return { x: g.cx + dx * Math.cos(a) + dy * Math.sin(a), y: g.cy - dx * Math.sin(a) + dy * Math.cos(a) };
 }
-/** A point in the card's turned frame back to screen. */
-export function fromLocal(g: Pick<Geo, 'cx' | 'cy' | 'rot'>, x: number, y: number): { x: number; y: number } {
-  const a = g.rot * DEG;
+/** A point in the card's leaning frame back to screen. */
+export function fromLocal(g: Pick<Geo, 'cx' | 'cy' | 'tilt'>, x: number, y: number): { x: number; y: number } {
+  const a = g.tilt * DEG;
   const dx = x - g.cx;
   const dy = y - g.cy;
   return { x: g.cx + dx * Math.cos(a) - dy * Math.sin(a), y: g.cy + dx * Math.sin(a) + dy * Math.cos(a) };
@@ -106,7 +107,7 @@ export function geoOf(
   t: number,
   w: number,
   h: number,
-  o: { R: number; N?: number; rot?: number; z: number; collapsed?: boolean; dock?: boolean },
+  o: { R: number; N?: number; tilt?: number; z: number; collapsed?: boolean; dock?: boolean },
 ): Geo {
   return {
     id,
@@ -119,7 +120,7 @@ export function geoOf(
     cy: t + h / 2,
     R: o.R,
     N: o.N ?? 4,
-    rot: o.rot ?? 0,
+    tilt: o.tilt ?? 0,
     z: o.z,
     collapsed: o.collapsed,
     dock: o.dock,
@@ -278,7 +279,7 @@ export function roomOf(
   others: ReadonlyArray<{ l: number; t: number; r: number; b: number }>,
   ctx: HandleCtx,
 ): Room {
-  if (!ctx.look.handleRoom || g.rot || g.dock) return { ...NO_ROOM };
+  if (!ctx.look.handleRoom || g.tilt || g.dock) return { ...NO_ROOM };
   const out = { ...NO_ROOM };
   for (const o of others) {
     const { l, t, r, b } = o;
@@ -410,12 +411,12 @@ export const figStroke = (r: Geo, held: number, ctx: HandleCtx): number => strok
 
 /**
  * The screen box round a linked group, with the card that owns each outer corner (`cg`). All members must share the
- * rotation of `g0` (else null); a turned group is worked out in its own frame and carries `turn` and its pivot.
+ * lean of `g0` (else null); a leaning group is worked out in its own frame and carries `turn` and its pivot.
  */
 export function groupRing(g0: Geo, members: readonly Geo[]): Geo | null {
   if (members.length < 2) return null;
-  const rot = g0.rot || 0;
-  const a = -rot * DEG;
+  const tilt = g0.tilt || 0;
+  const a = -tilt * DEG;
   const px = g0.cx;
   const py = g0.cy;
   const un = (x: number, y: number) => ({
@@ -428,13 +429,13 @@ export function groupRing(g0: Geo, members: readonly Geo[]): Geo | null {
   let b = -Infinity;
   const gs: Geo[] = [];
   for (const gw of members) {
-    if (Math.abs((gw.rot || 0) - rot) > 0.01) return null;
+    if (Math.abs((gw.tilt || 0) - tilt) > 0.01) return null;
     let gg = gw;
-    if (rot) {
+    if (tilt) {
       const c = un(gw.cx, gw.cy);
       const W = gw.r - gw.l;
       const H = gw.b - gw.t;
-      gg = { ...gw, cx: c.x, cy: c.y, l: c.x - W / 2, r: c.x + W / 2, t: c.y - H / 2, b: c.y + H / 2, rot: 0 };
+      gg = { ...gw, cx: c.x, cy: c.y, l: c.x - W / 2, r: c.x + W / 2, t: c.y - H / 2, b: c.y + H / 2, tilt: 0 };
     }
     gs.push(gg);
     l = Math.min(l, gg.l);
@@ -449,7 +450,7 @@ export function groupRing(g0: Geo, members: readonly Geo[]): Geo | null {
     return gs.reduce((a2, c) => (d(c) < d(a2) ? c : a2));
   };
   const cg = { nw: own('nw'), ne: own('ne'), sw: own('sw'), se: own('se') };
-  return { ...g0, l, t, r, b, cx: (l + r) / 2, cy: (t + b) / 2, cg, rot: 0, turn: rot, px, py };
+  return { ...g0, l, t, r, b, cx: (l + r) / 2, cy: (t + b) / 2, cg, tilt: 0, turn: tilt, px, py };
 }
 
 /** Whether the corner hovered or dragged on card `hg` is the ring's corner `k` (drawn blue, not grey). */
@@ -473,7 +474,7 @@ export function unionGeo(g0: Geo, list: readonly Geo[]): Geo {
     r = Math.max(r, g.r);
     b = Math.max(b, g.b);
   }
-  return { ...g0, l, t, r, b, cx: (l + r) / 2, cy: (t + b) / 2, rot: 0 };
+  return { ...g0, l, t, r, b, cx: (l + r) / 2, cy: (t + b) / 2, tilt: 0 };
 }
 
 // ---------------------------------------------------------------------------------- edge handle sliding, cursor curve
@@ -535,24 +536,4 @@ export function sqEase(t: number, look: LookBag): number {
   return t < 0.5
     ? ((2 * t) ** 2 * ((c2 + 1) * 2 * t - c2)) / 2
     : ((2 * t - 2) ** 2 * ((c2 + 1) * (t * 2 - 2) + c2) + 2) / 2;
-}
-
-// ---------------------------------------------------------------------------------- trigger areas (debug, rotate wedge)
-
-/** The rotate wedge at corner `k` (drawZones' orange area): a ring sector from rotStart to rotStart + rotr. */
-export function rotWedge(g: Pick<Geo, 'l' | 't' | 'r' | 'b'>, k: Corner, ctx: HandleCtx): string {
-  const Rs = ctx.kv('rotStart');
-  const Rr = ctx.kv('rotr');
-  if (Rr <= 0) return '';
-  const spread = numQ(ctx.look, 'rotSpread', 90);
-  const d0 = Math.max(0.5, Rs);
-  const d1 = Rs + Rr;
-  const hf = (spread / 2) * DEG;
-  const lg = spread > 180 ? 1 : 0;
-  const x = k.includes('e') ? g.r : g.l;
-  const y = k.includes('s') ? g.b : g.t;
-  const a0 = RDIR[k] * DEG - hf;
-  const a1 = RDIR[k] * DEG + hf;
-  const Pt = (d: number, a: number) => `${x + d * Math.cos(a)} ${y + d * Math.sin(a)}`;
-  return `M${Pt(d1, a0)}A${d1} ${d1} 0 ${lg} 1 ${Pt(d1, a1)}L${Pt(d0, a1)}A${d0} ${d0} 0 ${lg} 0 ${Pt(d0, a0)}Z`;
 }

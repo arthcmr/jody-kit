@@ -48,7 +48,6 @@ function ItemView({ it, rt }: { it: Item; rt: FakeRuntime }) {
         top: b.y,
         width: b.w,
         height: b.h,
-        transform: it.rot ? `rotate(${it.rot}deg)` : undefined,
         zIndex: lift ? 1 : undefined,
       }}
     >

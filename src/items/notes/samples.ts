@@ -140,7 +140,6 @@ export function stickerSample(seed: number | string, parent: Item): StickerItem[
       y: parent.y + dy,
       w: 30,
       h: 30,
-      rot: Math.round((r() - 0.5) * 24),
       parent: { id: parent.id },
       by: 'you',
       data: { kind, dx, dy, note: 'Nice one', noteMode: 'hover' },

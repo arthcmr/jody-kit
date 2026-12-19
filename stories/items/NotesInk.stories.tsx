@@ -88,7 +88,6 @@ const sticker = (data: StickerItem['data']): StickerItem => ({
   y: 0,
   w: 30,
   h: 30,
-  rot: 8,
   parent: { id: 'h' },
   data,
 });

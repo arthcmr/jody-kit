@@ -81,6 +81,8 @@ export interface ConnectorRow {
   permalink?: string;
   /** Slack: replies in the thread. */
   replies?: number;
+  /** Slack: a direct message. The thread then shows the person's name and the box says "Message {name}". `where === 'DM'` counts too. */
+  isDm?: boolean;
 }
 
 /** What a row renderer gets besides the row. */

@@ -66,7 +66,7 @@ const meta = {
     layout: 'padded',
     docs: {
       description: {
-        component: "Sticky note content (items/Sticky.jsx). Rotation, handles and the step column are the board's.",
+        component: "Sticky note content (items/Sticky.jsx). Handles and the step column are the board's.",
       },
     },
   },

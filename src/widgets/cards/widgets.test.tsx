@@ -38,10 +38,14 @@ describe('cardWidgets', () => {
       return typeof c === 'function' ? c(item(t, {})) : c;
     };
     expect(caps('brief').resize).toMatchObject({ min: { w: 260, h: 300 } });
-    expect(caps('brief').rotate).toBeTruthy();
+    expect('rotate' in caps('brief')).toBe(false);
     expect(caps('brief').fold).toEqual({ height: 72, look: 'bar' });
     expect(caps('conn').resize).toMatchObject({ min: { w: 300, h: 160 }, autoHeight: true });
     expect(caps('slack').resize).toMatchObject({ min: { w: 300, h: 160 }, autoHeight: true });
+    // C2: Slack and connector cards dock at 360; other cards at their own width (clamped)
+    expect(caps('slack').dock).toEqual({ width: 360 });
+    expect(caps('conn').dock).toEqual({ width: 360 });
+    expect(caps('note').dock).toEqual({});
     expect(byType('link').kinds?.(item('link', {}))).toEqual(['card', 'link']);
     expect(byType('note').kinds?.(item('note', {}))).toEqual(['card', 'note']);
     expect(byType('image').kinds?.(item('image', {}))).toEqual(['card', 'image', 'media']);

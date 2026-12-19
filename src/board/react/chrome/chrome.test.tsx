@@ -20,7 +20,7 @@ import { ZoomControls } from './ZoomControls';
 import { boardMenuEntries, withDividers } from './entries';
 import { DEFAULT_CHROME_LABELS } from './labels';
 import { fromMap, mapFrame, toMap } from './mapGeom';
-import { placeBar, rotatedBounds, unionBox } from './place';
+import { placeBar, unionBox } from './place';
 
 function View({ item }: WidgetRenderProps) {
   return <div data-card="">{String(item.data.title ?? item.data.text ?? item.id)}</div>;
@@ -85,7 +85,7 @@ describe('placeBar', () => {
     expect(placeBar({ x: 100, y: 20, w: 200, h: 560 }, bar, view).side).toBe('right');
     expect(placeBar({ x: -10, y: -10, w: 900, h: 700 }, bar, view)).toMatchObject({ side: 'inside', y: 8 });
   });
-  it('unions and rotates boxes', () => {
+  it('unions boxes', () => {
     expect(unionBox([null, { x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: 5, w: 10, h: 20 }])).toEqual({
       x: 0,
       y: 0,
@@ -93,9 +93,6 @@ describe('placeBar', () => {
       h: 25,
     });
     expect(unionBox([])).toBeNull();
-    const r = rotatedBounds({ x: 0, y: 0, w: 100, h: 50, rot: 90 });
-    expect(r.w).toBeCloseTo(50);
-    expect(r.h).toBeCloseTo(100);
   });
 });
 

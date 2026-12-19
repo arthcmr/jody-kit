@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { IconNote, IconPause, IconPlay, IconVolumeHigh, IconVolumeLow, IconVolumeMuted } from '../icons';
 import { cx } from '../internal/cx';
 import { Range } from '../forms';
@@ -10,13 +10,94 @@ export interface TimerChipLabels {
   start: string;
   pause: string;
   open: (time: string, running: boolean) => string;
+  /** Ghost label while the chip is dragged. */
+  dragGhost: (name: string) => string;
+  /** Name in the ghost label. */
+  name: string;
+  /** Tooltip that says the chip can be dragged to the board. */
+  dragHint: string;
 }
 
 const DEFAULT_LABELS: TimerChipLabels = {
   start: 'Start the timer',
   pause: 'Pause the timer',
   open: (time, running) => `Timer: ${time}${running ? ', running' : ''}. Open the timer`,
+  dragGhost: (name) => `${name} · drop on the board`,
+  name: 'Timer',
+  dragHint: 'Drag onto the board to make it a card',
 };
+
+/** Which chip. */
+export type ChipKind = 'timer' | 'music';
+
+/** Where a chip was let go, in viewport pixels. */
+export interface ChipDragPoint {
+  x: number;
+  y: number;
+}
+
+/** A chip moves this far (|dx| + |dy|, px) before it counts as a drag and not a click. */
+export const CHIP_DRAG_THRESHOLD = 6;
+
+/**
+ * Whether a point is over the top-right spot where a chip card goes back to the top bar (jody-app D-122): the top 84 px,
+ * the right 520 px of the viewport.
+ */
+export function inChipDockSpot(x: number, y: number, viewportWidth: number): boolean {
+  return y < 84 && x > viewportWidth - 520;
+}
+
+/**
+ * Pointer handling for a draggable chip: a drag past {@link CHIP_DRAG_THRESHOLD} shows a ghost label that follows the
+ * pointer and, on release outside the dock spot, calls `onDragOut(kind, point)`. The click after a drag is swallowed.
+ */
+function useChipDrag(
+  kind: ChipKind,
+  name: string,
+  ghostLabel: (name: string) => string,
+  onDragOut?: (kind: ChipKind, point: ChipDragPoint) => void,
+) {
+  const live = useRef({ name, ghostLabel, onDragOut });
+  useEffect(() => {
+    live.current = { name, ghostLabel, onDragOut };
+  });
+  if (!onDragOut) return undefined;
+  return (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest?.('input,[role=group]')) return;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let ghost: HTMLDivElement | null = null;
+    const move = (ev: PointerEvent) => {
+      if (!ghost) {
+        if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) <= CHIP_DRAG_THRESHOLD) return;
+        ghost = document.createElement('div');
+        ghost.setAttribute('data-jk', 'chip-ghost');
+        ghost.className =
+          'jk-panel pointer-events-none fixed z-[95] flex items-center gap-2 rounded-[14px] px-3.5 py-2.5 text-[13.5px] font-semibold text-ink';
+        ghost.textContent = live.current.ghostLabel(live.current.name);
+        document.body.append(ghost);
+      }
+      ghost.style.left = `${ev.clientX + 12}px`;
+      ghost.style.top = `${ev.clientY + 10}px`;
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+      if (!ghost) return;
+      ghost.remove();
+      // the click that follows a drag does not open the panel
+      const eat = (c: Event) => (c.stopPropagation(), c.preventDefault());
+      window.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', eat, true), 0);
+      if (ev.type === 'pointercancel' || inChipDockSpot(ev.clientX, ev.clientY, window.innerWidth)) return;
+      live.current.onDragOut?.(kind, { x: ev.clientX, y: ev.clientY });
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+  };
+}
 
 const CHIP = 'bg-acc-soft text-acc-ink';
 const RING = 'ring-2 ring-acc';
@@ -34,6 +115,13 @@ export interface TimerChipProps {
   open?: boolean;
   /** What you are focusing on, shown as the tooltip. */
   focusing?: string;
+  /**
+   * Called when the chip is dragged more than 6 px and let go outside the dock spot, with the point in viewport pixels.
+   * The host decides whether that is over the board and puts the timer there as a card. Without it the chip does not drag.
+   */
+  onDragOut?: (kind: ChipKind, point: ChipDragPoint) => void;
+  /** True while the timer's card is on the board: the chip is not drawn. */
+  cardOut?: boolean;
   /** Visible strings. */
   labels?: Partial<TimerChipLabels>;
   /** Classes for the chip. */
@@ -42,16 +130,20 @@ export interface TimerChipProps {
 
 /** The timer chip at the top right: a round play and pause button and the time. The time opens the panel. */
 export const TimerChip = forwardRef<HTMLDivElement, TimerChipProps>(function TimerChip(
-  { seconds, running, onToggle, onOpen, open, focusing, labels, className },
+  { seconds, running, onToggle, onOpen, open, focusing, onDragOut, cardOut, labels, className },
   ref,
 ) {
   const L = { ...DEFAULT_LABELS, ...labels };
+  const down = useChipDrag('timer', L.name, L.dragGhost, onDragOut);
+  if (cardOut) return null;
   const time = formatTimer(seconds);
   return (
     <div
       ref={ref}
       data-jk="timer-chip"
       data-timerchip=""
+      onPointerDown={down}
+      title={onDragOut ? L.dragHint : undefined}
       className={cx('flex h-10 items-center gap-1 rounded-[12px] px-1 transition', CHIP, open && RING, className)}
     >
       <button
@@ -101,8 +193,12 @@ export interface MusicChipProps {
   onVolumeChange?: (volume: number) => void;
   /** Icon shown before the station name when it is not playing (a Spotify mark). */
   mark?: ReactNode;
+  /** Called when the chip is dragged more than 6 px and let go outside the dock spot (see `TimerChipProps.onDragOut`). */
+  onDragOut?: (kind: ChipKind, point: ChipDragPoint) => void;
+  /** True while the music's card is on the board: the chip is not drawn. */
+  cardOut?: boolean;
   /** Visible strings. */
-  labels?: { music?: string; volume?: string };
+  labels?: { music?: string; volume?: string; dragGhost?: (name: string) => string; dragHint?: string };
   /** Classes for the chip. */
   className?: string;
 }
@@ -117,17 +213,28 @@ export function MusicChip({
   volume = 0.6,
   onVolumeChange,
   mark,
+  onDragOut,
+  cardOut,
   labels,
   className,
 }: MusicChipProps) {
-  const L = { music: 'Music', volume: 'Volume', ...labels };
+  const L = {
+    music: 'Music',
+    volume: 'Volume',
+    dragGhost: (name: string) => `${name} · drop on the board`,
+    dragHint: 'Drag onto the board to make it a card',
+    ...labels,
+  };
   const [vol, setVol] = useState(false);
+  const down = useChipDrag('music', L.music, L.dragGhost, onDragOut);
+  if (cardOut) return null;
   if (!station) {
     return (
       <button
         type="button"
         data-jk="music-chip"
         data-timerchip=""
+        onPointerDown={down}
         onClick={onOpen}
         aria-label={L.music}
         aria-expanded={!!open}
@@ -150,6 +257,7 @@ export function MusicChip({
     <div
       data-jk="music-chip"
       data-timerchip=""
+      onPointerDown={down}
       className={cx(
         'relative flex h-10 items-center gap-1 rounded-[12px] px-1 transition',
         CHIP,
@@ -220,6 +328,34 @@ export function MusicChip({
           <span className="w-8 text-right text-[12px] tabular-nums text-mute">{Math.round(volume * 100)}</span>
         </Popover>
       )}
+    </div>
+  );
+}
+
+export interface ChipDockSpotProps {
+  /** Which chip card is being dragged: names it in the text. */
+  kind: ChipKind;
+  /** Visible string. Default "Let go to put the timer back here". */
+  label?: string;
+  /** Classes. */
+  className?: string;
+}
+
+/**
+ * The dashed target that takes the chip's place in the top bar while its card is dragged near the top right. The host
+ * shows it while `inChipDockSpot(x, y, window.innerWidth)` holds for the pointer.
+ */
+export function ChipDockSpot({ kind, label, className }: ChipDockSpotProps) {
+  return (
+    <div
+      data-jk="chip-dock-spot"
+      data-kind={kind}
+      className={cx(
+        'flex h-10 items-center gap-2 rounded-[12px] border-2 border-dashed border-acc bg-acc-soft px-3 text-[13px] font-semibold text-acc-ink',
+        className,
+      )}
+    >
+      {label ?? `Let go to put the ${kind === 'timer' ? 'timer' : 'music'} back here`}
     </div>
   );
 }

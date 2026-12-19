@@ -40,6 +40,25 @@ describe('container declarations', () => {
       if (d.type !== 'section') expect(parity?.drop).toBeTruthy();
     }
   });
+
+  it('sections size from every edge but the top and use the section corner set; Links, calendars, templates are solid', () => {
+    const capsOf = (type: string) => {
+      const d = containerItems.find((w) => w.type === type)!;
+      const it = d.sample(1)[0]!;
+      return typeof d.caps === 'function' ? d.caps(it) : d.caps;
+    };
+    for (const t of ['area', 'section']) {
+      const c = capsOf(t);
+      expect(c.resize && c.resize.noEdges, t).toEqual(['n']);
+      expect(c.handles, t).toEqual({ set: 'section' });
+      expect(c.solid, t).toBeFalsy();
+      expect(c.dock, t).toBeFalsy();
+    }
+    for (const t of ['frame', 'linkset', 'calendar']) expect(capsOf(t).solid, t).toBe(true);
+    for (const t of ['matrix', 'archive']) expect(capsOf(t).solid, t).toBeFalsy();
+    expect(capsOf('linkset').dock).toEqual({ width: 420, view: 'compact' });
+    for (const t of ['frame', 'calendar', 'matrix', 'archive']) expect(capsOf(t).dock, t).toBeFalsy();
+  });
   it('makes an item for every template at its effective size', () => {
     for (const t of TEMPLATES) {
       const it = templateItem(t.id, { x: 10, y: 20 })!;

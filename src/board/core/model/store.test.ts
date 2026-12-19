@@ -21,7 +21,6 @@ const sticky = (id: string, over: Partial<Item> = {}): Item => ({
   y: 0,
   w: 112,
   h: 112,
-  rot: 0,
   by: 'you',
   data: { text: id, color: 'butter' },
   ...over,
@@ -91,7 +90,7 @@ describe('createBoardStore (ported from store/board.test.js)', () => {
     expect(b.canUndo()).toBe(true);
     b.undo();
     expect(b.canRedo()).toBe(true);
-    b.apply(txn([{ op: 'patch', id: 'a', set: { rot: 3 } }], 'none'));
+    b.apply(txn([{ op: 'patch', id: 'a', set: { locked: true } }], 'none'));
     expect(b.canRedo()).toBe(true);
     expect(b.canUndo()).toBe(false);
     b.apply(txn([move('a', 1, 1)]));
@@ -187,12 +186,12 @@ describe('applyOps', () => {
       {
         op: 'patch',
         id: 'a',
-        set: { x: 5, rot: undefined, fold: true },
+        set: { x: 5, locked: undefined, fold: true },
         data: { text: 'hi', color: undefined, extra: 1 },
       },
     ]);
     expect(s.items.a).toMatchObject({ x: 5, fold: true, data: { text: 'hi', extra: 1 } });
-    expect('rot' in s.items.a!).toBe(false);
+    expect('locked' in s.items.a!).toBe(false);
     expect('color' in s.items.a!.data).toBe(false);
     expect(s.items.b).toBe(s0.items.b);
     expect(applyOps(s0, [{ op: 'patch', id: 'zz', set: { x: 1 } }])).toBe(s0);

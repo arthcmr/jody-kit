@@ -1,7 +1,2 @@
-/** Seconds as `mm:ss` (minutes grow past 99 without wrapping). Negative and fractional input is clamped and rounded. */
-export function formatTimer(seconds: number): string {
-  const total = Math.max(0, Math.round(Number.isFinite(seconds) ? seconds : 0));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
+// The formatter lives with the timer bodies in widgets/chips (navigation may import widgets, not the other way round).
+export { formatTimer } from '../widgets/chips/timerFormat';

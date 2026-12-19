@@ -124,8 +124,8 @@ describe('geom helpers', () => {
     };
     const t = tidyPositions(items);
     const { cols } = slotGrid(matrix, 'later');
-    expect(t.a).toEqual({ ...slotPos(matrix, 'later', 0, 0), rot: 0 });
-    expect(t.b).toEqual({ ...slotPos(matrix, 'later', 1 % cols, Math.floor(1 / cols)), rot: 0 });
+    expect(t.a).toEqual(slotPos(matrix, 'later', 0, 0));
+    expect(t.b).toEqual(slotPos(matrix, 'later', 1 % cols, Math.floor(1 / cols)));
     expect(Object.keys(t).sort()).toEqual(['a', 'b', 'c']);
     expect(tidyPositions({})).toEqual({});
     expect(QUADRANT_KEYS).toHaveLength(4);

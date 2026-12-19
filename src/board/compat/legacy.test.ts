@@ -37,7 +37,6 @@ const FIXTURES: Record<string, LegacyItem[]> = {
       fs: 18,
       font: 'hand',
       bold: false,
-      rot: -2,
       fold: true,
       done: false,
     }),
@@ -48,7 +47,6 @@ const FIXTURES: Record<string, LegacyItem[]> = {
       stepOf: 'st1',
       order: 2,
       done: true,
-      rot: 0,
     }),
     base('st3', 'sticky', { text: 'Loose', color: 'sky', stepOf: null, order: null }),
     base('st4', 'sticky', { text: 'In links', inSet: 'ls1', setAt: 1700000000123 }),
@@ -134,7 +132,6 @@ const FIXTURES: Record<string, LegacyItem[]> = {
       desc: 'What moved',
       text: '# Notes',
       name: 'weekly.md',
-      rot: 3,
       labFold: true,
     }),
   ],
@@ -167,7 +164,7 @@ const FIXTURES: Record<string, LegacyItem[]> = {
   web: [
     base('wb1', 'web', { url: 'https://example.org', title: 'Example', glue: { g: 'G1', ax: 'x', cross: 'bottom' } }),
   ],
-  testcard: [base('tc1', 'testcard', { variant: 0, labFold: false, rot: 1, glue: { g: 'G2', ax: 'y' } })],
+  testcard: [base('tc1', 'testcard', { variant: 0, labFold: false, glue: { g: 'G2', ax: 'y' } })],
   widget: [
     base('wg1', 'widget', {
       recipe: { name: 'Today' },
@@ -254,6 +251,19 @@ describe('legacy codec round trip', () => {
         expect(toLegacyItem(it)).toStrictEqual(x);
       }
     });
+
+  it('drops a stored rotation: neither read nor written (C1)', () => {
+    for (const rot of [-2, 0, 3, null]) {
+      const x = clean(base('r1', 'sticky', { text: 'Turned', rot }));
+      const it = fromLegacyItem(x);
+      expect('rot' in it).toBe(false);
+      expect('rot' in it.data).toBe(false);
+      const back = toLegacyItem(it);
+      expect('rot' in back).toBe(false);
+      const { rot: _drop, ...rest } = x;
+      expect(back).toStrictEqual(rest);
+    }
+  });
 
   it('a whole board round trips too', () => {
     expect(toLegacyBoard(fromLegacyBoard(ALL))).toStrictEqual(ALL);
@@ -403,7 +413,6 @@ describe('legacy codec mapping', () => {
       clean(
         base('o1', 'note', {
           x: null,
-          rot: null,
           locked: 'yes',
           born: 'never',
           by: 'you',

@@ -3,7 +3,10 @@ import type { DropCtx, Item, WidgetDef } from '../types';
 import {
   CONNECTABLE_TYPES,
   DOCKABLE_TYPES,
+  NO_DOCK_TYPES,
   PARITY_TABLE,
+  SOLID_TYPES,
+  STICKY_MIN_ZOOM,
   ZONE_TYPES,
   acceptKinds,
   card,
@@ -39,9 +42,10 @@ describe('presets', () => {
       resize: { min: { w: 300, h: 180 }, aspect: 'free', sides: 'all' },
       link: { axes: ['row', 'col'] },
       fold: { height: 72, look: 'bar' },
-      dock: { width: 420 },
+      dock: {},
       tabs: { max: 4 },
     });
+    expect('rotate' in c).toBe(false);
     const c2 = card({ min: { w: 1, h: 1 }, resize: { autoHeight: true }, tabs: false });
     expect(c2.resize).toMatchObject({ autoHeight: true, min: { w: 1, h: 1 } });
     expect(c2.tabs).toBe(false);
@@ -55,13 +59,16 @@ describe('presets', () => {
     });
     const n = note();
     expect(n.resize).toMatchObject({ aspect: 'keep', min: { h: 84 } });
-    expect(n.rotate).toEqual({ snapDeg: 15 });
+    expect('rotate' in n).toBe(false);
+    expect(n.handles).toEqual({ set: 'sticky', minZoom: STICKY_MIN_ZOOM });
+    expect(STICKY_MIN_ZOOM).toBe(76);
     expect(n.ports).toEqual({ sides: ['n', 'e', 's', 'w'] });
     expect(n.nest).toMatchObject({ layout: 'stack', maxDepth: 1 });
     const m = media({ aspect: 'keep-on-shift' });
     expect(m.resize).toMatchObject({ aspect: 'keep-on-shift' });
     expect(m.link).toEqual({ axes: ['row', 'col'] });
-    expect(m.rotate).toBeTruthy();
+    expect('rotate' in m).toBe(false);
+    expect(m.dock).toEqual({});
     expect(media().resize).toMatchObject({ aspect: 'keep' });
   });
 
@@ -132,13 +139,12 @@ describe('resolveCaps', () => {
 
   it('applies settings.enable then enableByType', () => {
     const s = resolveSettings({
-      enable: { dock: false, rotate: true, nest: true },
+      enable: { dock: false, nest: true },
       enableByType: { standup: { dock: true, tabs: false } },
     });
     const c = resolveCaps(def, item(), s);
-    expect(c.dock).toEqual({ width: 420 });
+    expect(c.dock).toEqual({});
     expect(c.tabs).toBeUndefined();
-    expect(c.rotate).toEqual({ snapDeg: 15 });
     expect(c.nest).toBeUndefined();
     const other = resolveCaps({ ...def, type: 'other' }, item({ type: 'other' }), s);
     expect(other.dock).toBeUndefined();
@@ -149,7 +155,7 @@ describe('resolveCaps', () => {
     expect(defaultCap('resize')).toMatchObject({ min: { w: 120, h: 80 } });
     expect(defaultCap('link')).toEqual({ axes: ['row', 'col'] });
     expect(defaultCap('fold')).toEqual({ height: 52, look: 'header' });
-    expect(defaultCap('dock')).toEqual({ width: 420 });
+    expect(defaultCap('dock')).toEqual({});
     expect(defaultCap('tabs')).toEqual({ max: 4 });
     expect(defaultCap('ports')).toEqual({ sides: ['n', 'e', 's', 'w'] });
     expect(defaultCap('drop')).toBeUndefined();
@@ -157,7 +163,7 @@ describe('resolveCaps', () => {
 
   it('item state: locked, docked, child, sub-note, tab member', () => {
     const locked = resolveCaps(def, item({ locked: true }));
-    expect([locked.move, locked.resize, locked.rotate, locked.link]).toEqual([false, false, false, false]);
+    expect([locked.move, locked.resize, locked.link]).toEqual([false, false, false]);
     const docked = resolveCaps(def, item({ dock: { side: 'left', col: 0, row: 0, w: 420 } }));
     expect(docked.resize).toBe(false);
     expect(docked.link).toBe(false);
@@ -232,12 +238,26 @@ describe('PARITY_TABLE', () => {
         .filter(([, c]) => c.tabs)
         .map(([t]) => t),
     ).toEqual(['widget']);
+    // nothing rotates (engine.js canRotate is false since D-94)
+    for (const c of Object.values(PARITY_TABLE)) expect('rotate' in c).toBe(false);
+    // lib/docking.js NO_DOCK (D-97): everything else docks
+    for (const t of NO_DOCK_TYPES) expect(PARITY_TABLE[t]!.dock, t).toBeFalsy();
+    expect(
+      Object.keys(PARITY_TABLE)
+        .filter((t) => !(NO_DOCK_TYPES as readonly string[]).includes(t))
+        .sort(),
+    ).toEqual([...DOCKABLE_TYPES].sort());
+    // lab/dragAssist.js SOLID (D-105)
     expect(
       Object.entries(PARITY_TABLE)
-        .filter(([, c]) => c.rotate)
+        .filter(([, c]) => c.solid)
         .map(([t]) => t)
         .sort(),
-    ).toEqual(['doc', 'media', 'sticky', 'testcard']);
+    ).toEqual([...SOLID_TYPES].sort());
+    // D-96, D-122: a section has no top edge; D-120: its own corner set; D-100: sticky handles from 76%
+    expect(PARITY_TABLE.area!.resize).toMatchObject({ noEdges: ['n'] });
+    expect(PARITY_TABLE.area!.handles).toEqual({ set: 'section' });
+    expect(PARITY_TABLE.sticky!.handles).toEqual({ set: 'sticky', minZoom: 76 });
     // lab NO_FOLD (sticky, image, media, link, voice, pagethumb, sticker, widget via collapsed) and zones do not lab-fold
     for (const t of [
       'sticky',
@@ -255,6 +275,8 @@ describe('PARITY_TABLE', () => {
       expect(PARITY_TABLE[t]!.fold, t).toBeFalsy();
     expect(PARITY_TABLE.linkset!.dock).toEqual({ width: 420, view: 'compact' });
     expect(PARITY_TABLE.slack!.dock).toEqual({ width: 360 });
+    expect(PARITY_TABLE.conn!.dock).toEqual({ width: 360 });
+    expect(PARITY_TABLE.widget!.dock).toEqual({});
     expect(PARITY_TABLE.testcard!.fold).toEqual({ height: 72, look: 'bar' });
     const types =
       'sticky text matrix archive stroke sticker frame linkset area edge section table viz calendar doc media prompt player web testcard widget note result link image voice slack conn pagethumb'.split(
@@ -283,7 +305,7 @@ describe('PARITY_TABLE', () => {
     const small = parityCapsFor('sticky')(item({ type: 'sticky', data: { size: 'small' } }));
     expect(small.resize).toBe(false);
     expect(small.nest).toBeUndefined();
-    expect(parityCapsFor('sticky')(item({ type: 'sticky', parent: { id: 'p' } })).rotate).toBe(false);
+    expect(parityCapsFor('sticky')(item({ type: 'sticky', parent: { id: 'p' } })).resize).toBe(false);
     expect(parityCapsFor('sticky')(item({ type: 'sticky' })).nest).toBeTruthy();
     expect(parityCapsFor('doc')(item({ type: 'doc', data: { archived: true } }))).toEqual({
       move: false,

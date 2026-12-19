@@ -114,14 +114,6 @@ describe('SlackCard', () => {
     await userEvent.click(screen.getByRole('tab', { name: /All mentions/ }));
     expect(screen.getByText('Lunch is in')).toBeInTheDocument();
   });
-  it('sends a reply', async () => {
-    const onSend = vi.fn().mockResolvedValue(undefined);
-    render(<SlackCard rows={rows} now={NOW} onSend={onSend} />);
-    await userEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]!);
-    await userEvent.type(screen.getByLabelText('Reply to Maya Lin'), 'On it');
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(onSend).toHaveBeenCalledWith(rows[0], 'On it');
-  });
   it('connects through the button', async () => {
     const onConnect = vi.fn();
     render(<SlackCard status="disconnected" onConnect={onConnect} />);

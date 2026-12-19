@@ -166,7 +166,7 @@ export function stackIndexAt(p: Item, n: number, mid: Point, margin = NEST_MARGI
 }
 
 /**
- * Puts the steps of a parent in their slots (steps.js `layout`): box, dense order, no rotation. `children` in order
+ * Puts the steps of a parent in their slots (steps.js `layout`): box and dense order. `children` in order
  * (may carry pending refs); `force` ids are always written; `box` overrides the parent's box (move, resize).
  */
 export function stackLayoutOps(
@@ -181,8 +181,7 @@ export function stackLayoutOps(
     const b = stackSlot(box, i);
     const was = orig?.get(s.id) || s;
     writeRef(list, was, cleanRef({ id: parent.id, order: i }));
-    if (force.has(s.id) || was.x !== b.x || was.y !== b.y || was.w !== b.w || was.h !== b.h || was.rot)
-      list.patch(s.id, { ...b, rot: 0 });
+    if (force.has(s.id) || was.x !== b.x || was.y !== b.y || was.w !== b.w || was.h !== b.h) list.patch(s.id, { ...b });
   });
   return list.ops();
 }
@@ -285,7 +284,7 @@ export function addStepOps(
   const kids = children.slice().sort(byOrder);
   const at = Math.max(0, Math.min(opts.index ?? kids.length, kids.length));
   const base = makeItem(opts.type || parent.type, opts.data || {});
-  const item: Item = { ...base, ...stackSlot(boxOf(parent), at), rot: 0, parent: { id: parent.id, order: at } };
+  const item: Item = { ...base, ...stackSlot(boxOf(parent), at), parent: { id: parent.id, order: at } };
   const list = new OpList();
   if (parent.fold) list.patch(parent.id, { fold: false });
   const next = [...kids.slice(0, at), item, ...kids.slice(at)];

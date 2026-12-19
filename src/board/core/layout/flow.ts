@@ -113,7 +113,7 @@ export function flowLayoutOps(
   for (const m of members) {
     const p = r.at[m.id]!;
     const was = orig?.get(m.id) || m;
-    if (force.has(m.id) || p.x !== was.x || p.y !== was.y || was.rot) list.patch(m.id, { x: p.x, y: p.y, rot: 0 });
+    if (force.has(m.id) || p.x !== was.x || p.y !== was.y) list.patch(m.id, { x: p.x, y: p.y });
   }
   if (r.h !== set.h) list.patch(set.id, { h: r.h });
   return list.ops();
@@ -229,7 +229,7 @@ export function flowAddLinksOps(
     .forEach((o, k) => writeRef(list, o, cleanRef({ ...o.parent!, id: set.id, order: k })));
   // positions of new items go into their add ops
   const lay = flowLayout(boxOf(set), ordered, optsOf(set));
-  for (const op of out) if (op.op === 'add') Object.assign(op.item, lay.at[op.item.id], { rot: 0 });
+  for (const op of out) if (op.op === 'add') Object.assign(op.item, lay.at[op.item.id]);
   list.push(...flowLayoutOps(set, ordered.slice(0, members.length)).filter((o) => o.op !== 'patch' || o.id !== set.id));
   if (lay.h !== set.h) list.patch(set.id, { h: lay.h });
   return [...out, ...list.ops()];

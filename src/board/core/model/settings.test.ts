@@ -98,13 +98,17 @@ describe('cursor settings (ported from cursors/settings.test.js)', () => {
   it('pure helpers: kv with a draft, ensureKf fills bad values, zoom as an argument', () => {
     const s = cursorSettings();
     const z = s.kf![1]!;
-    expect(kv('gap', 0.9, s)).toBe(CURSOR_DEF.gap);
+    expect(kv('gap', 0.9, s)).toBe(12); // preset v02 'one' keyframe
     expect(kv('gap', 0.5, s, { z: 0.5, v: { gap: 99 } })).toBe(99);
     expect(kfAt(0.9, s)!.f).toBe(z);
     expect(kfList(s)).toHaveLength(3);
-    // hovScale doubles at the furthest-out keyframe
-    expect(blendAt('hovScale', 0.01, s)).toBe(CURSOR_DEF.hovScale * 2);
-    expect(blendAt('hovScale', 0.01)).toBe(CURSOR_DEF.hovScale * 2);
+    // preset v02: hovScale 5 at the furthest-out keyframe, 2.5 from full zoom on
+    expect(blendAt('hovScale', 0.01, s)).toBe(5);
+    expect(blendAt('hovScale', 0.01)).toBe(5);
+    expect(blendAt('hovScale', 0.9)).toBe(2.5);
+    // with no keyframes stored, they are built from the flat values: hovScale doubles furthest out
+    const flat = cursorSettings({ kf: null });
+    expect(blendAt('hovScale', 0.01, flat)).toBe(CURSOR_DEF.hovScale * 2);
     const bad = cursorSettings({
       kf: [
         { id: 'min', z: 'min', v: {} },
@@ -143,7 +147,6 @@ describe('DEFAULT_SETTINGS', () => {
       liftOut: 220,
       settle: 260,
       part: 220,
-      rotateSnap: 15,
       maxZoom: 1.35,
       fullZoom: 0.9,
       pinchBoost: 2.5,
@@ -161,9 +164,108 @@ describe('DEFAULT_SETTINGS', () => {
     }
     expect(DEFAULT_LOOK.hovEase).toBe('cubic-bezier(0.09, 0.85, 0.33, 1.01)');
     expect(DEFAULT_LOOK.hovEaseS).toBe(0.05);
-    expect(DEFAULT_LOOK['cursor:arrowCol']).toBe('black');
+    expect(DEFAULT_LOOK['cursor:arrowCol']).toBe('blue'); // preset v02
     expect(DEFAULT_LOOK.arrowCol).toBe('var(--look-arrow-col)');
     for (const v of Object.values(DEFAULT_LOOK)) expect(['number', 'string', 'boolean']).toContain(typeof v);
+  });
+
+  it('cursor look starts from preset v02 (D-93, C5), with no rotate or tilt keys (C1) and no hovArcs (A6)', () => {
+    expect(CURSOR_DEF).toMatchObject({
+      arrowCol: 'blue',
+      arrowSize: 0.85,
+      textSize: 0.8,
+      baseSize: 1.35,
+      cGlow: false,
+      cGlowOp: 45,
+      sweep: 70,
+      text: '180:641',
+      mode: 'follow',
+      cmagS: 40,
+      prof: 'taper',
+      taper: 90,
+      hLight: 'press',
+      hGlowR: 26,
+      hGlowOp: 30,
+      hSpillMode: 'press',
+      hSpillR: 90,
+      hSpillOp: 15,
+      arcMatch: false,
+      hovLineOp: 5,
+      hovLineGap: 5,
+      hovLineW: 2.5,
+      hovFillOp: 35,
+      minz: 35,
+      minzc: 35,
+    });
+    // colours stay tokens: nothing pasted as a hex
+    for (const v of Object.values(CURSOR_DEF)) if (typeof v === 'string') expect(v).not.toMatch(/^#/);
+    const one = CURSOR_DEF.kf!.find((f) => f.id === 'one')!;
+    expect(one.v).toEqual({
+      out: 14,
+      inn: 14,
+      corner: 44,
+      cout: 8,
+      cinn: 18,
+      llen: 70,
+      thick: 4,
+      gap: 12,
+      hovScale: 2.5,
+      arcR: 24,
+    });
+    for (const k of ['hovTiltOn', 'hovTilt', 'rotSpread', 'rotStart', 'rotr', 'hovArcs']) {
+      expect(k in CURSOR_DEF, k).toBe(false);
+      expect(k in DEFAULT_LOOK, k).toBe(false);
+      expect((KP as readonly string[]).includes(k), k).toBe(false);
+    }
+    expect('rotateSnap' in DEFAULT_SETTINGS).toBe(false);
+  });
+
+  it('look carries the D-1xx keys: pan inertia, section corners, edge pan, grip, drop-in and double-click', () => {
+    expect(LAB_TUNED).toMatchObject({
+      panInertia: true,
+      panGlide: 200,
+      panInertiaMax: 8.4,
+      panInertiaMin: 0.3,
+      piCurve: 'friction',
+      piBoost: 0.8,
+      piDur: 1200,
+      piWindow: 100,
+      piHold: 60,
+      piStop: 0.03,
+      piAxis: 0,
+      piEdge: 'stop',
+      aGap: 22,
+      aExt: -23.5,
+      aRound: 100,
+      aWid: 4,
+      aGapHeld: 3,
+      aExtHeld: -5.5,
+      aRoundHeld: 100,
+      aWidHeld: 5,
+      dragEdge: true,
+      deZone: 48,
+      deMin: 0.3,
+      deMax: 3.6,
+      deRamp: 160,
+      deCurve: 1.6,
+      gripLen: 26,
+      gripLines: 2,
+      gripGap: 5,
+      gripStroke: 2,
+      gripX: 20,
+      gripY: 16,
+      gripTint: 35,
+      gripOp: 100,
+      gripStrip: 40,
+      gripFollow: 0.15,
+      gripMinZ: 59,
+      organizeOnDrop: true,
+      dblCenter: true,
+    });
+    expect(LAB_TUNED.piEase.ease).toEqual([0.15, 0.85, 0.25, 1]);
+    expect(DEFAULT_LOOK.piEase).toBe('cubic-bezier(0.15, 0.85, 0.25, 1)');
+    // dropped leftovers (A6) and the grip colour (a token)
+    for (const k of ['inertiaPanel', 'piReadout', 'gripCol']) expect(k in DEFAULT_LOOK, k).toBe(false);
   });
 
   it('resolveSettings merges nested bags', () => {

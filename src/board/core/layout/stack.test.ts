@@ -94,16 +94,11 @@ describe('geometry', () => {
 
 describe('adopt, move, leave', () => {
   it('makes a card a step at the index, dense orders, small slot, parent unfolds', () => {
-    const w = new World([
-      { ...P, fold: true },
-      step('a', 0),
-      step('b', 1),
-      mk('n', 'sticky', 300, 300, 160, 112, { rot: 4 }),
-    ]);
+    const w = new World([{ ...P, fold: true }, step('a', 0), step('b', 1), mk('n', 'sticky', 300, 300, 160, 112)]);
     w.apply(stackAdoptOps(w.get('p'), w.get('n'), 1, w, { adoptData: () => ({ size: 'small' }) }));
     expect(w.childrenOf('p').map((c) => c.id)).toEqual(['a', 'n', 'b']);
     expect(dense(w.childrenOf('p'))).toBe(true);
-    expect(w.get('n')).toMatchObject({ ...stackSlot(P, 1), rot: 0, data: { size: 'small' } });
+    expect(w.get('n')).toMatchObject({ ...stackSlot(P, 1), data: { size: 'small' } });
     expect(w.get('b')).toMatchObject(stackSlot(P, 2));
     expect(w.get('p').fold).toBe(false);
   });

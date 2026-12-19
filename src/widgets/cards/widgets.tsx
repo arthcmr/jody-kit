@@ -168,7 +168,6 @@ const briefDrop = acceptKinds(
 const briefCaps = () =>
   card({
     min: { w: 260, h: 300 },
-    rotate: { snapDeg: 15 },
     drop: briefDrop,
     corner: { radius: 28 },
   });
@@ -333,7 +332,7 @@ const defs: AnyWidgetDef[] = [
     icon: MessagesSquare,
     category: 'connectors',
     render: ConnRender,
-    caps: card({ min: { w: 300, h: 160 }, resize: { autoHeight: true }, corner: { radius: 24 } }),
+    caps: card({ min: { w: 300, h: 160 }, resize: { autoHeight: true }, dock: { width: 360 }, corner: { radius: 24 } }),
     create: (at) => ({ x: at.x, y: at.y, w: 380, h: 300, data: { source: 'linear', status: 'disconnected' } }),
     parityCaps: parity('conn'),
   }),
@@ -343,7 +342,7 @@ const defs: AnyWidgetDef[] = [
     icon: IconSlackMark,
     category: 'connectors',
     render: SlackRender,
-    caps: card({ min: { w: 300, h: 160 }, resize: { autoHeight: true }, corner: { radius: 24 } }),
+    caps: card({ min: { w: 300, h: 160 }, resize: { autoHeight: true }, dock: { width: 360 }, corner: { radius: 24 } }),
     create: (at) => ({ x: at.x, y: at.y, w: 380, h: 300, data: { status: 'disconnected' } }),
     parityCaps: parity('slack'),
   }),

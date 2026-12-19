@@ -1,23 +1,16 @@
 import { forwardRef, useId, type HTMLAttributes, type ReactNode } from 'react';
-import { Plus } from 'lucide-react';
-import { DurationField, Range } from '../forms';
-import { IconPause, IconPlay, IconReset, IconVolumeHigh, IconVolumeLow, IconVolumeMuted, IconX } from '../icons';
+import { IconX } from '../icons';
 import { cx } from '../internal/cx';
-import { formatTimer } from './timerFormat';
+import {
+  IconPinOut,
+  MusicBody,
+  MUSIC_BODY_LABELS,
+  TimerBody,
+  TIMER_BODY_LABELS,
+  type TimerStation,
+} from '../widgets/chips';
 
-/** A music station in the panel. */
-export interface TimerStation {
-  /** Stable id. */
-  id: string;
-  /** Name. */
-  name: string;
-  /** One line under the name. */
-  note?: string;
-  /** Icon in the round badge (a brand mark). Without it the play or equalizer glyph shows. */
-  icon?: ReactNode;
-  /** Opens elsewhere: shows the arrow at the right. */
-  external?: boolean;
-}
+export type { TimerStation };
 
 /** Which blocks the panel shows: the timer chip opens `timer`, the music chip `music`. */
 export type TimerPanelPart = 'timer' | 'music' | 'both';
@@ -33,7 +26,14 @@ export interface TimerPanelLabels {
   hideRest: string;
   stuck: string;
   done: string;
-  addMinute: string;
+  /** Text of an add button: "5 min". */
+  addMinutes: (n: number) => string;
+  /** Accessible name of an add button: "Add 5 minutes". */
+  addMinutesAria: (n: number) => string;
+  /** Text of the "On the board" button. */
+  onBoard: string;
+  /** Tooltip of the "On the board" button. */
+  onBoardTitle: string;
   reset: (time: string) => string;
   start: string;
   pause: string;
@@ -54,7 +54,10 @@ const DEFAULT_LABELS: TimerPanelLabels = {
   hideRest: 'Hide the rest',
   stuck: "I'm stuck",
   done: 'Done',
-  addMinute: '1 min',
+  addMinutes: TIMER_BODY_LABELS.addMinutes,
+  addMinutesAria: TIMER_BODY_LABELS.addMinutesAria,
+  onBoard: 'On the board',
+  onBoardTitle: 'Put it on the board as a card (or drag the chip there)',
   reset: (time) => `Reset the timer. Back to ${time}`,
   start: 'Start the timer',
   pause: 'Pause the timer',
@@ -78,8 +81,12 @@ export interface TimerPanelProps extends Omit<HTMLAttributes<HTMLElement>, 'titl
   running: boolean;
   /** Called by the big play and pause button. */
   onToggleRunning: () => void;
-  /** Called by the "+ 1 min" button. */
+  /** Called by the "1 min", "5 min" and "10 min" buttons with the minutes to add. */
+  onAddMinutes?: (minutes: number) => void;
+  /** Deprecated: use `onAddMinutes`. Called for one minute when `onAddMinutes` is absent; then only "1 min" shows. */
   onAddMinute?: () => void;
+  /** Called by "On the board" in the header of the timer or music part: put it on the board as a card. Absent hides it. */
+  onPutOnBoard?: (kind: 'timer' | 'music') => void;
   /** Called by the reset button (shown once the timer was changed or runs). */
   onReset?: () => void;
   /** Called with a length typed into the clock, in seconds. Without it the clock is read only. */
@@ -118,8 +125,6 @@ export interface TimerPanelProps extends Omit<HTMLAttributes<HTMLElement>, 'titl
   labels?: Partial<TimerPanelLabels>;
 }
 
-const PLAY = <IconPlay size={20} className="ml-0.5" />;
-
 /**
  * Timer and music panel, opened from the chips at the top right: the focus goal, a big seven-segment clock you can type
  * into, +1 min and reset, and music (volume, stations, a slot for the player). It holds no state and plays nothing.
@@ -132,7 +137,9 @@ export const TimerPanel = forwardRef<HTMLElement, TimerPanelProps>(function Time
     baseSeconds = 25 * 60,
     running,
     onToggleRunning,
+    onAddMinutes,
     onAddMinute,
+    onPutOnBoard,
     onReset,
     onSetSeconds,
     showGoal,
@@ -161,9 +168,6 @@ export const TimerPanel = forwardRef<HTMLElement, TimerPanelProps>(function Time
   const showTimer = part !== 'music';
   const showMusic = part !== 'timer';
   const title = part === 'timer' ? L.titleTimer : part === 'music' ? L.titleMusic : L.titleBoth;
-  const Speaker = volume === 0 ? IconVolumeMuted : volume < 0.5 ? IconVolumeLow : IconVolumeHigh;
-  const changed = seconds !== baseSeconds || running;
-  const station = stations.find((s) => s.id === stationId);
   return (
     <section
       ref={ref}
@@ -180,12 +184,25 @@ export const TimerPanel = forwardRef<HTMLElement, TimerPanelProps>(function Time
         <b id={`${id}-title`} className="text-[15px]">
           {title}
         </b>
+        {onPutOnBoard && part !== 'both' && (
+          <button
+            type="button"
+            onClick={() => onPutOnBoard(part)}
+            title={L.onBoardTitle}
+            className="tap focus-ring ml-auto flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-[12.5px] font-medium text-mute hover:bg-panel2 hover:text-ink"
+          >
+            <IconPinOut size={15} aria-hidden="true" /> {L.onBoard}
+          </button>
+        )}
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label={L.close(title)}
-            className="tap focus-ring ml-auto grid h-8 w-8 place-items-center rounded-[8px] hover:bg-panel2"
+            className={cx(
+              'tap focus-ring grid h-8 w-8 place-items-center rounded-[8px] hover:bg-panel2',
+              !(onPutOnBoard && part !== 'both') && 'ml-auto',
+            )}
           >
             <IconX size={17} />
           </button>
@@ -231,133 +248,37 @@ export const TimerPanel = forwardRef<HTMLElement, TimerPanelProps>(function Time
         )}
         {showTimer && (
           <div data-jk-part="timer" className={cx('px-5 py-4', showMusic && 'border-b border-pline')}>
-            {onSetSeconds ? (
-              <DurationField value={seconds} onChange={onSetSeconds} label={L.titleTimer} />
-            ) : (
-              <div
-                className="rounded-[14px] bg-panel2 px-3 py-5 text-center font-mono text-[46px] font-semibold tabular-nums"
-                role="timer"
-                aria-label={formatTimer(seconds)}
-              >
-                {formatTimer(seconds)}
-              </div>
-            )}
-            <div className="mt-3 flex items-center gap-2">
-              {onAddMinute && (
-                <button type="button" className="jk-mini focus-ring" onClick={onAddMinute}>
-                  <Plus size={14} aria-hidden="true" /> {L.addMinute}
-                </button>
-              )}
-              {changed && onReset && (
-                <button
-                  type="button"
-                  className="jk-mini focus-ring !w-8 !px-0"
-                  onClick={onReset}
-                  aria-label={L.reset(formatTimer(baseSeconds))}
-                  title={L.reset(formatTimer(baseSeconds))}
-                >
-                  <IconReset size={14} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onToggleRunning}
-                aria-label={running ? L.pause : L.start}
-                className="tap focus-ring ml-auto grid h-11 w-11 place-items-center rounded-full bg-acc text-white shadow-[0_0_0_3px_color-mix(in_srgb,var(--acc)_25%,transparent)]"
-              >
-                {running ? <IconPause size={20} /> : PLAY}
-              </button>
-            </div>
+            <TimerBody
+              seconds={seconds}
+              baseSeconds={baseSeconds}
+              running={running}
+              onToggleRunning={onToggleRunning}
+              onAddMinutes={onAddMinutes}
+              onAddMinute={onAddMinute}
+              onReset={onReset}
+              onSetSeconds={onSetSeconds}
+              labels={{ ...TIMER_BODY_LABELS, timer: L.titleTimer, ...L }}
+            />
           </div>
         )}
         {showMusic && (
           <div data-jk-part="music" className="px-5 py-4">
-            <div className="mb-2 flex items-center gap-2">
-              {part === 'both' && <b className="text-[13px]">{L.music}</b>}
-              {station && onStop && (
-                <button type="button" className="jk-mini focus-ring ml-auto" onClick={onStop}>
-                  {L.stop}
-                </button>
-              )}
-            </div>
-            {onVolumeChange && (
-              <div className="mb-3 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onVolumeChange(volume ? 0 : 0.6)}
-                  className="tap focus-ring grid h-7 w-7 place-items-center text-ink-2"
-                  aria-label={volume ? L.mute : L.unmute}
-                >
-                  <Speaker size={18} />
-                </button>
-                <Range
-                  label={L.volume}
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={volume}
-                  onChange={onVolumeChange}
-                  className="flex-1"
-                />
-              </div>
-            )}
-            {stations.length > 0 && (
-              <div className="grid grid-cols-1 gap-1.5">
-                {stations.map((s) => {
-                  const on = s.id === stationId;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => onStationPick?.(s.id)}
-                      aria-pressed={on}
-                      className={cx(
-                        'focus-ring flex items-center gap-3 rounded-[12px] border px-3 py-2 text-left',
-                        on ? 'border-acc bg-acc-soft' : 'border-pline hover:bg-panel2',
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cx(
-                          'grid h-8 w-8 flex-none place-items-center rounded-full',
-                          on ? 'bg-acc text-white' : 'bg-panel2 text-ink-2',
-                        )}
-                      >
-                        {s.icon ?? (on && playing ? <Eq /> : <IconPlay size={16} />)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <b className="block text-[13.5px]">{s.name}</b>
-                        {s.note && <span className="block truncate text-[12px] text-mute">{s.note}</span>}
-                      </span>
-                      {s.external && (
-                        <span aria-hidden="true" className="text-[12px] text-mute">
-                          ↗
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {player && <div className="mt-3">{player}</div>}
-            {musicExtra}
+            <MusicBody
+              both={part === 'both'}
+              stations={stations}
+              stationId={stationId}
+              playing={playing}
+              onStationPick={onStationPick}
+              onStop={onStop}
+              volume={volume}
+              onVolumeChange={onVolumeChange}
+              player={player}
+              extra={musicExtra}
+              labels={{ ...MUSIC_BODY_LABELS, ...L }}
+            />
           </div>
         )}
       </div>
     </section>
   );
 });
-
-function Eq() {
-  return (
-    <span aria-hidden="true" className="flex h-3.5 items-end gap-[2px]">
-      {[0, 0.2, 0.4].map((d) => (
-        <i
-          key={d}
-          className="block w-[3px] animate-[jk-eq_0.9s_ease-in-out_infinite] rounded-[1px] bg-white"
-          style={{ animationDelay: `${d}s` }}
-        />
-      ))}
-    </span>
-  );
-}

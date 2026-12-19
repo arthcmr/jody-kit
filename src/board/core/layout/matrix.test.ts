@@ -77,8 +77,8 @@ describe('quadrants', () => {
     expect(matrixDropLabel('now')).toBe('Drop to move to Do now');
     expect(matrixDropLabel('inbox')).toBe('Drop to move to To sort');
     expect(matrixDropLabel('jody')).toBe('Drop and Jody takes it');
-    expect(moveToZoneOps(M, mk('a', 'sticky', 1, 1, 160, 112, { rot: 3 }), 'now', [])).toEqual([
-      { op: 'patch', id: 'a', set: { x: 439 + 18, y: 46, rot: 0 }, data: { q: 'now' } },
+    expect(moveToZoneOps(M, mk('a', 'sticky', 1, 1, 160, 112), 'now', [])).toEqual([
+      { op: 'patch', id: 'a', set: { x: 439 + 18, y: 46 }, data: { q: 'now' } },
     ]);
   });
 });

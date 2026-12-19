@@ -3,11 +3,10 @@
 //   1. selected cards first: their edge and corner zones win where handle areas overlap (TUNED selPriority);
 //   2. seams between linked cards (lab/splits.js `seamAt`, tolerance max(7, JOIN_GAP * z / 2 + 3) screen px);
 //   3. cards by z-order, top first: the card under the pointer takes it (its inner bands and body); when the pointer is
-//      on no card, the outer bands of nearby cards;
-//   4. rotate zones last (a ring outside each corner, only off every card).
+//      on no card, the outer bands of nearby cards.
+// Nothing rotates (owner decision C1; jody-app D-94 `canRotate` is false): there is no rotate zone.
 //
-// Geometry follows engine.js `zoneAt` and `rotZone`, in world units: every threshold is screen px divided by the zoom.
-// Rotated cards are tested in their own frame (the pointer is turned back about the card's middle).
+// Geometry follows engine.js `zoneAt`, in world units: every threshold is screen px divided by the zoom.
 // What the engine read from the DOM (the element under the pointer, KIND, the selection store) arrives as candidates.
 
 import type { Axis, Box, Corner, Item, Point, Side, Zone } from '../types';
@@ -19,12 +18,8 @@ export interface HitCandidate {
   id: string;
   /** Shown box, world units (folded height already applied). */
   box: Box;
-  /** Rotation in degrees, about the box middle. */
-  rot?: number;
   /** Sides that resize (`caps.resize.sides`); false when the item does not resize. */
   sides?: false | 'all' | readonly Side[];
-  /** The item rotates (`caps.rotate`): it gets the rotate ring outside its corners. */
-  rotate?: boolean;
   /** Background container (`caps.zone`): hit on its edges and header only; its body lets the pointer through. */
   zone?: boolean;
   /** Header height of a zone container, world units: that strip counts as body. Default 0. */
@@ -38,7 +33,7 @@ export interface HitCandidate {
   item?: Item;
 }
 
-/** Screen-px thresholds (cursors/settings.js DEF: out 16, inn 10, corner 44, cout 16, cinn 10, rotStart 16, rotr 18). */
+/** Screen-px thresholds (cursors/settings.js DEF: out 16, inn 10, corner 44, cout 16, cinn 10). */
 export interface HitSettings {
   edgeOut: number;
   edgeIn: number;
@@ -46,37 +41,18 @@ export interface HitSettings {
   /** Corner bands outside and inside (default edgeOut, edgeIn). */
   cornerOut?: number;
   cornerIn?: number;
-  /** Rotate ring: starts this far from the corner and is this wide (16, 18). 0 turns rotation hits off. */
-  rotStart?: number;
-  rotRing?: number;
-  /** Angular spread of the ring at each corner, degrees (90). */
-  rotSpread?: number;
 }
 
-export type HitZone = Zone | 'rotate';
+/** What part of an item a hit is on. */
+export type HitZone = Zone;
 
 export type CoreHit =
   | { kind: 'item'; id: string; zone: HitZone; corner?: Corner }
   | { kind: 'seam'; group: string; a: string; b: string; axis: Axis; rect: Box };
 
-const DEG = Math.PI / 180;
-/** Direction of each corner's rotate ring, degrees (engine.js RDIR). */
-const RDIR: Record<Corner, number> = { nw: 225, ne: 315, sw: 135, se: 45 };
-
-/** The point in the candidate's own (unturned) frame, relative to its top-left. */
-export function toLocal(p: Point, c: Pick<HitCandidate, 'box' | 'rot'>): Point {
-  const { box } = c;
-  const rot = c.rot || 0;
-  if (!rot) return { x: p.x - box.x, y: p.y - box.y };
-  const cx = box.x + box.w / 2;
-  const cy = box.y + box.h / 2;
-  const a = -rot * DEG;
-  const dx = p.x - cx;
-  const dy = p.y - cy;
-  return {
-    x: dx * Math.cos(a) - dy * Math.sin(a) + box.w / 2,
-    y: dx * Math.sin(a) + dy * Math.cos(a) + box.h / 2,
-  };
+/** The point relative to the candidate's top-left. */
+export function toLocal(p: Point, c: Pick<HitCandidate, 'box'>): Point {
+  return { x: p.x - c.box.x, y: p.y - c.box.y };
 }
 
 interface Bands {
@@ -85,9 +61,6 @@ interface Bands {
   C: number;
   Oc: number;
   Ic: number;
-  Rs: number;
-  Rr: number;
-  spread: number;
 }
 
 const bandsOf = (s: HitSettings, zoom: number): Bands => {
@@ -98,9 +71,6 @@ const bandsOf = (s: HitSettings, zoom: number): Bands => {
     C: s.cornerZone / z,
     Oc: (s.cornerOut ?? s.edgeOut) / z,
     Ic: (s.cornerIn ?? s.edgeIn) / z,
-    Rs: (s.rotStart ?? 16) / z,
-    Rr: (s.rotRing ?? 18) / z,
-    spread: s.rotSpread ?? 90,
   };
 };
 
@@ -128,32 +98,6 @@ export function zoneAt(
   if (x > I && x < w - I && y > I && y < h - I) return null;
   const d: Record<Side, number> = { n: Math.abs(y), s: Math.abs(y - h), w: Math.abs(x), e: Math.abs(x - w) };
   return (Object.keys(d) as Side[]).reduce((a, k) => (d[a] <= d[k] ? a : k));
-}
-
-/** engine.js `rotZone`: the corner whose rotate ring holds the local point (never inside the box). */
-export function rotZoneAt(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  b: Pick<Bands, 'Rs' | 'Rr' | 'spread'>,
-): Corner | null {
-  if (b.Rr <= 0) return null;
-  if (x >= 0 && x <= w && y >= 0 && y <= h) return null;
-  const d0 = b.Rs;
-  const d1 = b.Rs + b.Rr;
-  const half = (b.spread / 2) * DEG;
-  const cs: Record<Corner, [number, number]> = { nw: [0, 0], ne: [w, 0], sw: [0, h], se: [w, h] };
-  for (const k of Object.keys(cs) as Corner[]) {
-    const dx = x - cs[k][0];
-    const dy = y - cs[k][1];
-    const d = Math.hypot(dx, dy);
-    if (d < d0 || d > d1) continue;
-    let df = Math.atan2(dy, dx) - RDIR[k] * DEG;
-    df = Math.atan2(Math.sin(df), Math.cos(df));
-    if (Math.abs(df) <= half) return k;
-  }
-  return null;
 }
 
 /** A zone limited to the sides the item resizes on: a corner keeps its allowed letter. Null when nothing is left. */
@@ -204,7 +148,7 @@ function seamHit(p: Point, cands: readonly HitCandidate[], zoom: number): CoreHi
 /**
  * What world point `p` hits among `candidates` at camera scale `zoom`. Order and geometry as the engine's
  * `findHover` plus the body: selected edges, seams, the top card under the pointer (zones only on edges and header),
- * outer bands of nearby cards, rotate rings.
+ * outer bands of nearby cards.
  */
 export function hitTest(
   p: Point,
@@ -245,19 +189,11 @@ export function hitTest(
     const e = edgeOf(c, l, b);
     if (e) return itemHit(c.id, e);
   }
-
-  // 4. rotate rings, last
-  for (const c of top) {
-    if (!c.rotate) continue;
-    const l = toLocal(p, c);
-    const q = rotZoneAt(l.x, l.y, c.box.w, c.box.h, b);
-    if (q) return { kind: 'item', id: c.id, zone: 'rotate', corner: q };
-  }
   return null;
 }
 
 /** How far around a box a hit can reach, world units (for querying a spatial index). */
 export function hitReach(settings: HitSettings, zoom: number): number {
   const b = bandsOf(settings, zoom);
-  return Math.max(b.O, b.Oc, b.Rs + b.Rr) + 4 / (zoom > 0 ? zoom : 1);
+  return Math.max(b.O, b.Oc) + 4 / (zoom > 0 ? zoom : 1);
 }

@@ -71,7 +71,6 @@ export const Sticker = forwardRef<HTMLDivElement, StickerProps>(function Sticker
     >
       <div
         className={cx('relative cursor-grab', fresh && 'anim-sticker', q && d.pulse && 'jk-q-attn')}
-        style={{ ['--rot' as string]: `${item.rot || 0}deg`, transform: `rotate(${item.rot || 0}deg)` }}
         onDoubleClick={(e) => {
           e.stopPropagation();
           setLeaving(true);

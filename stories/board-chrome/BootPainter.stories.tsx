@@ -16,7 +16,7 @@ const items = (): Item[] => [
   { id: 'sec', type: 'section', x: -40, y: -60, w: 1000, h: 420, data: { title: 'This week' } },
   cardItem('a', 0, 20, 'Research'),
   cardItem('b', 300, 20, 'Plan'),
-  sticky('s', 620, 0, 'Call the printer before noon', 'butter', { rot: -2 }),
+  sticky('s', 620, 0, 'Call the printer before noon', 'butter'),
   sticky('t', 0, 420, 'Rename the project folder', 'sky'),
   { id: 'txt', type: 'text', x: 300, y: 440, w: 300, h: 40, data: { text: 'Launch plan' } },
 ];

@@ -80,7 +80,7 @@ describe('declarations', () => {
   });
 
   it('parity caps follow PARITY_TABLE.widget; only Files takes drops', () => {
-    expect(dataWidgetParityCaps(widget('note')).dock).toEqual({ width: 360 });
+    expect(dataWidgetParityCaps(widget('note')).dock).toEqual({}); // D-97: its own width in a sidebar
     expect(dataWidgetParityCaps(widget('note')).drop).toBeUndefined();
     expect(dataWidgetParityCaps(widget('files')).drop).toBeDefined();
   });

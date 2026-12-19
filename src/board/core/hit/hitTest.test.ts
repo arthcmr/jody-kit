@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../types';
-import {
-  allowZone,
-  hitReach,
-  hitTest,
-  rotZoneAt,
-  toLocal,
-  zoneAt,
-  type HitCandidate,
-  type HitSettings,
-} from './hitTest';
+import { allowZone, hitReach, hitTest, toLocal, zoneAt, type HitCandidate, type HitSettings } from './hitTest';
 
 const S: HitSettings = { edgeOut: 16, edgeIn: 10, cornerZone: 44 };
 const card = (id: string, x: number, y: number, w = 200, h = 100, extra: Partial<HitCandidate> = {}): HitCandidate => ({
@@ -102,16 +93,8 @@ describe('hitTest', () => {
     expect(allowZone('n', ['e'])).toBeNull();
   });
 
-  it('tests rotated cards in their own frame', () => {
-    // a 200 x 100 card turned 90 degrees about its middle (100, 50) covers x 50..150, y -50..150
-    const c = [card('r', 0, 0, 200, 100, { rot: 90 })];
-    expect(hitTest({ x: 100, y: -40 }, c, S, 1)).toMatchObject({ zone: 'w' });
-    expect(hitTest({ x: 100, y: 140 }, c, S, 1)).toMatchObject({ zone: 'e' });
-    expect(hitTest({ x: 10, y: 50 }, c, S, 1)).toBeNull();
-    expect(hitTest({ x: 100, y: 50 }, c, S, 1)).toMatchObject({ zone: 'body' });
-    const l = toLocal({ x: 100, y: -50 }, c[0]!);
-    expect(l.x).toBeCloseTo(0);
-    expect(l.y).toBeCloseTo(50);
+  it('reads the point relative to the box (nothing is turned)', () => {
+    expect(toLocal({ x: 100, y: -50 }, card('r', 40, 10))).toEqual({ x: 60, y: -60 });
   });
 
   it('lets the pointer through a zone body but hits its edges and header', () => {
@@ -145,20 +128,16 @@ describe('hitTest', () => {
     expect(hitTest({ x: 100, y: 104 }, c, S, 1)).toMatchObject({ kind: 'seam', axis: 'col', a: 'a', b: 'b' });
   });
 
-  it('checks rotate rings last, outside the corners', () => {
-    const c = [card('r', 0, 0, 200, 100, { rotate: true })];
-    // 16..34 px from the nw corner, pointing away from the card (225 degrees)
-    expect(hitTest({ x: -20, y: -20 }, c, S, 1)).toEqual({ kind: 'item', id: 'r', zone: 'rotate', corner: 'nw' });
-    expect(hitTest({ x: 220, y: 120 }, c, S, 1)).toMatchObject({ zone: 'rotate', corner: 'se' });
-    // the corner band itself wins over the ring
+  it('has no rotate zone: off the corner bands, nothing is hit', () => {
+    const c = [card('r', 0, 0, 200, 100)];
+    // where the rotate ring used to be (16..34 px out from the nw corner)
+    expect(hitTest({ x: -20, y: -20 }, c, S, 1)).toBeNull();
+    expect(hitTest({ x: 220, y: 120 }, c, S, 1)).toBeNull();
     expect(hitTest({ x: -5, y: -5 }, c, S, 1)).toMatchObject({ zone: 'nw' });
-    expect(rotZoneAt(100, 50, 200, 100, { Rs: 16, Rr: 18, spread: 90 })).toBeNull();
-    const noRot = [card('n', 0, 0)];
-    expect(hitTest({ x: -20, y: -20 }, noRot, S, 1)).toBeNull();
   });
 
   it('reach covers the widest band', () => {
-    expect(hitReach(S, 1)).toBe(38);
-    expect(hitReach(S, 2)).toBe(19);
+    expect(hitReach(S, 1)).toBe(20);
+    expect(hitReach(S, 2)).toBe(10);
   });
 });

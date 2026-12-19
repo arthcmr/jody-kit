@@ -223,6 +223,54 @@ export const LAB_TUNED = {
   guideLook: 'figma',
   guideCol: 'var(--look-guide-col)',
   guideMark: 'var(--look-guide-mark)',
+  // D-109, D-116: a mouse pan glides on after you let go (Guile's tuned inertia, labState.js BASE)
+  panInertia: true,
+  panGlide: 200, // ms: the time to lose about two thirds of the speed
+  panInertiaMax: 8.4, // px a ms: the fastest it starts
+  panInertiaMin: 0.3, // px a ms: slower than this when you let go, no glide
+  // D-112, D-116: every part of the glide
+  piCurve: 'friction', // 'friction' slows a little more every frame; 'ease' runs `piDur` on the `piEase` curve
+  piBoost: 0.8, // x the speed you let go at
+  piDur: 1200, // ease: how long the glide takes, ms
+  piEase: { type: 'easing', ease: [0.15, 0.85, 0.25, 1], duration: 1.2 }, // ease: the curve (its duration is not used)
+  piWindow: 100, // ms of the drag's end that set the speed
+  piHold: 60, // ms held still before letting go: no glide
+  piStop: 0.03, // px a ms: the glide ends under this speed
+  piAxis: 0, // degrees: a flick this close to straight glides straight (0: off)
+  piEdge: 'stop', // at the board's edge: 'slide' on along it, or 'stop'
+  // D-120: a section's own corner handles (grey and held), started from the big card's set
+  aGap: 22,
+  aExt: -23.5,
+  aRound: 100,
+  aWid: 4,
+  aGapHeld: 3,
+  aExtHeld: -5.5,
+  aRoundHeld: 100,
+  aWidHeld: 5,
+  // D-117: holding a card at the screen's edge pans the board, faster the further you push. Owner decision A5: on, and
+  // faster than the app (app: deMin 0.15, deMax 2.4).
+  dragEdge: true,
+  deZone: 48, // px from the screen's edge where it starts
+  deMin: 0.3, // px a ms at the start of that band
+  deMax: 3.6, // px a ms at full push
+  deRamp: 160, // px of push (past the window's edge too) to reach full speed
+  deCurve: 1.6, // how it builds: 1 even, more is gentle first then quick
+  // D-104, D-113, D-121: the section grip (colour is the `--grip` token, not a setting)
+  gripLen: 26, // line length, px on screen at 100%
+  gripLines: 2,
+  gripGap: 5, // between the lines, px
+  gripStroke: 2, // line thickness, px
+  gripX: 20, // from the section's left edge, px
+  gripY: 16, // from its top edge, px
+  gripTint: 35, // D-113: on a coloured section, the grip is its fill this much darker (lighter on a dark fill), %
+  gripOp: 100, // %
+  gripStrip: 40, // the strip you hold to move the section, px tall
+  gripFollow: 0.15, // 0: the same size on screen at every zoom; 1: grows and shrinks with the board
+  gripMinZ: 59, // shown from this zoom, %
+  // D-99, D-100: what drops into a section is placed beside or under what is there (owner decision C6: on)
+  organizeOnDrop: true,
+  // D-109: double-clicking a card centres it at 100%, as C does
+  dblCenter: true,
 } satisfies Record<string, LabValue>;
 
 // ---------------------------------------------------------------------------------- cursors and handles (DEF)
@@ -234,8 +282,6 @@ export const KP = [
   'corner',
   'cout',
   'cinn',
-  'rotStart',
-  'rotr',
   'llen',
   'thick',
   'gap',
@@ -253,62 +299,82 @@ export interface Keyframe {
   v: Record<string, number>;
 }
 
-/** Guile's cursor lab defaults (cursors/settings.js:11, DEF, Dec 7). Colors as CSS variable references. */
+/** Keyframes of Guile's preset v02 (cursors/settings.js PRESET `kf`, D-93), without the rotate keys. */
+const V02_KF: Keyframe[] = [
+  {
+    id: 'min',
+    z: 'min',
+    v: { out: 24, inn: 14, corner: 44, cout: 8, cinn: 18, llen: 70, thick: 3, gap: 12, hovScale: 5, arcR: 24 },
+  },
+  {
+    id: 'one',
+    z: 'one',
+    v: { out: 14, inn: 14, corner: 44, cout: 8, cinn: 18, llen: 70, thick: 4, gap: 12, hovScale: 2.5, arcR: 24 },
+  },
+  {
+    id: 'max',
+    z: 'max',
+    v: { out: 24, inn: 14, corner: 44, cout: 8, cinn: 18, llen: 70, thick: 6, gap: 12, hovScale: 2.5, arcR: 24 },
+  },
+];
+
+/**
+ * Cursor and handle look defaults: cursors/settings.js DEF (Dec 7) with Guile's preset v02 on top (PRESET, D-93,
+ * owner decision C5). Colors as CSS variable references; the blue arrow reads the kit's cursor blue token. The rotate
+ * and hover tilt keys (`hovTiltOn`, `hovTilt`, `rotSpread`, `rotStart`, `rotr`) are gone (C1), and so is `hovArcs` (A6:
+ * the app's engine never read it; the grey hover arcs always show).
+ */
 export const CURSOR_DEF = {
   // cursors
-  arrowCol: 'black',
+  arrowCol: 'blue', // v02 (DEF: black)
   arrowHex: 'var(--look-arrow-hex)',
-  arrowSize: 1,
+  arrowSize: 0.85, // v02
   textCol: 'black',
   textHex: 'var(--look-text-hex)',
-  textSize: 1,
+  textSize: 0.8, // v02
   baseCol: 'black',
   baseHex: 'var(--look-base-hex)',
-  baseSize: 1,
-  cGlow: true,
-  cGlowOp: 100,
+  baseSize: 1.35, // v02
+  cGlow: false, // v02
+  cGlowOp: 45, // v02
   render: 'overlay',
   dir: 'both',
   point: 'out',
   curve: true,
-  sweep: 90,
-  text: '180:631',
+  sweep: 70, // v02
+  text: '180:641', // v02
   // handles
-  mode: 'static',
+  mode: 'follow', // v02
   mag: 60,
   cmag: false,
-  cmagS: 70,
-  prof: 'flat',
-  taper: 35,
-  hLight: 'off',
-  hGlowR: 10,
-  hGlowOp: 60,
-  hSpillMode: 'off',
-  hSpillR: 140,
-  hSpillOp: 35,
+  cmagS: 40, // v02
+  prof: 'taper', // v02
+  taper: 90, // v02
+  hLight: 'press', // v02
+  hGlowR: 26, // v02
+  hGlowOp: 30, // v02
+  hSpillMode: 'press', // v02
+  hSpillR: 90, // v02
+  hSpillOp: 15, // v02
   pinch: 2.5,
   padOn: false,
   padX: 20,
   padY: 20,
   arcPct: 100,
-  arcMatch: true,
+  arcMatch: false, // v02
   // card states
   hovScaleOn: false,
-  hovTiltOn: false,
-  hovTilt: 1,
   hovShadow: true,
-  hovArcs: true,
   hovLine: false,
   hovLineCol: 'var(--look-hov-line-col)',
-  hovLineOp: 60,
-  hovLineGap: 4,
-  hovLineW: 3,
+  hovLineOp: 5, // v02
+  hovLineGap: 5, // v02
+  hovLineW: 2.5, // v02
   hovFill: false,
   hovFillCol: 'var(--look-hov-fill-col)',
-  hovFillOp: 15,
+  hovFillOp: 35, // v02
   selStyle: '1',
   // trigger areas
-  rotSpread: 90,
   minz: 35,
   minzc: 35,
   zones: false,
@@ -318,8 +384,6 @@ export const CURSOR_DEF = {
   corner: 44,
   cout: 16,
   cinn: 10,
-  rotStart: 16,
-  rotr: 18,
   llen: 70,
   thick: 4,
   gap: 14,
@@ -328,7 +392,7 @@ export const CURSOR_DEF = {
   selW: 4,
   selGap: 3.5,
   kfEase: 'linear' as 'linear' | 'smooth',
-  kf: null as Keyframe[] | null,
+  kf: V02_KF as Keyframe[] | null,
 };
 export type CursorSettings = Omit<typeof CURSOR_DEF, 'kf'> & { kf: Keyframe[] | null };
 
@@ -606,7 +670,6 @@ export const DEFAULT_SETTINGS: InteractionSettings = {
   liftOut: LAB_TUNED.holdOutMs, // TUNED.holdOutMs 220
   settle: LAB_TUNED.settleMs, // TUNED.settleMs 260
   part: 220, // docs/04 section 6 (neighbours part in 220 ms)
-  rotateSnap: 15, // docs/04 section 3 (note preset)
   minZoom: minZ(), // lib/cameraMath.js minZ() with deep zoom (shown as 40%)
   maxZoom: MAX_Z, // 1.35 (shown as 150%)
   fullZoom: FULL_Z, // 0.9 (shown as 100%)

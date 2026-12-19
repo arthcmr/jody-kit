@@ -33,14 +33,12 @@ export interface FakeRuntime extends BoardRuntime {
 }
 
 const ZONE_TYPES = new Set(['area', 'frame', 'linkset', 'calendar', 'archive', 'section']);
-const ROTATES = new Set(['sticky', 'doc', 'media', 'testcard']);
 
-/** Default capabilities: resize on every side, rotate for stickies, docs, media and test cards, link for cards. */
+/** Default capabilities: resize on every side, link for cards. */
 export function defaultCaps(item: Item): Capabilities {
   return {
     move: true,
     resize: { min: { w: 40, h: 40 }, sides: 'all' },
-    rotate: ROTATES.has(item.type) ? { snapDeg: 15 } : false,
     link: ZONE_TYPES.has(item.type) ? false : { axes: ['row', 'col'] },
     zone: ZONE_TYPES.has(item.type),
   };
@@ -113,11 +111,11 @@ export function createFakeRuntime(o: FakeRuntimeOptions): FakeRuntime {
     viewport: () => vp,
   };
 
-  const boxOf = (id: string): (Box & { rot?: number }) | null => {
+  const boxOf = (id: string): Box | null => {
     const b = state.boxes[id];
     if (b) return b;
     const it = items.get(id);
-    return it ? { x: it.x, y: it.y, w: it.w, h: it.h, rot: it.rot } : null;
+    return it ? { x: it.x, y: it.y, w: it.w, h: it.h } : null;
   };
 
   const capsOf = (item: Item) => (o.caps ?? defaultCaps)(item);
@@ -149,9 +147,7 @@ export function createFakeRuntime(o: FakeRuntimeOptions): FakeRuntime {
       cands.push({
         id,
         box: { x: b.x, y: b.y, w: b.w, h: b.h },
-        rot: b.rot,
         sides: c.resize ? (c.resize.sides ?? 'all') : false,
-        rotate: !!c.rotate,
         zone: !!c.zone,
         selected: sel.has(id),
         z: i,
@@ -159,19 +155,7 @@ export function createFakeRuntime(o: FakeRuntimeOptions): FakeRuntime {
       });
     });
     const w = { x: (p.x - cam.x) / cam.z, y: (p.y - cam.y) / cam.z };
-    const look = s.look;
-    const h = coreHitTest(
-      w,
-      cands,
-      {
-        edgeOut: s.edgeOut,
-        edgeIn: s.edgeIn,
-        cornerZone: s.cornerZone,
-        rotStart: +(look.rotStart ?? 16),
-        rotRing: +(look.rotr ?? 18),
-      },
-      cam.z,
-    );
+    const h = coreHitTest(w, cands, { edgeOut: s.edgeOut, edgeIn: s.edgeIn, cornerZone: s.cornerZone }, cam.z);
     return h as Hit | null;
   };
 

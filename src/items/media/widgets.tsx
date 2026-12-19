@@ -48,11 +48,11 @@ export interface MediaWidgetContext {
 
 const MEDIA_MIN = { w: 160, h: 120 };
 
-/** Capabilities of a media card by kind: images and videos keep their aspect; audio neither links nor rotates. */
+/** Capabilities of a media card by kind: images and videos keep their aspect; audio does not link. */
 export function mediaCaps(item: MediaItem): Capabilities {
   const kind = item.data.kind;
   if (kind === 'audio')
-    return { move: true, resize: { min: MEDIA_MIN, aspect: 'free', sides: 'all' }, corner: { radius: 20 } };
+    return { move: true, resize: { min: MEDIA_MIN, aspect: 'free', sides: 'all' }, dock: {}, corner: { radius: 20 } };
   const keep = kind === 'image' || kind === 'video' || kind === 'recording';
   return media({ aspect: keep ? 'keep' : 'free', min: MEDIA_MIN, corner: { radius: 20 } });
 }
@@ -130,7 +130,7 @@ export function createMediaWidgets(ctx: MediaWidgetContext = {}): MediaWidgetDef
     icon: icon(FileText),
     category: 'media',
     render: ({ item }) => <DocCard item={item} />,
-    caps: card({ min: { w: 260, h: 160 }, rotate: { snapDeg: 15 }, corner: { radius: 20 } }),
+    caps: card({ min: { w: 260, h: 160 }, corner: { radius: 20 } }),
     parityCaps: parityCapsFor('doc') as (item: DocItem) => Capabilities,
     kinds: () => ['card', 'doc'],
     create: (at) => ({ x: at.x, y: at.y, w: 360, h: 420, data: { kind: 'markdown', title: 'Untitled', text: '' } }),

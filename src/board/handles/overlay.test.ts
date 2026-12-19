@@ -168,10 +168,12 @@ describe('hover handles', () => {
     // four corners, each an M...L... run
     expect(c.split('M').length - 1).toBe(4);
   });
-  it('a rotated card turns its handles with it', () => {
-    const { set, root } = mount({ items: [card('a', 0, 0, 200, 140, { rot: 20 })] });
+  it('handles draw straight: a stored rotation is ignored (C1)', () => {
+    const turned = { ...card('a', 0, 0, 200, 140), rot: 20 } as ReturnType<typeof card>;
+    const { set, root } = mount({ items: [turned] });
     set({ phase: 'hover', hover: { kind: 'item', id: 'a', zone: 'e' } });
-    expect(root.querySelector('[data-jk-part="handles"]')!.getAttribute('transform')).toMatch(/^rotate\(20 /);
+    expect(root.querySelector('[data-jk-part="handles"]')!.getAttribute('transform')).toBeNull();
+    expect(root.querySelector('[data-jk-part="zones"]')).toBeNull();
   });
 });
 

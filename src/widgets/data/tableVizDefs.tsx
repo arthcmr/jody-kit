@@ -208,7 +208,6 @@ export const tableCardCaps = (): Capabilities =>
     min: { ...TABLE_CARD_MIN },
     resize: { autoHeight: true },
     fold: { height: 52, look: 'header' },
-    dock: false,
     tabs: false,
     corner: { radius: 16 },
   });
@@ -217,7 +216,6 @@ export const vizCardCaps = (): Capabilities =>
   card({
     min: { ...VIZ_CARD_MIN },
     fold: { height: 52, look: 'header' },
-    dock: false,
     tabs: false,
     corner: { radius: 20 },
   });

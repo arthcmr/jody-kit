@@ -29,7 +29,6 @@ import {
   numQ,
   offRect,
   parseBezier,
-  rotWedge,
   roomOf,
   rr,
   selOffset,
@@ -167,7 +166,6 @@ export function createOverlay(
   const gSels = svgEl('g', { 'data-jk-part': 'rings', fill: 'none' }, svg);
   const gSeams = svgEl('g', { 'data-jk-part': 'seams' }, svg);
   const gHandles = svgEl('g', { 'data-jk-part': 'handles' }, svg);
-  const pZones = svgEl('path', { 'data-jk-part': 'zones', class: 'jk-handles-zone' }, gHandles);
   const pCorners = svgEl('path', { 'data-jk-part': 'corners', class: 'jk-handles-corners' }, gHandles);
   const pArc = svgEl('path', { 'data-jk-part': 'arc', class: 'jk-handles-hl' }, gHandles);
   const pLine = svgEl('path', { 'data-jk-part': 'line', class: 'jk-handles-hl' }, gHandles);
@@ -323,20 +321,20 @@ export function createOverlay(
           let h = b.h * z;
           const cx = cam.x + (b.x + b.w / 2) * z;
           const cy = cam.y + (b.y + b.h / 2) * z;
-          let rot = b.rot ?? it.rot ?? 0;
+          let tilt = 0;
           let s = 1;
           // the board lifts a held card (data-held) and shrinks / tilts a card about to join: the handles follow
           if (!red && liftIds.has(id)) s *= 1 + (runtime.settings.liftScale - 1) * clamp01(st.held);
           if (joinIds.has(id)) {
             s *= numOr(look, 'joinScale', 1);
-            rot += num(look, 'joinTilt', 0);
+            tilt += num(look, 'joinTilt', 0);
           }
           w *= s;
           h *= s;
           g = geoOf(id, it.type, cx - w / 2, cy - h / 2, w, h, {
             R: runtime.radiusOf(id) * z * s,
             N,
-            rot,
+            tilt,
             z,
             collapsed: !!it.fold,
           });
@@ -376,7 +374,7 @@ export function createOverlay(
       return gs.length ? unionGeo(gs[0]!, gs) : null;
     };
     const roomFor = (g: Geo): Room => {
-      if (!look.handleRoom || g.rot || g.dock) return NO_ROOM;
+      if (!look.handleRoom || g.tilt || g.dock) return NO_ROOM;
       const gid = groupOf(g.id);
       const others: Array<{ l: number; t: number; r: number; b: number }> = [];
       for (const id of order) {
@@ -397,7 +395,6 @@ export function createOverlay(
     let hg: Geo | null = null;
     let zone: Side | Corner | null = null;
     let seam: Extract<Hit, { kind: 'seam' }> | null = null;
-    let rotHover: { g: Geo; corner: Corner | null } | null = null;
     const hit = st.hover;
     const src = pressing ? st.pressed : st.phase === 'drag' || st.phase === 'band' || st.phase === 'pan' ? null : hit;
     if (src && (boardReady || pressing)) {
@@ -408,18 +405,10 @@ export function createOverlay(
           zone = hg ? src.zone : null;
         }
       } else if (src.kind === 'seam') seam = src;
-      else if (src.kind === 'item' && src.zone === 'rotate') {
-        const g = geo(src.id);
-        if (g) rotHover = { g, corner: src.corner ?? null };
-      }
-    }
-    if (st.phase === 'rotate' && st.pressed?.kind === 'item') {
-      const g = geo(st.pressed.id);
-      if (g) rotHover = { g, corner: st.pressed.corner ?? null };
     }
     const hovId = hit && (hit.kind === 'item' || hit.kind === 'dock') ? hit.id : null;
     const hovG = hg ?? (hovId && !st.touch && st.tool === 'select' ? geo(hovId) : null);
-    const onHandle = !!(hg || rotHover || seam);
+    const onHandle = !!(hg || seam);
 
     // ---- edge handle (a blue line) and hovered corner (a blue curve)
     const key = zone && hg ? hg.id + zone : seam ? `seam:${seam.a}:${seam.b}` : null;
@@ -429,7 +418,7 @@ export function createOverlay(
       replay(pLine, !!(key && (isSide(zone) || seam)));
       replay(pArc, !!(key && isCorner(zone)));
     }
-    setAttr(gHandles, 'transform', hg && hg.rot ? `rotate(${hg.rot} ${hg.cx} ${hg.cy})` : null);
+    setAttr(gHandles, 'transform', hg && hg.tilt ? `rotate(${hg.tilt} ${hg.cx} ${hg.cy})` : null);
     let lineD = '';
     if (seam) {
       const r = seam.rect;
@@ -526,17 +515,16 @@ export function createOverlay(
     const greyLow = runtime.camera.label() <= numQ(look, 'greyBelow', 68);
     const hovIsGroup = !!(hovG && groupOf(hovG.id));
     const greyGrp = look.greyGroup !== false && hovIsGroup && !pressing;
-    const hovArcs = look.hovArcs !== false;
+    // A6: the grey hover arcs always show (the app's `hovArcs` switch was never read by its engine)
     let arcsG: Geo | null =
-      (handlesOn || greyLow || greyGrp) && hovArcs && !st.touch
+      (handlesOn || greyLow || greyGrp) && !st.touch
         ? pressing
           ? hg
           : hovG && !onHandle && (look.greyHover === true || greyLow || greyGrp) && !hovG.dock
             ? hovG
             : null
         : null;
-    if (!arcsG && !pressing && !seam && hovG?.dock && hovArcs && look.greyGroup !== false && dockStack(hovG.id))
-      arcsG = hovG;
+    if (!arcsG && !pressing && !seam && hovG?.dock && look.greyGroup !== false && dockStack(hovG.id)) arcsG = hovG;
     if (seam) arcsG = null;
     if (arcsG && !pressing && quiet(arcsG)) arcsG = null;
     if (HOLD.g && HOLD.t > 0 && !pressing && !quiet(HOLD.g)) arcsG = HOLD.g;
@@ -544,13 +532,13 @@ export function createOverlay(
     if (arcsG) {
       const held = arcsG === HOLD.g ? HOLD.k : 0;
       if (!hg || held)
-        setAttr(gHandles, 'transform', arcsG.rot ? `rotate(${arcsG.rot} ${arcsG.cx} ${arcsG.cy})` : null);
+        setAttr(gHandles, 'transform', arcsG.tilt ? `rotate(${arcsG.tilt} ${arcsG.cx} ${arcsG.cy})` : null);
       let ring: Geo = arcsG;
       let corners: Corner[] = [...CORNERS];
       const grpJoin = !pressing && arcsG === HOLD.g && st.intent?.kind === 'join';
       const gid = groupOf(arcsG.id);
-      if (gid && look.seam !== false && (!arcsG.rot || arcsG === HOLD.g)) {
-        if (st.modifiers.meta && !grpJoin && !arcsG.rot) {
+      if (gid && look.seam !== false && (!arcsG.tilt || arcsG === HOLD.g)) {
+        if (st.modifiers.meta && !grpJoin && !arcsG.tilt) {
           if (!held) corners = corners.filter((k) => !(k.split('') as Side[]).some((sd) => neighbour(arcsG!.id, sd)));
         } else ring = groupRing(arcsG, membersGeo(gid)) || arcsG;
       }
@@ -585,15 +573,6 @@ export function createOverlay(
     setAttr(pCorners, 'd', cornersD);
     setAttr(pCorners, 'data-on', arcsG ? '' : null);
     lastGrey = arcsG && !(arcsG === HOLD.g && HOLD.t > 0) ? { id: arcsG.id, g: groupOf(arcsG.id) } : null;
-
-    // ---- rotate zone affordance (the wedge, only with the lab's "show trigger areas") and the debug trigger areas
-    let zonesD = '';
-    if (rotHover && (look.zones === true || look.showZones === true)) {
-      const g = rotHover.g;
-      setAttr(gHandles, 'transform', g.rot ? `rotate(${g.rot} ${g.cx} ${g.cy})` : null);
-      zonesD = (rotHover.corner ? [rotHover.corner] : CORNERS).map((k) => rotWedge(g, k, ctx)).join('');
-    }
-    setAttr(pZones, 'd', zonesD);
 
     // ---- Cmd over linked cards: the seams show as a blue line with a broken-link pill; Cmd on a seam: the lock line
     const seamSpecs: ElSpec[] = [];
@@ -729,18 +708,18 @@ export function createOverlay(
         let g = geo(id);
         if (!g) continue;
         let rkey = id;
-        if (it.glue && look.seam !== false && !g.rot) {
+        if (it.glue && look.seam !== false && !g.tilt) {
           const gid = it.glue.g;
           if (doneG.has(gid)) continue;
           const all = groups.get(gid) ?? [];
           if (all.length > 1 && all.every((x) => selSet.has(x))) {
             doneG.add(gid);
             const ring = groupRing(g, membersGeo(gid));
-            if (ring) g = { ...ring, rot: 0 };
+            if (ring) g = { ...ring, tilt: 0 };
             rkey = 'g:' + gid;
           }
         }
-        const tr = g.rot ? `rotate(${g.rot} ${g.cx} ${g.cy})` : null;
+        const tr = g.tilt ? `rotate(${g.tilt} ${g.cx} ${g.cy})` : null;
         ringSpecs.push({
           key: rkey,
           tag: 'path',
@@ -780,7 +759,7 @@ export function createOverlay(
     const fg = f && fit ? geo(f) : null;
     if (fg) {
       const fo = selOffset(ctx) + selWid(ctx) / 2 + 3;
-      const tr = fg.rot ? `rotate(${fg.rot} ${fg.cx} ${fg.cy})` : null;
+      const tr = fg.tilt ? `rotate(${fg.tilt} ${fg.cx} ${fg.cy})` : null;
       ringSpecs.push({
         key: 'focus:' + f,
         tag: 'path',
@@ -851,7 +830,7 @@ export function createOverlay(
           key: id,
           tag: 'g',
           ns: 'svg',
-          attrs: { transform: g.rot ? `rotate(${g.rot} ${g.cx} ${g.cy})` : null },
+          attrs: { transform: g.tilt ? `rotate(${g.tilt} ${g.cx} ${g.cy})` : null },
           children,
         });
       }
@@ -863,12 +842,12 @@ export function createOverlay(
     const prevTop: ElSpec[] = [];
     const prevUnder: ElSpec[] = [];
     const sb = (b: Box) => ({ x: cam.x + b.x * z, y: cam.y + b.y * z, w: b.w * z, h: b.h * z });
-    const iconSvg = (key: string, d: string, size: number, rot = 0): ElSpec => ({
+    const iconSvg = (key: string, d: string, size: number, deg = 0): ElSpec => ({
       key,
       tag: 'svg',
       ns: 'svg',
       attrs: { viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true' },
-      style: rot ? { transform: `rotate(${rot}deg)` } : {},
+      style: deg ? { transform: `rotate(${deg}deg)` } : {},
       children: [{ key: 'p', tag: 'path', ns: 'svg', attrs: { d } }],
     });
     const px = (v: number) => `${f2(v)}px`;
@@ -1001,7 +980,7 @@ export function createOverlay(
         const area = sb(pv.rect ?? tb);
         const tint = pv.tone === 'done' ? 'var(--jk-tint-done, var(--ok))' : 'var(--jk-tint, var(--acc))';
         const rad = pv.rect ? 16 * z : tg.R;
-        const tr = !pv.rect && tg.rot ? `rotate(${tg.rot} ${tg.cx} ${tg.cy})` : null;
+        const tr = !pv.rect && tg.tilt ? `rotate(${tg.tilt} ${tg.cx} ${tg.cy})` : null;
         prevSvg.push({
           key: 'drop-ring',
           tag: 'path',
@@ -1066,7 +1045,7 @@ export function createOverlay(
     } else if (it?.kind === 'nest') {
       const pg = geo(it.parentId);
       if (pg) {
-        const tr = pg.rot ? `rotate(${pg.rot} ${pg.cx} ${pg.cy})` : null;
+        const tr = pg.tilt ? `rotate(${pg.tilt} ${pg.cx} ${pg.cy})` : null;
         prevSvg.push({
           key: 'nest-ring',
           tag: 'path',
@@ -1096,7 +1075,7 @@ export function createOverlay(
     } else if (it?.kind === 'tab') {
       const hgT = geo(it.hostId);
       if (hgT) {
-        const tr = hgT.rot ? `rotate(${hgT.rot} ${hgT.cx} ${hgT.cy})` : null;
+        const tr = hgT.tilt ? `rotate(${hgT.tilt} ${hgT.cx} ${hgT.cy})` : null;
         prevSvg.push({
           key: 'tab-ring',
           tag: 'path',
@@ -1207,7 +1186,7 @@ export function createOverlay(
     if (u) reconcile(u, prevUnder);
 
     // ---- cursor
-    if (cursorMode === 'native') applyCursor(st, ctx, hg, zone, seam, rotHover, far, boardReady);
+    if (cursorMode === 'native') applyCursor(st, ctx, hg, zone, seam, far, boardReady);
 
     if (again && !disposed) kick();
   }
@@ -1218,7 +1197,6 @@ export function createOverlay(
     hg: Geo | null,
     zone: Side | Corner | null,
     seam: Extract<Hit, { kind: 'seam' }> | null,
-    rotHover: { g: Geo } | null,
     far: boolean,
     boardReady: boolean,
   ) {
@@ -1227,7 +1205,6 @@ export function createOverlay(
     const hit = st.hover;
     let over: CursorInput['over'] = { kind: 'none' };
     if (hg && zone) over = { kind: 'zone', zone, g: hg };
-    else if (rotHover) over = { kind: 'rotate', g: rotHover.g };
     else if (seam) over = { kind: 'seam', axis: seam.axis };
     else if (hit?.kind === 'port' && boardReady) over = { kind: 'port' };
     else if (hit && (hit.kind === 'item' || hit.kind === 'dock'))

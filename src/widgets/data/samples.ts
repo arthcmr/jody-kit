@@ -73,6 +73,31 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 /** Default clock for samples: Thursday January 15 2026, 09:41 PT (the fixtures' fixed time). */
 export const SAMPLE_NOW = Date.UTC(2026, 0, 15, 17, 41, 0);
 
+/** Inbox data with two Gmail accounts, the second signed out: `threads` carry `account`, plus `accounts`. Synthetic. */
+export function inboxAccountsSample(seed: number | string = 1, now: number = Date.now()) {
+  const r = rngFor(seed);
+  const accounts = [
+    { email: 'maya@example.com', ok: true },
+    { email: 'maya@example.org', ok: false, reason: 'Google signed it out' },
+  ];
+  let at = now - r.int(3, 15) * 60000;
+  const threads = r.many(SUBJECTS, 4).map((subject, i) => {
+    at -= r.int(10, 90) * 60000;
+    const from = r.pick(NAMES);
+    return {
+      id: `th${i}`,
+      account: 'maya@example.com',
+      subject,
+      from: `${from} <${slug(from)}@example.com>`,
+      snippet: r.pick(SNIPPETS),
+      at,
+      unread: i % 2 === 0,
+      url: `https://mail.example.org/${i}`,
+    };
+  });
+  return { accounts, threads };
+}
+
 /** Sample `item.data` for a widget kind. `now` anchors the times (default SAMPLE_NOW). */
 export function sampleWidgetData(
   kind: RendererName,

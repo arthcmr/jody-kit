@@ -3,7 +3,7 @@
 // open / closed hand for Space and panning). Pure: the overlay hands it plain values.
 
 import type { Corner, Side } from '../../core/types';
-import { RZ, ROTATE, type GlyphSpec } from './cursor';
+import { RZ, type GlyphSpec } from './cursor';
 import { curveAdj, type Geo, type HandleCtx } from './geometry';
 
 export type CursorTool = 'select' | 'pan' | 'draw' | 'sticky' | 'section' | 'text';
@@ -11,12 +11,11 @@ export type CursorTool = 'select' | 'pan' | 'draw' | 'sticky' | 'section' | 'tex
 export interface CursorInput {
   tool: CursorTool;
   phase: string;
-  /** What the pointer is over (or what the gesture started on while resizing / rotating). */
+  /** What the pointer is over (or what the gesture started on while resizing). */
   over:
     | { kind: 'none' }
     | { kind: 'body'; linked?: boolean }
     | { kind: 'zone'; zone: Side | Corner; g: Geo }
-    | { kind: 'rotate'; g: Geo }
     | { kind: 'seam'; axis: 'row' | 'col' }
     | { kind: 'port' };
   /** Pointer in board-root px. */
@@ -37,17 +36,11 @@ export type CursorChoice =
 
 const glyph = (spec: GlyphSpec, force: boolean, name: string): CursorChoice => ({ kind: 'glyph', spec, force, name });
 
-/** The resize glyph for a zone, turned with the card and swung by the corner curve. */
+/** The resize glyph for a zone, leaning with a held card (look.joinTilt) and swung by the corner curve. */
 export function resizeSpec(zone: Side | Corner, g: Geo, px: number, py: number, ctx: HandleCtx): GlyphSpec {
   const dir = ctx.look.dir === 'both' || ctx.look.dir === undefined ? 'both' : ctx.look.point === 'in' ? 'in' : 'out';
   const b = RZ[dir][zone]!;
-  return [b[0], b[1] + g.rot + curveAdj(g, zone, px, py, ctx), b[2]];
-}
-
-/** The rotate glyph for the quadrant of the pointer around the card's middle. */
-export function rotateSpec(g: Geo, px: number, py: number): GlyphSpec {
-  const q = ((py < g.cy ? 'n' : 's') + (px < g.cx ? 'w' : 'e')) as Corner;
-  return [ROTATE[q], 0, 0];
+  return [b[0], b[1] + g.tilt + curveAdj(g, zone, px, py, ctx), b[2]];
 }
 
 /** Picks the cursor. `ctx` carries the look (arrow mode, curve, sweep). */
@@ -80,7 +73,6 @@ export function pickCursor(i: CursorInput, ctx: HandleCtx): CursorChoice | null 
     return glyph(resizeSpec(i.over.zone, i.over.g, i.px, i.py, ctx), true, 'resize');
   if (i.phase === 'split' && i.over.kind === 'seam')
     return glyph(i.over.axis === 'row' ? RZ.both.e! : RZ.both.n!, true, 'resize');
-  if (i.phase === 'rotate' && i.over.kind === 'rotate') return glyph(rotateSpec(i.over.g, i.px, i.py), true, 'rotate');
   if (i.phase === 'drag' || ((i.phase === 'press' || i.holding) && grabCursor))
     return glyph(['grab', 0, 0], true, 'grab');
   if (i.phase === 'band') return glyph(['arrow', 0, 0], true, 'arrow');
@@ -88,8 +80,6 @@ export function pickCursor(i: CursorInput, ctx: HandleCtx): CursorChoice | null 
   switch (i.over.kind) {
     case 'zone':
       return glyph(resizeSpec(i.over.zone, i.over.g, i.px, i.py, ctx), true, 'resize');
-    case 'rotate':
-      return glyph(rotateSpec(i.over.g, i.px, i.py), true, 'rotate');
     case 'seam':
       // Cmd over a seam: the click breaks the link
       if (i.modifiers.meta) return glyph(['point', 0, 0], true, 'link');

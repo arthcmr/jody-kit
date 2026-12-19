@@ -81,7 +81,7 @@ export interface StickyProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
 
 /**
  * A sticky note's content (port of items/Sticky.jsx). A main sticky (paper, author tag, auto-sized text, steps
- * footer) or, for `data.size === 'small'` and for sub-notes (items with a parent), a `SubNote`. Rotation, the
+ * footer) or, for `data.size === 'small'` and for sub-notes (items with a parent), a `SubNote`. The
  * connector line, Add a step and the drop slot are drawn by the board (`StepConnector`, `AddStep`, `DropSlot`).
  */
 export const Sticky = forwardRef<HTMLDivElement, StickyProps>(function Sticky(props, ref) {

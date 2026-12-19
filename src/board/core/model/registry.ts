@@ -41,7 +41,10 @@ const withResize = (base: Capabilities, extra: PresetExtra): Capabilities => {
   return out;
 };
 
-/** Move, free resize with `min`, link on both axes, fold to the 72 px bar, dock at 420, up to 4 tabs. */
+/**
+ * Move, free resize with `min`, link on both axes, fold to the 72 px bar, dock (at the card's own width, clamped; see
+ * `dockWidthFor`), up to 4 tabs.
+ */
 export function card({ min, ...extra }: { min: Size } & PresetExtra): Capabilities {
   return withResize(
     {
@@ -49,7 +52,7 @@ export function card({ min, ...extra }: { min: Size } & PresetExtra): Capabiliti
       resize: { min, aspect: 'free', sides: 'all' },
       link: { axes: ['row', 'col'] },
       fold: { height: 72, look: 'bar' },
-      dock: { width: 420 },
+      dock: {},
       tabs: { max: 4 },
     },
     extra,
@@ -61,6 +64,9 @@ export function zone({ min, ...extra }: { min: Size } & PresetExtra): Capabiliti
   return withResize({ move: true, zone: true, resize: { min, aspect: 'free', sides: 'all' } }, extra);
 }
 
+/** Camera zoom in percent below which a sticky shows no sizing handles (cursors/engine.js STICKY_MINZ 0.76, D-100). */
+export const STICKY_MIN_ZOOM = 76;
+
 /** Sticky steps: a one-level stack of notes under a note (board/stepsCore.js). */
 export const NOTE_STEPS: NestSpec = {
   accepts: ['sticky'],
@@ -71,21 +77,24 @@ export const NOTE_STEPS: NestSpec = {
   fold: true,
 };
 
-/** Sticky behavior: aspect resize (min height 84), rotate with a 15 degree snap, nested steps, ports on every side. */
+/**
+ * Sticky behavior: aspect resize (min height 84), nested steps, ports on every side, the sticky corner set whose sizing
+ * handles hide below 76% zoom (engine.js STICKY_MINZ, D-100).
+ */
 export function note(extra: PresetExtra = {}): Capabilities {
   return withResize(
     {
       move: true,
       resize: { min: { w: 120, h: 84 }, aspect: 'keep', sides: 'all' },
-      rotate: { snapDeg: 15 },
       nest: NOTE_STEPS,
       ports: { sides: [...ALL_SIDES] },
+      handles: { set: 'sticky', minZoom: STICKY_MIN_ZOOM },
     },
     extra,
   );
 }
 
-/** Aspect-locked resize, rotate, link. */
+/** Aspect-locked resize, link, dock at its own width (D-97: any card docks). */
 export function media({
   aspect = 'keep',
   min = { w: 160, h: 120 },
@@ -95,8 +104,8 @@ export function media({
     {
       move: true,
       resize: { min, aspect, sides: 'all' },
-      rotate: { snapDeg: 15 },
       link: { axes: ['row', 'col'] },
+      dock: {},
     },
     extra,
   );
@@ -147,23 +156,18 @@ export function acceptKinds(
 // ---------------------------------------------------------------------------------- resolving capabilities
 
 /** Values a capability gets when a setting switches it on for a type that does not declare it. */
-export function defaultCap(
-  name: CapName,
-  settings: InteractionSettings = DEFAULT_SETTINGS,
-): Capabilities[CapName] | undefined {
+export function defaultCap(name: CapName): Capabilities[CapName] | undefined {
   switch (name) {
     case 'move':
       return true;
     case 'resize':
       return { min: { w: 120, h: 80 }, aspect: 'free', sides: 'all' };
-    case 'rotate':
-      return { snapDeg: settings.rotateSnap };
     case 'link':
       return { axes: ['row', 'col'] };
     case 'fold':
       return { height: 52, look: 'header' };
     case 'dock':
-      return { width: settings.dockWidth };
+      return {};
     case 'tabs':
       return { max: 4 };
     case 'ports':
@@ -174,16 +178,12 @@ export function defaultCap(
   }
 }
 
-const switchCaps = (
-  caps: Capabilities,
-  sw: Partial<Record<CapName, boolean>> | undefined,
-  settings: InteractionSettings,
-) => {
+const switchCaps = (caps: Capabilities, sw: Partial<Record<CapName, boolean>> | undefined) => {
   if (!sw) return;
   for (const [k, on] of Object.entries(sw) as [CapName, boolean | undefined][]) {
     if (on === false) delete caps[k];
     else if (on === true && !caps[k]) {
-      const v = defaultCap(k, settings);
+      const v = defaultCap(k);
       if (v !== undefined) (caps as Record<string, unknown>)[k] = v;
     }
   }
@@ -205,9 +205,9 @@ const isTabMember = (item: Item) => !!item.tab && item.tab.host !== item.id;
 /**
  * The capabilities an item has right now: the definition's caps (or `parityCaps` under the 'parity' profile), then
  * `settings.enable`, then `settings.enableByType[item.type]`, then the item's state:
- * locked items do not move, resize, rotate or link; docked items do not resize on the board, rotate or link;
- * a child (any `parent`) does not link, dock or make tabs; a sub-note (child of a 'stack' parent) does not resize or
- * rotate; nothing nests deeper than `settings.maxNestDepth`; a tab member only keeps fold.
+ * locked items do not move, resize or link; docked items do not resize on the board or link;
+ * a child (any `parent`) does not link, dock or make tabs; a sub-note (child of a 'stack' parent) does not resize;
+ * nothing nests deeper than `settings.maxNestDepth`; a tab member only keeps fold.
  */
 export function resolveCaps<T extends Item>(
   def: WidgetDef<T, unknown, unknown> | undefined,
@@ -217,35 +217,29 @@ export function resolveCaps<T extends Item>(
 ): Capabilities {
   const src = def ? (settings.profile === 'parity' && def.parityCaps ? def.parityCaps : def.caps) : { move: true };
   const caps: Capabilities = { ...(typeof src === 'function' ? src(item) : src) };
-  switchCaps(caps, settings.enable, settings);
-  switchCaps(caps, settings.enableByType[item.type], settings);
+  switchCaps(caps, settings.enable);
+  switchCaps(caps, settings.enableByType[item.type]);
 
   if (item.locked) {
     caps.move = false;
     caps.resize = false;
-    caps.rotate = false;
     caps.link = false;
   }
   if (item.dock) {
     caps.resize = false;
-    caps.rotate = false;
     caps.link = false;
   }
   if (item.parent) {
     caps.link = false;
     caps.dock = false;
     caps.tabs = false;
-    if (ctx.parentCaps?.nest?.layout === 'stack') {
-      caps.resize = false;
-      caps.rotate = false;
-    }
+    if (ctx.parentCaps?.nest?.layout === 'stack') caps.resize = false;
   }
   const depth = ctx.depth ?? (item.parent ? 1 : 0);
   if (caps.nest && depth >= Math.min(caps.nest.maxDepth ?? 1, settings.maxNestDepth)) delete caps.nest;
   if (isTabMember(item)) {
     caps.move = false;
     caps.resize = false;
-    caps.rotate = false;
     caps.link = false;
     caps.dock = false;
   }
@@ -299,7 +293,6 @@ export function createRegistry<R = unknown, I = unknown>(defs: AnyDef<R, I>[] = 
 // ---------------------------------------------------------------------------------- parity: today's jody-app behavior
 
 const LINK = { axes: ['row', 'col'] } as const satisfies Capabilities['link'];
-const ROT = { snapDeg: 15 } as const;
 const FOLD_HEADER = { height: 52, look: 'header' } as const; // lab/glueBase.js FOLD_H
 const FOLD_BAR = { height: 72, look: 'bar' } as const; // lab/glueBase.js FOLD_H_JODY
 const rs = (w: number, h: number, extra: Partial<ResizeCap> = {}): ResizeCap => ({
@@ -334,13 +327,55 @@ export const CONNECTABLE_TYPES = [
 ] as const;
 /** board/Board.jsx zoneLike (pointer-through containers). */
 export const ZONE_TYPES = ['matrix', 'archive', 'frame', 'linkset', 'area', 'calendar'] as const;
-/** board/Board.jsx canDock (focus/dockOps.js DOCKABLE plus widget). */
-export const DOCKABLE_TYPES = ['widget', 'linkset', 'slack', 'conn'] as const;
+/**
+ * lib/docking.js NO_DOCK (D-97): sticky notes, the things that carry cards, lines and stickers never dock. Everything
+ * else docks (board/Board.jsx canDock: a widget, or `canDockItem`), except a child (in Links, a step, a tab member).
+ */
+export const NO_DOCK_TYPES = [
+  'sticky',
+  'area',
+  'frame',
+  'calendar',
+  'matrix',
+  'archive',
+  'edge',
+  'sticker',
+  'section',
+] as const;
+/** The parity types that dock: every PARITY_TABLE type not in NO_DOCK_TYPES. */
+export const DOCKABLE_TYPES = [
+  'text',
+  'stroke',
+  'linkset',
+  'table',
+  'viz',
+  'doc',
+  'media',
+  'prompt',
+  'player',
+  'web',
+  'testcard',
+  'widget',
+  'note',
+  'result',
+  'link',
+  'image',
+  'voice',
+  'pagethumb',
+  'slack',
+  'conn',
+] as const;
+/** lab/dragAssist.js SOLID (D-105): zones that keep the safe distance like cards. */
+export const SOLID_TYPES = ['frame', 'linkset', 'calendar'] as const;
+/** Docks at its own width, clamped (focus/dockOps.js `asDockable` for a type with no DOCK_W). */
+const DW: Pick<Capabilities, 'dock'> = { dock: {} };
 
 /**
- * Capabilities per jody-app type today. Sources: cursors/engine.js:30-50 `KIND` (min sizes, radius, rotate, zone),
- * lab/glueBase.js `CONNECTABLE` (link), board/Board.jsx:956,961 `canDock`/`canTab`, focus/dockOps.js `DOCK_W`,
- * lab/LabLayers.jsx:514,588 `NO_TOOLS`/`NO_FOLD` (fold), board/Board.jsx:116 `RADIUS`, research 06 B.1.
+ * Capabilities per jody-app type at 12424b6. Sources: cursors/engine.js:30-50 `KIND` (min sizes, radius, zone, `noTop`;
+ * nothing rotates, `canRotate` is false since D-94), engine.js `STICKY_MINZ` (D-100), lab/glueBase.js `CONNECTABLE`
+ * (link), board/Board.jsx `canDock` with lib/docking.js `NO_DOCK` (D-97), focus/dockOps.js `DOCK_W`/`DOCKABLE`,
+ * lab/dragAssist.js `SOLID` (D-105), lab/LabLayers.jsx `NO_TOOLS`/`NO_FOLD` (fold), board/Board.jsx `RADIUS`,
+ * research 06 B.1.
  * Not verified in a browser (research 06 marks B.1 UNVERIFIED at runtime). Item-field exceptions (audio media,
  * small or step stickies) are in `parityCapsFor`. Drop targets need code and come from each widget's definition.
  */
@@ -348,12 +383,12 @@ export const PARITY_TABLE: Readonly<Record<string, Capabilities>> = {
   sticky: {
     move: true,
     resize: rs(120, 84, { aspect: 'keep' }),
-    rotate: ROT,
     nest: NOTE_STEPS,
     ports: { sides: [...ALL_SIDES] },
+    handles: { set: 'sticky', minZoom: STICKY_MIN_ZOOM },
     corner: r(12),
   },
-  text: { move: true, resize: false, corner: r(8) },
+  text: { move: true, resize: false, ...DW, corner: r(8) },
   matrix: { move: true, zone: true, resize: rs(640, 480) }, // items/ZoneHandles.jsx:16
   archive: {
     move: true,
@@ -362,13 +397,14 @@ export const PARITY_TABLE: Readonly<Record<string, Capabilities>> = {
     nest: { accepts: () => true, layout: 'flow', carry: true },
     corner: r(28),
   },
-  stroke: { move: true, resize: false },
+  stroke: { move: true, resize: false, ...DW },
   sticker: { move: false, resize: false },
   frame: {
     move: true,
     zone: true,
     resize: rs(320, 220),
     nest: { accepts: [...FRAME_CARD_TYPES], layout: 'cells', carry: true },
+    solid: true,
     corner: r(24),
   },
   linkset: {
@@ -377,52 +413,56 @@ export const PARITY_TABLE: Readonly<Record<string, Capabilities>> = {
     resize: rs(360, 200, { autoHeight: true }),
     dock: { width: 420, view: 'compact' },
     nest: { accepts: (c) => !(ZONE_TYPES as readonly string[]).includes(c.type), layout: 'flow', carry: true },
+    solid: true,
     corner: r(24),
   },
   // KIND.area is 160x120; items/ZoneHandles.jsx uses 240x160 (research 06 B.2 #39). The engine's value ships.
+  // D-96, D-122: no top edge, the top corners size it; D-120: its own corner set.
   area: {
     move: true,
     zone: true,
-    resize: rs(160, 120),
+    resize: rs(160, 120, { noEdges: ['n'] }),
+    handles: { set: 'section' },
     nest: { accepts: () => true, layout: 'free', carry: true, geometric: true },
     corner: r(16),
   },
   edge: { move: false, resize: false },
   section: { move: true, resize: false },
-  table: { move: true, resize: rs(320, 200), link: LINK, fold: FOLD_HEADER, corner: r(16) },
-  viz: { move: true, resize: rs(360, 260), link: LINK, fold: FOLD_HEADER, corner: r(20) },
-  calendar: { move: true, zone: true, resize: rs(840, 620), corner: r(28) },
-  doc: { move: true, resize: rs(260, 160), rotate: ROT, link: LINK, fold: FOLD_HEADER, corner: r(20) },
-  media: { move: true, resize: rs(160, 120, { aspect: 'keep' }), rotate: ROT, link: LINK, corner: r(20) },
+  table: { move: true, resize: rs(320, 200), link: LINK, fold: FOLD_HEADER, ...DW, corner: r(16) },
+  viz: { move: true, resize: rs(360, 260), link: LINK, fold: FOLD_HEADER, ...DW, corner: r(20) },
+  calendar: { move: true, zone: true, resize: rs(840, 620), solid: true, corner: r(28) },
+  doc: { move: true, resize: rs(260, 160), link: LINK, fold: FOLD_HEADER, ...DW, corner: r(20) },
+  media: { move: true, resize: rs(160, 120, { aspect: 'keep' }), link: LINK, ...DW, corner: r(20) },
   // prompt: resize is listed in research 06 B.1 but prompt has no KIND entry; min from lab/glueBase.js MIN_W/MIN_H
   prompt: {
     move: true,
     resize: rs(160, 72),
     link: LINK,
     fold: FOLD_HEADER,
+    ...DW,
     ports: { sides: ['w', 'e'] },
     corner: r(22),
   },
-  player: { move: true, resize: rs(260, 160), link: LINK, fold: FOLD_HEADER, corner: r(18) },
-  web: { move: true, resize: rs(300, 300), link: LINK, fold: FOLD_HEADER, corner: r(18) },
-  testcard: { move: true, resize: rs(260, 300), rotate: ROT, link: LINK, fold: FOLD_BAR, corner: r(28) },
+  player: { move: true, resize: rs(260, 160), link: LINK, fold: FOLD_HEADER, ...DW, corner: r(18) },
+  web: { move: true, resize: rs(300, 300), link: LINK, fold: FOLD_HEADER, ...DW, corner: r(18) },
+  testcard: { move: true, resize: rs(260, 300), link: LINK, fold: FOLD_BAR, ...DW, corner: r(28) },
   widget: {
     move: true,
     resize: rs(220, 140),
     link: LINK,
     fold: FOLD_HEADER, // `collapsed`
-    dock: { width: 360 },
+    ...DW, // a widget keeps its own width in a sidebar (lib/docking.js dockLayout)
     tabs: { max: Infinity }, // board/Board.jsx:961 canTab, flag widgets.tabs
     corner: r(24),
   },
   // task cards (board/Board.jsx:62 CARD_TYPES): handles only when linked today ('grab' in engine.js kindOfItem)
-  note: { move: true, resize: false, link: LINK, fold: FOLD_HEADER, corner: r(20) },
-  result: { move: true, resize: false, link: LINK, fold: FOLD_HEADER, corner: r(20) },
-  link: { move: true, resize: false, link: LINK, corner: r(40) },
+  note: { move: true, resize: false, link: LINK, fold: FOLD_HEADER, ...DW, corner: r(20) },
+  result: { move: true, resize: false, link: LINK, fold: FOLD_HEADER, ...DW, corner: r(20) },
+  link: { move: true, resize: false, link: LINK, ...DW, corner: r(40) },
   // image: research 06 B.1 lists aspect resize; no KIND entry (UNVERIFIED)
-  image: { move: true, resize: rs(120, 80, { aspect: 'keep' }), link: LINK, corner: r(20) },
-  voice: { move: true, resize: false, link: LINK, corner: r(20) },
-  pagethumb: { move: true, resize: false, link: LINK },
+  image: { move: true, resize: rs(120, 80, { aspect: 'keep' }), link: LINK, ...DW, corner: r(20) },
+  voice: { move: true, resize: false, link: LINK, ...DW, corner: r(20) },
+  pagethumb: { move: true, resize: false, link: LINK, ...DW },
   slack: {
     move: true,
     resize: rs(300, 160, { autoHeight: true }),
@@ -444,7 +484,7 @@ export const PARITY_TABLE: Readonly<Record<string, Capabilities>> = {
 /**
  * Today's capabilities for a type as a function of the item, adding the field-based exceptions:
  * audio media does not link or get handles (engine.js kindOfItem, glueBase.js canJoin); a small sticky or a step does
- * not resize, rotate or hold steps; archived or dying items do nothing. Fields are read from `item.data` (legacy flat
+ * not resize or hold steps; archived or dying items do nothing. Fields are read from `item.data` (legacy flat
  * fields land there through board/compat).
  */
 export function parityCapsFor(type: string): (item: Item) => Capabilities {
@@ -459,7 +499,6 @@ export function parityCapsFor(type: string): (item: Item) => Capabilities {
     }
     if (type === 'sticky' && (d.size === 'small' || item.parent)) {
       caps.resize = false;
-      caps.rotate = false;
       delete caps.nest;
     }
     return caps;

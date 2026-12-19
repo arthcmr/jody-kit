@@ -172,6 +172,7 @@ describe('table and viz declarations', () => {
       const caps = typeof def.caps === 'function' ? def.caps(item as never) : def.caps;
       expect(caps.resize).toMatchObject({ min, aspect: 'free', sides: 'all' });
       expect(caps.move).toBe(true);
+      expect(caps.dock).toEqual({}); // C2, D-97: any card docks, at its own width
       const parity = typeof def.parityCaps === 'function' ? def.parityCaps(item as never) : def.parityCaps;
       expect(parity?.resize).toMatchObject({ min });
     }

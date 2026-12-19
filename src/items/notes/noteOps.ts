@@ -31,7 +31,6 @@ export function makeStep(parent: Item, id: string, data: Record<string, unknown>
     y: 0,
     w: SMALL.w,
     h: SMALL.h,
-    rot: 0,
     by: 'you',
     born: Date.now(),
     data: {
@@ -121,7 +120,7 @@ export function takeOutOps(step: Item, extras: NoteApiExtras = {}): Op[] {
   return stackOutOps(extras.parentItem, step, { childrenOf: () => sibs });
 }
 
-/** Main or Small (steps.js setSize): the two fixed sizes; a small card does not rotate. A task with steps stays Main. */
+/** Main or Small (steps.js setSize): the two fixed sizes. A task with steps stays Main. */
 export function setSizeOps(item: Item, size: 'main' | 'small', hasSteps: boolean): Op[] {
   if (item.parent) return [];
   if (size === 'small' && hasSteps) return [];
@@ -130,7 +129,7 @@ export function setSizeOps(item: Item, size: 'main' | 'small', hasSteps: boolean
     {
       op: 'patch',
       id: item.id,
-      set: { w: b.w, h: b.h, rot: size === 'small' ? 0 : (item.rot ?? 0) },
+      set: { w: b.w, h: b.h },
       data: { size: size === 'small' ? 'small' : null },
     },
   ];

@@ -13,13 +13,12 @@ export {
   glyphLook,
   rotBucket,
   RZ,
-  ROTATE,
   type BuiltGlyph,
   type CursorCache,
   type GlyphSpec,
   type GlyphLook,
 } from './core/cursor';
-export { pickCursor, resizeSpec, rotateSpec, type CursorChoice, type CursorInput } from './core/cursorPick';
+export { pickCursor, resizeSpec, type CursorChoice, type CursorInput } from './core/cursorPick';
 export {
   createFakeRuntime,
   defaultCaps,

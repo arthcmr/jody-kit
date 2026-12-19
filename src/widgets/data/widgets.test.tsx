@@ -168,6 +168,65 @@ describe('Inbox', () => {
     render(<Inbox threads={[t]} now={NOW} />);
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  describe('account tabs', () => {
+    const accounts = [
+      { email: 'maya@example.com', ok: true },
+      { email: 'omar@example.org', ok: false, reason: 'Google signed it out' },
+    ];
+    const rows: InboxThread[] = [
+      { ...t, id: 'a1', account: 'maya@example.com', subject: 'Plan A' },
+      { ...t, id: 'a2', account: 'maya@example.com', subject: 'Plan B' },
+    ];
+    it('draws no tabs without accounts', () => {
+      render(<Inbox threads={rows} now={NOW} />);
+      expect(screen.queryByRole('tablist')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add another Gmail' })).toBeNull();
+    });
+    it('filters rows by tab, shows the account in All and the thread count', async () => {
+      render(<Inbox threads={rows} accounts={accounts} now={NOW} />);
+      expect(screen.getByRole('tablist', { name: 'Gmail accounts' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getAllByText('· maya')).toHaveLength(2);
+      expect(screen.getByRole('tab', { name: /maya/ })).toHaveTextContent('2');
+      expect(screen.getByTitle('maya@example.com')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('tab', { name: /maya/ }));
+      expect(screen.queryByText('· maya')).toBeNull();
+      expect(screen.getByText(/Plan A/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('tab', { name: /omar/ }));
+      expect(screen.queryByText(/Plan A/)).toBeNull();
+    });
+    it('adds the domain when two accounts share a name', () => {
+      render(
+        <Inbox
+          threads={[]}
+          accounts={[{ email: 'maya@example.com' }, { email: 'maya@example.org' }, { email: 'omar@example.com' }]}
+        />,
+      );
+      expect(screen.getAllByRole('tab', { name: /maya@example/ })).toHaveLength(2);
+      expect(screen.getByRole('tab', { name: /omar$/ })).toBeInTheDocument();
+    });
+    it('shows the reconnect state, flags the account and calls the handlers', async () => {
+      const onReconnect = vi.fn();
+      const onAddAccount = vi.fn();
+      render(
+        <Inbox threads={rows} accounts={accounts} now={NOW} onReconnect={onReconnect} onAddAccount={onAddAccount} />,
+      );
+      expect(screen.getByRole('img', { name: 'needs reconnecting' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('tab', { name: /omar/ }));
+      expect(screen.getByText(/Google signed omar@example.org out of Jody\./)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+      expect(onReconnect).toHaveBeenCalledWith('omar@example.org');
+      await userEvent.click(screen.getByRole('button', { name: 'Add another Gmail' }));
+      expect(onAddAccount).toHaveBeenCalledTimes(1);
+    });
+    it('shows the normal empty text for an empty healthy account', async () => {
+      render(<Inbox threads={rows} accounts={[...accounts, { email: 'zoe@example.com' }]} now={NOW} />);
+      await userEvent.click(screen.getByRole('tab', { name: /zoe/ }));
+      expect(screen.getByText('Inbox zero on what matters.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+    });
+  });
 });
 
 describe('Brief', () => {

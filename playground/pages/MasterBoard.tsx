@@ -20,7 +20,7 @@ import type { Accent, Theme } from 'jody-kit/tokens';
 import { PlaygroundBoard, type PlaygroundBoardHandle } from '../board/PlaygroundBoard';
 import type { ShellControls } from '../Shell';
 
-const CAP_COLUMNS = ['move', 'resize', 'rotate', 'link', 'fold', 'dock', 'tabs', 'drop', 'nest', 'ports'] as const;
+const CAP_COLUMNS = ['move', 'resize', 'link', 'fold', 'dock', 'tabs', 'drop', 'nest', 'ports'] as const;
 type CapCol = (typeof CAP_COLUMNS)[number];
 
 /** True while the viewport matches the query. */
@@ -45,10 +45,9 @@ export function capsSummary(c: Capabilities): string[] {
     out.push(
       `resize min ${c.resize.min.w}x${c.resize.min.h}${c.resize.aspect === 'keep' ? ', keep aspect' : ''}${c.resize.autoHeight ? ', auto height' : ''}`,
     );
-  if (c.rotate) out.push(`rotate ${c.rotate.snapDeg}°`);
   if (c.link) out.push(`link ${c.link.axes.join(' + ')}`);
   if (c.fold) out.push(`fold ${c.fold.height} (${c.fold.look})`);
-  if (c.dock) out.push(`dock ${c.dock.width}${c.dock.view ? `, ${c.dock.view} view` : ''}`);
+  if (c.dock) out.push(`dock ${c.dock.width ?? 'own width'}${c.dock.view ? `, ${c.dock.view} view` : ''}`);
   if (c.tabs) out.push(`tabs ${Number.isFinite(c.tabs.max) ? c.tabs.max : 'any'}`);
   if (c.zone) out.push('zone');
   if (c.drop) out.push('drop target');
@@ -261,7 +260,6 @@ function CapabilityPanel({
               <dt className="text-ink-3">Box</dt>
               <dd className="font-mono text-ink">
                 {item.x}, {item.y}, {item.w}x{item.h}
-                {item.rot ? `, ${item.rot}°` : ''}
               </dd>
               <dt className="text-ink-3">State</dt>
               <dd className="text-ink">

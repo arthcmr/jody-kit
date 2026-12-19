@@ -117,7 +117,8 @@ function Timer({ part }: { part: 'timer' | 'music' | 'both' }) {
       seconds={1500}
       running={run}
       onToggleRunning={() => setRun(!run)}
-      onAddMinute={fn()}
+      onAddMinutes={fn()}
+      onPutOnBoard={part === 'both' ? undefined : fn()}
       onSetSeconds={fn()}
       showGoal
       goal="Write the brief"

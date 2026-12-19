@@ -97,14 +97,13 @@ function notesRegion(): Item[] {
     born: 0,
     data: { text: '', color: 'butter' },
   };
-  const tilted: Item = {
-    id: 'notes-tilted',
+  const mint: Item = {
+    id: 'notes-mint',
     type: 'sticky',
     x: 1420,
     y: 170,
     w: 160,
     h: 112,
-    rot: -6,
     by: 'you',
     born: 0,
     data: { text: texts[9], color: 'mint', colorSet: true },
@@ -116,7 +115,7 @@ function notesRegion(): Item[] {
   const stroke = strokeDef.sample('notes-ink', { at: at(560, 460) });
   // a sticker needs a card: the sample brings a sticky to sit on
   const sticker = stickerDef.sample('notes-sticker', { texts: texts.slice(6), at: at(820, 420) });
-  return [...a, ...b, big, empty, tilted, ...text, ...stroke, ...sticker];
+  return [...a, ...b, big, empty, mint, ...text, ...stroke, ...sticker];
 }
 
 // ---------------------------------------------------------------------------------------------- Containers
@@ -438,18 +437,17 @@ function statesRegion(): Item[] {
     },
     card('note', 'state-locked-card', 260, 0, 'filled', { locked: true, data: { title: 'Locked card' } }),
     {
-      id: 'state-rotated',
+      id: 'state-peach',
       type: 'sticky',
       x: 640,
       y: 0,
       w: 180,
       h: 126,
-      rot: 8,
       by: 'you',
       born: 0,
       data: { text: t[1], color: 'peach', colorSet: true },
     },
-    { ...sampleDoc('state-doc'), id: 'state-doc-rotated', x: 900, y: 0, rot: -4, born: 0 } as Item,
+    { ...sampleDoc('state-doc'), id: 'state-doc-2', x: 900, y: 0, born: 0 } as Item,
     {
       id: 'state-docked-hint',
       type: 'text',

@@ -2,7 +2,7 @@
 // on the board root; hover is a hit test in a frame callback that writes `data-hov`; a gesture previews with transforms
 // on the wrappers and SessionState.boxes, and commits ONE transaction on release. Esc and pointercancel revert.
 //
-//   idle -> hover -> press -> drag | resize | rotate | split | band | pan | draw | create -> commit -> settle -> idle
+//   idle -> hover -> press -> drag | resize | split | band | pan | draw | create -> commit -> settle -> idle
 import type { Box, Camera, GestureFrame, Intent, Item, Op, Point, Side } from '../core/types';
 import { createAssist, assistStep, type AssistState, type DragSnapper } from '../core/assist';
 import { stopBoxes } from '../core/assist/stops';
@@ -11,7 +11,7 @@ import { findDropTarget, commitDrop, looseOf, type DropCandidate, type DropHit }
 import { trackDock, applyDock, commitDock, type DockPreview, type DockWindows } from '../core/dock';
 import { mergeTabs, patchOps, hostOf, tabsOf, type TabItems } from '../core/tabs';
 import { makeSnapper, snapTargets, pathOf, screenToWorld, viewRect } from '../core/geometry';
-import { resizePatches, containBox, rotateStep, type ResizeZone, type MultiMember } from '../core/resize';
+import { resizePatches, containBox, type ResizeZone, type MultiMember } from '../core/resize';
 import { boardModel, seamOf, seamSplit, type SplitSession } from '../core/splits';
 import { groupIdsOf, patchesToOps, type PatchMap } from '../core/glue';
 import { copyInPlace, canCopy } from '../core/place';
@@ -22,7 +22,7 @@ import type { BoardController } from './createRuntime';
 import type { GuideLineView, Hit, Modifiers } from './runtime';
 import { autoHeightOf, placeEl, transformOf, type ItemFx } from './itemStyle';
 
-type Mode = 'move' | 'resize' | 'rotate' | 'split' | 'band' | 'pan' | 'draw' | 'create' | 'pinch' | 'hold' | 'tap';
+type Mode = 'move' | 'resize' | 'split' | 'band' | 'pan' | 'draw' | 'create' | 'pinch' | 'hold' | 'tap';
 
 interface Gesture {
   mode: Mode;
@@ -38,7 +38,7 @@ interface Gesture {
   lead?: string;
   /** Ids that took part (the carried set, resized set, ...). */
   ids: string[];
-  startBoxes: Map<string, Box & { rot?: number }>;
+  startBoxes: Map<string, Box>;
   startItems: Map<string, Item>;
   // move
   roots?: string[];
@@ -247,7 +247,6 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     if (h.kind === 'seam') return h.axis === 'row' ? 'col-resize' : 'row-resize';
     if (h.kind !== 'item') return '';
     if (h.zone === 'body') return c.opts().readOnly ? '' : 'grab';
-    if (h.zone === 'rotate') return 'alias';
     return CURSOR[h.zone] ?? '';
   };
   const scheduleHover = () => {
@@ -450,13 +449,6 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       return;
     }
     if (hit.kind !== 'item') return;
-    if (hit.zone === 'rotate') {
-      g = base('rotate', e, p, hit, t);
-      g.lead = hit.id;
-      g.threshold = S().resizeStart;
-      c.setState({ pressed: hit, phase: 'press' });
-      return;
-    }
     if (hit.zone !== 'body') {
       g = base('resize', e, p, hit, t);
       g.lead = hit.id;
@@ -624,7 +616,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         ? sel
             .filter((id) => id !== it.id)
             .map((id) => c.item(id)!)
-            .filter((o) => o && !o.rot && !o.glue && !c.isZone(o) && c.caps(o).resize)
+            .filter((o) => o && !o.glue && !c.isZone(o) && c.caps(o).resize)
             .map((o) => ({
               item: o,
               min: (c.caps(o).resize as { min: { w: number; h: number } }).min,
@@ -727,10 +719,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     if (gs.mode === 'move') ok = beginMove(e);
     else if (gs.mode === 'resize') ok = beginResize();
     else if (gs.mode === 'split') ok = beginSplit();
-    else if (gs.mode === 'rotate') {
-      gs.ids = [gs.lead!];
-      snapshot(gs);
-    } else if (gs.mode === 'band') {
+    else if (gs.mode === 'band') {
       c.setState({ phase: 'band' });
     } else if (gs.mode === 'create') {
       c.setState({ phase: 'press' });
@@ -763,23 +752,6 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         const dy = (p.y - gs.start.y) / cam.z;
         gs.patches = gs.split ? gs.split.apply(dx, dy, e.metaKey || e.ctrlKey) : {};
         previewPatches(gs.patches, 'split');
-        return;
-      }
-      case 'rotate': {
-        const it = gs.startItems.get(gs.lead!);
-        const b = gs.startBoxes.get(gs.lead!);
-        if (!it || !b) return;
-        const rcap = c.caps(it).rotate;
-        const rot = rotateStep({
-          rot: b.rot ?? 0,
-          center: { x: b.x + b.w / 2, y: b.y + b.h / 2 },
-          from: gs.startWorld,
-          to: toWorld(p),
-          shift: e.shiftKey,
-          snapDeg: rcap ? rcap.snapDeg : S().rotateSnap,
-        });
-        gs.patches = { [it.id]: { rot } };
-        previewPatches(gs.patches, 'rotate');
         return;
       }
       case 'band':
@@ -971,7 +943,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       if (id === lead.id) continue;
       const it = c.item(id);
       const b = c.restBox(id);
-      if (!it || !b || c.isZone(it) || !c.caps(it).tabs || it.rot) continue;
+      if (!it || !b || c.isZone(it) || !c.caps(it).tabs) continue;
       const head = Number(S().look.tabHead ?? 40);
       if (w.x > b.x && w.x < b.x + b.w && w.y > b.y && w.y < b.y + Math.min(head, b.h / 3)) {
         const ws = Object.fromEntries(c.items().map((x) => [x.id, x])) as TabItems;
@@ -1052,15 +1024,14 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         y: p.y ?? b.y,
         w: p.w ?? b.w,
         h: p.h ?? b.h,
-        ...((p.rot ?? b.rot) ? { rot: p.rot ?? b.rot } : {}),
       };
       c.transient.set(id, nb);
       const x = el(id);
-      if (x) placeEl(x, nb, kind !== 'rotate');
+      if (x) placeEl(x, nb, true);
     }
     const boxes = Object.fromEntries(c.transient);
     c.setState({
-      phase: kind === 'split' ? 'split' : kind === 'rotate' ? 'rotate' : 'resize',
+      phase: kind === 'split' ? 'split' : 'resize',
       boxes,
       active: g?.ids ?? [],
     });
@@ -1131,7 +1102,6 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         break;
       case 'resize':
       case 'split':
-      case 'rotate':
         commitPatches(gs);
         break;
       case 'pan':
@@ -1162,7 +1132,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       return;
     }
     if (gs.mode === 'create') commitCreate(gs, false);
-    if (gs.mode === 'resize' || gs.mode === 'rotate') {
+    if (gs.mode === 'resize') {
       const id = gs.lead;
       if (id && !st.selection.includes(id)) rt.select([id]);
     }
@@ -1273,7 +1243,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     const patches = gs.patches ?? {};
     const ops = [...patchesToOps(patches), ...(gs.reflowOps ?? [])];
     c.transient.clear();
-    c.commit(ops, gs.mode === 'rotate' ? L.rotate : L.resize, 'step');
+    c.commit(ops, L.resize, 'step');
     for (const id of [...gs.ids, ...Object.keys(patches)]) restoreEl(id);
   }
 
@@ -1403,7 +1373,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       }
       if (gs.assist) gs.assist = setupAssist(gs, c.items());
       if (lastMove) moveStep(lastMove, gs.last);
-    } else if (gs.mode === 'resize' || gs.mode === 'rotate') {
+    } else if (gs.mode === 'resize') {
       snapshot(gs);
       if (lastMove) step(lastMove, gs.last);
     } else cancel();

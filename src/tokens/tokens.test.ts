@@ -166,6 +166,19 @@ describe('kit additions', () => {
     expect(root.get('--dur-fast')).toBe('120ms');
     expect(root.get('--dur-mode')).toBe('380ms');
   });
+  it('defines the handles layers, the carried layer, the grip, Jody marks and the select cursor', () => {
+    const root = kit.get(':root')!;
+    expect(root.get('--z-handles')).toBe('54');
+    expect(root.get('--z-handles-dock')).toBe('59');
+    expect(root.get('--z-carried')).toBe('5600');
+    expect(root.get('--grip')).toBe('#c9c9c9');
+    for (let i = 1; i <= 6; i++) expect(root.has(`--jody-rainbow-${i}`), String(i)).toBe(true);
+    expect(root.get('--jody-arrow-a')).toBe('#ff7e29');
+    expect(root.get('--jody-arrow-b')).toBe('#fff53a');
+    const cur = root.get('--cursor-select')!;
+    expect(cur).toMatch(/^url\(["']data:image\/svg\+xml,.+["']\) 9 9, crosshair$/);
+    expect(cur).not.toMatch(/c2pa|metadata/i);
+  });
   it('keeps the z ladder in ascending order for chrome', () => {
     const root = kit.get(':root')!;
     const chrome = [
@@ -173,6 +186,7 @@ describe('kit additions', () => {
       '--z-plan',
       '--z-list',
       '--z-logo',
+      '--z-handles',
       '--z-cursor',
       '--z-sidebar',
       '--z-bar',

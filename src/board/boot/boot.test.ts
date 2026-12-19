@@ -16,7 +16,6 @@ const items: Item[] = [
     y: 0,
     w: 180,
     h: 120,
-    rot: 3,
     data: { text: 'Call the bank', color: 'pink', colorSet: true },
   },
   { id: 'e', type: 'edge', x: 0, y: 0, w: 0, h: 0, data: { from: 'a', to: 's' } },
@@ -32,7 +31,8 @@ describe('boot snapshot', () => {
     expect(s.cam).toEqual({ x: 10, y: 20, z: 0.9 });
     expect(s.items.map((x) => x.id)).toEqual(['sec', 'a', 's', 'f']);
     expect(s.items[0]).toMatchObject({ k: 'z', l: 'Week' });
-    expect(s.items[2]).toMatchObject({ k: 'n', r: 3, f: '#FFD9C7', l: 'Call the bank' });
+    expect(s.items[2]).toMatchObject({ k: 'n', f: '#FFD9C7', l: 'Call the bank' });
+    expect('r' in s.items[2]!).toBe(false);
     expect(s.items[3]!.h).toBe(72);
   });
   it('caps the count by distance to the view, and lets the app describe items', () => {
@@ -77,10 +77,18 @@ describe('paintBoot', () => {
     expect(shapes).toHaveLength(4);
     const note = el.querySelector<HTMLElement>('[data-id="s"]')!;
     expect(note.dataset.k).toBe('n');
-    expect(note.style.transform).toMatch(/^translate\(300px(, 0px)?\) rotate\(3deg\)$/);
+    expect(note.style.transform).toMatch(/^translate\(300px(, 0px)?\)$/);
     expect(note.textContent).toBe('Call the bank');
     p.dispose();
     expect(root.querySelector('[data-jk="board-boot"]')).toBeNull();
+    p.dispose();
+  });
+  it('draws an older snapshot with a stored rotation straight', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const old = { ...snap, items: snap.items.map((x) => (x.id === 's' ? { ...x, r: 3 } : x)) };
+    const p = paintBoot(root, JSON.stringify(old));
+    expect(root.querySelector<HTMLElement>('[data-id="s"]')!.style.transform).not.toContain('rotate');
     p.dispose();
   });
   it('fits the shapes when there is no camera, fades out on request, paints an empty board without a snapshot', () => {

@@ -13,8 +13,6 @@ export interface BootShape {
   y: number;
   w: number;
   h: number;
-  /** Rotation, degrees. */
-  r?: number;
   /** Fill colour (a note's paper). */
   f?: string;
   /** Text colour on the fill. */
@@ -115,7 +113,7 @@ export function paintBoot(
     const st = n.style;
     st.width = `${it.w}px`;
     st.height = `${it.h}px`;
-    st.transform = `translate(${it.x}px, ${it.y}px)${it.r ? ` rotate(${it.r}deg)` : ''}`;
+    st.transform = `translate(${it.x}px, ${it.y}px)`; // items draw straight (C1); an older snapshot's `r` is ignored
     if (it.f) st.background = it.f;
     if (it.i) st.color = it.i;
     if (it.l) div('jk-boot-label', n).textContent = it.l;

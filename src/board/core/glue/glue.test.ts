@@ -184,7 +184,7 @@ describe('graph', () => {
 
 describe('join', () => {
   const A = card('a', 0, 0, 200, 100);
-  const B = card('b', 300, 10, 150, 250, { rot: 5 });
+  const B = card('b', 300, 10, 150, 250);
   it('canJoinBase excludes locked, docked, nested, tabbed, hidden and audio media', () => {
     expect(canJoinBase(A)).toBe(true);
     expect(canJoinBase(null)).toBe(false);
@@ -237,12 +237,12 @@ describe('join', () => {
     expect(joinable(['c'], 'a', 'n', items, { sameSpace: () => false })).toBe(false);
     expect(joinable(['c'], 'a', 'n', items, { canLink: (o) => o.id !== 'c' })).toBe(false);
   });
-  it('joinOps: the newcomer takes the target height beside it, JOIN_GAP apart, rotation reset', () => {
+  it('joinOps: the newcomer takes the target height beside it, JOIN_GAP apart', () => {
     const items = [A, B];
     const ops = joinOps(['b'], 'a', 'e', items)!;
     const out = run(items, ops);
     expect(out.a).toMatchObject({ x: 0, y: 0, h: 100, glue: { g: 'glu-a', ax: 'row' } });
-    expect(out.b).toMatchObject({ x: 200 + JOIN_GAP, y: 0, w: 150, h: 100, rot: 0, glue: { g: 'glu-a', ax: 'row' } });
+    expect(out.b).toMatchObject({ x: 200 + JOIN_GAP, y: 0, w: 150, h: 100, glue: { g: 'glu-a', ax: 'row' } });
     expect(joinOps(['b'], 'a', 'e', [{ ...A, locked: true }, B])).toBeNull();
   });
   it('joinOps on the west: the target stays, the newcomer goes first', () => {

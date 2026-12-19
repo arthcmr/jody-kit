@@ -6,6 +6,6 @@ export { EdgesLayer, type EdgesLayerProps, type EdgesRenderProps, type EdgeView 
 export { ZoomControls, type ZoomControlsProps } from './ZoomControls';
 export { ChromeMenu, type ChromeMenuProps, type MenuCloseReason } from './ChromeMenu';
 export { boardMenuEntries, menuHeading, lockOps, withDividers, type MenuInput } from './entries';
-export { placeBar, unionBox, rotatedBounds, type BarPlacement, type PlaceBarOptions } from './place';
+export { placeBar, unionBox, type BarPlacement, type PlaceBarOptions } from './place';
 export { mapFrame, toMap, fromMap, MAP_MAX, type MapFrame } from './mapGeom';
 export { DEFAULT_CHROME_LABELS, type ChromeLabels } from './labels';

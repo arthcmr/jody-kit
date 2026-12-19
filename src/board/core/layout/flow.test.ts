@@ -95,7 +95,7 @@ describe('absorb and drop', () => {
     w.apply(flowDropOps(w.get('s'), [w.moved('c', 300, 80)], 1, w.ctx('s')));
     expect(w.childrenOf('s').map((c) => c.id)).toEqual(['a', 'c', 'b']);
     expect(dense(w.childrenOf('s'))).toBe(true);
-    expect(w.get('c')).toMatchObject({ x: 344, y: 76, rot: 0 });
+    expect(w.get('c')).toMatchObject({ x: 344, y: 76 });
     expect(w.get('b')).toMatchObject({ x: 664, y: 76 });
   });
 

@@ -109,10 +109,10 @@ describe('sub-note ops on the core stack layout', () => {
 describe('size and holding', () => {
   it('Main / Small are the two fixed sizes; a task with steps stays Main; steps do not change size', () => {
     expect(setSizeOps(parent, 'small', false)).toEqual([
-      { op: 'patch', id: 'p', set: { w: 160, h: 44, rot: 0 }, data: { size: 'small' } },
+      { op: 'patch', id: 'p', set: { w: 160, h: 44 }, data: { size: 'small' } },
     ]);
-    expect(setSizeOps({ ...parent, rot: 3 }, 'main', false)).toEqual([
-      { op: 'patch', id: 'p', set: { w: 160, h: 112, rot: 3 }, data: { size: null } },
+    expect(setSizeOps(parent, 'main', false)).toEqual([
+      { op: 'patch', id: 'p', set: { w: 160, h: 112 }, data: { size: null } },
     ]);
     expect(setSizeOps(parent, 'small', true)).toEqual([]);
     expect(setSizeOps(step('a', 0), 'main', false)).toEqual([]);

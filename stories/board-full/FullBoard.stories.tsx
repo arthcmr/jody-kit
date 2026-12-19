@@ -97,6 +97,14 @@ export const Default: Story = {
     const root = boardOf(canvasElement);
     const body = within(document.body);
     await waitFor(() => expect(root.querySelectorAll('[data-jk="docked"]').length).toBe(2));
+    // the windows are placed where the layout puts them from the start: no easing in from before the board had a size
+    // (the right one swept across the board and took the presses meant for the cards under it)
+    await frame();
+    await frame();
+    for (const [id, want] of Object.entries(rt!.dockRects!())) {
+      const r = root.querySelector(`[data-jk="docked"][data-id="${id}"]`)!.getBoundingClientRect();
+      await expect(Math.round(r.left - root.getBoundingClientRect().left)).toBe(Math.round(want.x));
+    }
 
     await step('right-click menu: Duplicate runs', async () => {
       const n = store!.getOrder().length;
@@ -294,7 +302,7 @@ export const DockSlot: Story = {
     let seen = 0;
     await drag(root, c, { x: r.left + 6, y: r.top + r.height / 2 }, 'mouse', 12, () => {
       if (document.documentElement.classList.contains('jk-docking'))
-        seen = Number(document.documentElement.style.getPropertyValue('--jd-dock-s'));
+        seen = Number(root.style.getPropertyValue('--jd-dock-s'));
     });
     await expect(seen).toBeGreaterThanOrEqual(0.2);
     await expect(seen).toBeLessThanOrEqual(1);
@@ -373,5 +381,50 @@ export const SectionBarAbove: Story = {
     const s = boardOf(canvasElement).querySelector('[data-jk="board-item"][data-id="sec"]')!.getBoundingClientRect();
     const b = bar.getBoundingClientRect();
     await expect(b.bottom).toBeLessThanOrEqual(s.top + 1);
+  },
+};
+
+/**
+ * D-92: the line between two stacked docked windows splits them. Dragged in several moves, the windows end at their
+ * start height plus the total move (the split reads the windows once, at the press).
+ */
+export const DockSeamSplit: Story = {
+  render: () => (
+    <Demo
+      dock={{ mode: 'sidebars' }}
+      defaultCamera={CAM1}
+      make={() => [
+        { ...doc('top', 0, 0, 'Notes'), dock: { side: 'right', col: 0, row: 0, w: 320 } },
+        { ...doc('bottom', 0, 0, 'Agenda'), dock: { side: 'right', col: 0, row: 1, w: 320 } },
+      ]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const root = boardOf(canvasElement);
+    const win = (id: string) => root.querySelector(`[data-jk="docked"][data-id="${id}"]`) as HTMLElement | null;
+    // the windows sit where the dock layout puts them
+    await waitFor(() => {
+      const r = win('top')?.getBoundingClientRect();
+      const want = rt!.dockRects!()['top'];
+      expect(
+        r &&
+          want &&
+          Math.abs(r.height - want.h) < 1 &&
+          Math.abs(r.left - root.getBoundingClientRect().left - want.x) < 1,
+      ).toBe(true);
+    });
+    const a = win('top')!.getBoundingClientRect();
+    const b = win('bottom')!.getBoundingClientRect();
+    const from = { x: a.left + a.width / 2, y: (a.bottom + b.top) / 2 };
+    await press(root, from);
+    await waitFor(() => expect(rt!.getState().pressed).toMatchObject({ kind: 'dock', id: 'top', zone: 's' }));
+    for (const dy of [6, 12, 18, 24, 30]) {
+      await moveTo(root, { x: from.x, y: from.y + dy });
+      await frame(); // the dock layer has drawn the preview: the windows have their new size
+    }
+    await expect(Math.round(win('top')!.getBoundingClientRect().height)).toBe(Math.round(a.height + 30));
+    await release(root, { x: from.x, y: from.y + 30 });
+    await waitFor(() => expect(store!.getItem('top')!.dock!.h).toBe(Math.round(a.height + 30)));
+    await expect(store!.getItem('bottom')!.dock!.h).toBe(Math.round(b.height - 30));
   },
 };

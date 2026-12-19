@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { IconNote } from '../../icons';
 import type { Item } from '../../board/core/types';
 import { MusicBody, TimerBody } from './ChipBodies';
-import { ChipCardShell } from './ChipCardShell';
-import { IconClockCard } from './icons';
+import { CardFrame } from '../data/CardFrame';
+import { IconClockCard, IconDockToBar } from './icons';
 import { CHIP_CARD_LABELS, useChipsHost } from './host';
 import { formatTimer } from './timerFormat';
 
@@ -15,6 +16,34 @@ export interface TimerCardData {
 export interface MusicCardData {
   station?: string;
   playing?: boolean;
+}
+
+interface ChipShellProps {
+  kind: 'timer' | 'music';
+  icon: ReactNode;
+  title: string;
+  subtitle: string;
+  selected?: boolean;
+  backLabel: string;
+  onBack: () => void;
+  children: ReactNode;
+}
+
+/** Both cards are CardFrame's `tile` variant (D-122): the header drags, the body does not and scrolls only while selected. */
+function ChipShell({ kind, icon, title, subtitle, selected, backLabel, onBack, children }: ChipShellProps) {
+  return (
+    <CardFrame variant="tile" label={title} data-kind={kind}>
+      <CardFrame.Header
+        title={title}
+        icon={icon}
+        subtitle={subtitle}
+        action={{ icon: <IconDockToBar size={16} />, label: backLabel, onClick: onBack }}
+      />
+      <CardFrame.Body data-nodrag="" pad="none" fade={false} scroll={!!selected}>
+        {children}
+      </CardFrame.Body>
+    </CardFrame>
+  );
 }
 
 export interface ChipCardProps {
@@ -31,7 +60,7 @@ export function TimerCard({ item, selected }: ChipCardProps) {
   const d = (item.data ?? {}) as TimerCardData;
   const t = host.timer ?? { seconds: d.seconds ?? 25 * 60, running: !!d.running };
   return (
-    <ChipCardShell
+    <ChipShell
       kind="timer"
       icon={<IconClockCard size={18} />}
       title={L.timerTitle}
@@ -41,7 +70,7 @@ export function TimerCard({ item, selected }: ChipCardProps) {
       onBack={() => host.onBack?.('timer', item)}
     >
       <TimerBody {...t} big />
-    </ChipCardShell>
+    </ChipShell>
   );
 }
 
@@ -54,7 +83,7 @@ export function MusicCard({ item, selected }: ChipCardProps) {
   const station = m.stations?.find((s) => s.id === m.stationId)?.name ?? d.station;
   const on = !!m.stationId && !!station;
   return (
-    <ChipCardShell
+    <ChipShell
       kind="music"
       icon={<IconNote size={18} strokeWidth={2.1} />}
       title={L.musicTitle}
@@ -64,6 +93,6 @@ export function MusicCard({ item, selected }: ChipCardProps) {
       onBack={() => host.onBack?.('music', item)}
     >
       <MusicBody {...m} player={undefined} />
-    </ChipCardShell>
+    </ChipShell>
   );
 }

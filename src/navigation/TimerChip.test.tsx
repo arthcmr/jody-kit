@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ChipDockSpot, MusicChip, TimerChip, inChipDockSpot } from './TimerChip';
+import { CHIP_DOCK_SPOT_H, CHIP_DOCK_SPOT_W, ChipDockSpot, MusicChip, TimerChip, inChipDockSpot } from './TimerChip';
 
 const drag = (el: Element, dx: number, dy = 0, from = { x: 200, y: 300 }) => {
   fireEvent.pointerDown(el, { button: 0, clientX: from.x, clientY: from.y });
@@ -14,6 +14,7 @@ afterEach(() => {
 
 describe('inChipDockSpot', () => {
   it('is the top 84 px of the right 520 px', () => {
+    expect([CHIP_DOCK_SPOT_H, CHIP_DOCK_SPOT_W]).toEqual([84, 520]);
     expect(inChipDockSpot(900, 40, 1200)).toBe(true);
     expect(inChipDockSpot(900, 84, 1200)).toBe(false);
     expect(inChipDockSpot(680, 10, 1200)).toBe(false);
@@ -40,6 +41,8 @@ describe('chip drag out', () => {
     fireEvent.pointerDown(chip, { button: 0, clientX: 10, clientY: 300 });
     fireEvent.pointerMove(window, { clientX: 40, clientY: 300 });
     expect(screen.getByText('Timer · drop on the board')).toBeInTheDocument();
+    // the ghost sits on the drag-ghost layer of the z ladder (--z-modal)
+    expect(screen.getByText('Timer · drop on the board')).toHaveClass('z-modal');
     fireEvent.pointerUp(window, { clientX: 40, clientY: 300 });
     expect(screen.queryByText('Timer · drop on the board')).toBeNull();
   });

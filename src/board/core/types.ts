@@ -285,6 +285,13 @@ export interface ItemApi<T extends Item = Item> {
   select(): void;
   setEditing(on: boolean): void;
   toggleFold(): void;
+  /**
+   * Docks this item at `side` by the board's own rules (the column limit, the dock width, the docked view): the same
+   * path a drag to the edge takes. Does nothing where the item cannot dock or no column is free.
+   */
+  dock(side: 'left' | 'right'): void;
+  /** Floats this docked item back onto the board, at the nearest spot where it covers nothing. */
+  undock(): void;
 }
 
 /**

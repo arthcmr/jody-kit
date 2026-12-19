@@ -245,6 +245,8 @@ export function createFakeRuntime(o: FakeRuntimeOptions): FakeRuntime {
         select: () => {},
         setEditing: () => {},
         toggleFold: () => {},
+        dock: () => {},
+        undock: () => {},
       }) as ItemApi<T>,
     menuFor: () => [],
     setState(patch) {

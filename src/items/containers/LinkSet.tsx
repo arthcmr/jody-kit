@@ -276,18 +276,9 @@ export function LinkSet({
     const ops = flowViewOps(item, v, members);
     if (ops.length) api.apply(ops, 'View');
   };
-  const dockTo = (side: 'left' | 'right') => {
-    const ops: Op[] = [
-      { op: 'patch', id: item.id, set: { dock: { side, col: 0, row: 0, w: 420, prevView: view } } },
-      ...flowViewOps(item, 'compact', members),
-    ];
-    api.apply(ops, 'Dock');
-  };
-  const floatOut = () => {
-    const back = (item.dock?.prevView as LinkView | undefined) || 'gallery';
-    const free = { ...item, dock: undefined };
-    api.apply([{ op: 'patch', id: item.id, set: { dock: undefined } }, ...flowViewOps(free, back, members)], 'Float');
-  };
+  // the board's own dock and float (the column limit, the dock width, the nearest free spot): no rules of its own here
+  const dockTo = (side: 'left' | 'right') => api.dock(side);
+  const floatOut = () => api.undock();
   const removeSet = () => {
     api.apply(
       [

@@ -106,7 +106,7 @@ How to read it:
 | :-- | :-- | :-- | :-- |
 | `AppShell`, `BreakpointProvider`, `useBreakpoint`, `useViewportBreakpoint` | `navigation-appshell` | `AppShell.test.tsx` | done (`BreakpointProvider` and `useViewportBreakpoint` have no direct test) |
 | `TopBar`, `TopBarBrand`, `ModeSwitch`, `ViewSwitch`, `ZoomControl`, `PageSwitcher`, `AvatarMenu`, `SidebarToggle`, `TimerChip`, `MusicChip`, `NavLink` | `navigation-topbar` | `TopBar.test.tsx`, `TimerChip.test.tsx` | partial (the Planning to Focus mode transition is not ported) |
-| `ChipDockSpot`, `inChipDockSpot`, `CHIP_DRAG_THRESHOLD`, `ChipKind`, `ChipDragPoint` (drag a timer or music chip onto the board, and the dashed spot that puts it back, D-122) | `navigation-topbar` (`ChipsDraggable`, `DockSpot`) | `TimerChip.test.tsx` | done |
+| `ChipDockSpot`, `inChipDockSpot`, `CHIP_DOCK_SPOT_H`, `CHIP_DOCK_SPOT_W`, `CHIP_DRAG_THRESHOLD`, `ChipKind`, `ChipDragPoint` (drag a timer or music chip onto the board, and the dashed spot that puts it back, D-122) | `navigation-topbar` (`ChipsDraggable`, `DockSpot`) | `TimerChip.test.tsx` | done |
 | `Dock`, `Gallery`, `GalleryPanel` | `navigation-dock` | `Dock.test.tsx`, `Gallery.test.tsx` | done |
 | `Sidebar`, `DockPanel` | `navigation-panels` | `DockPanel.test.tsx` | done |
 | `Inspector`, `ListView` | `navigation-panels` | `Inspector.test.tsx`, `ListView.test.tsx` | done |
@@ -217,7 +217,7 @@ The batteries-included layer (JK-46). `src/board/full/` holds `index.ts`, `FullB
 
 | Export | Story id | Tests | Status |
 | :-- | :-- | :-- | :-- |
-| `CardFrame` and parts (`CardFrameHeader`, `Tabs`, `Body`, `Footer`, `Skeleton`, `Notice`, `StateView`) | `widgets-data-cardframe` | `CardFrame.test.tsx` | done |
+| `CardFrame` and parts (`CardFrameHeader`, `Tabs`, `Body`, `Footer`, `Skeleton`, `Notice`, `StateView`); variants `card`, `docked`, `flat` and `tile` (the timer and music look: icon tile, subtitle, one `action`) | `widgets-data-cardframe` (`Tile`) | `CardFrame.test.tsx` | done |
 | `WidgetView`, recipes (`validateRecipe`, renderers registry, actions) | `widgets-data-*` | `WidgetView.test.tsx`, `recipe.test.ts`, `widgetMenu.test.tsx` | done |
 | `Timeline`, `Meetings`, `Inbox` (an account tab strip: `InboxAccount`, `inboxAccountName`, `inboxAccountsSample`), `Brief`, `Checklist`, `ListWidget`, `NoteWidget`, `LinksWidget`, `Kpi`, `ProgressWidget`, `TableWidget` | `widgets-data-<kind>` (`widgets-data-inbox`: `TwoAccounts`, `AccountActions`) | `widgets.test.tsx`, `CardFrame.test.tsx` (inbox accounts) | done |
 | `FilesWidget` | `widgets-data-files` | `FilesWidget.test.tsx` | done |
@@ -229,7 +229,7 @@ The batteries-included layer (JK-46). `src/board/full/` holds `index.ts`, `FullB
 | `LinkCard` | `widgets-cards-task-cards` | `TaskCards.test.tsx` | partial (gallery view approximated) |
 | `VoiceRecorder`, `createMediaRecorder` | `widgets-cards-voicerecorder` | `VoiceRecorder.test.tsx` (fake engine) | partial (never run on a real microphone) |
 | `cardWidgets`, `CardsHostProvider`, `useCardsHost` | `widgets-cards-board-declarations` | `widgets.test.tsx` | done |
-| `TimerCard`, `MusicCard`, `TimerBody`, `MusicBody`, `ChipCardShell`, `chipWidgets`, `ChipsHostProvider`, `useChipsHost`, `ADD_MINUTE_STEPS`, `formatTimer` (the timer and music chips as board cards, D-122; bodies shared with the top bar panel) | `widgets-cards-timer-and-music` (`Idle`, `RunningAndPlaying`, `Dark`, `Selected`) | `src/widgets/chips/chips.test.tsx`, `src/navigation/chipBodies.test.tsx` | done |
+| `TimerCard`, `MusicCard`, `TimerBody`, `MusicBody`, `chipWidgets`, `ChipsHostProvider`, `useChipsHost`, `ADD_MINUTE_STEPS`, `formatTimer` (the timer and music chips as board cards, D-122; bodies shared with the top bar panel; drawn by `CardFrame`'s `tile` variant) | `widgets-cards-timer-and-music` (`Idle`, `RunningAndPlaying`, `Dark`, `Selected`) | `src/widgets/chips/chips.test.tsx`, `src/navigation/chipBodies.test.tsx` | done |
 
 ## `jody-kit/media/model`
 
@@ -324,7 +324,7 @@ Story ids per type: notes `items-notes-*`, containers `items-containers-*`, medi
 | Gallery, Two boards | `playground/pages/Gallery.tsx`, `TwoBoards.tsx`, `e2e/board/board.spec.ts` ("two boards stay independent") | done |
 | Alvo swap proof | `tests/alvo-swap/`, story `overlays-alvoswap` | partial (covers overlays and shortcuts only) |
 | Consumer test (`jody-stack`, `react19-ts`, `no-tailwind`) | `consumers/`, `scripts/test-consumers.mjs` | done (script and apps exist; not run for this report) |
-| Visual baselines | `e2e/components/button.spec.ts-snapshots/` (3), `e2e/visual/visual.spec.ts-snapshots/` (168), all `*-darwin.png` at the time of writing. The sync adds `*-linux.png` beside them, made with the workspace's Chromium 158 and not the Chromium the installed Playwright expects, so they may need regenerating in the Playwright Docker image (JK-27) | partial (the files were not compared in this sync) |
+| Visual baselines | `e2e/components/button.spec.ts-snapshots/` (3 `*-darwin.png`, 3 `*-linux.png`), `e2e/visual/visual.spec.ts-snapshots/` (168 `*-darwin.png`, 168 `*-linux.png`). The 171 Linux images were made with the workspace's Chromium 158 and not the Chromium the installed Playwright expects, so they may need regenerating in the Playwright Docker image (JK-27) | partial (the files were not compared in this sync) |
 
 ## Known fidelity issues (kept on purpose, docs/03 section 8)
 

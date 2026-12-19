@@ -17,6 +17,8 @@ export {
   MusicChip,
   ChipDockSpot,
   inChipDockSpot,
+  CHIP_DOCK_SPOT_H,
+  CHIP_DOCK_SPOT_W,
   CHIP_DRAG_THRESHOLD,
   type TimerChipProps,
   type TimerChipLabels,

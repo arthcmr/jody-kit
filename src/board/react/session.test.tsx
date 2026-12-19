@@ -3,7 +3,7 @@
 // centring (D-105, D-106, D-109), E (D-95, D-114) and cards that move by their header.
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { createRef } from 'react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Item } from '../core/types';
 import { Board, card, createMemoryStore, defineWidget, note, zone, type BoardRuntime } from './index';
 import type { WidgetRenderProps } from './defs';
@@ -322,6 +322,16 @@ describe('pan inertia (D-109, D-112, D-116)', () => {
     expect(touch.ref.current!.camera.get().x).toBe(x);
   });
 
+  it('a pen pan glides as a mouse pan does (the app holds back the glide for a finger only)', async () => {
+    const { root, ref } = setup([]);
+    ptr(root, 'pointerDown', 400, 300, { pointerType: 'pen' });
+    for (let i = 1; i <= 5; i++) ptr(root, 'pointerMove', 400 + i * 20, 300, { pointerType: 'pen' });
+    ptr(root, 'pointerUp', 500, 300, { pointerType: 'pen' });
+    const x = ref.current!.camera.get().x;
+    await sleep(80);
+    expect(ref.current!.camera.get().x).toBeGreaterThan(x);
+  });
+
   it('unmounting stops it', async () => {
     const { root, ref, unmount } = setup([]);
     flick(root);
@@ -353,6 +363,16 @@ describe('edge pan while holding a card (D-117, A5)', () => {
     expect(ref.current!.camera.get()).toEqual(c1);
   });
 
+  it('a card held with a pen pans the board at the edge too', async () => {
+    const { root, ref } = setup([mk('a', 300, 200)]);
+    ptr(root, 'pointerDown', 350, 250, { pointerType: 'pen' });
+    await sleep(400); // the long press lifts it
+    ptr(root, 'pointerMove', 350, 590, { pointerType: 'pen' });
+    await sleep(120);
+    expect(ref.current!.camera.get().y).toBeLessThan(0);
+    ptr(root, 'pointerUp', 350, 590, { pointerType: 'pen' });
+  });
+
   it('is off with dragEdge false and away from the edge', async () => {
     const { root, ref } = setup([mk('a', 300, 200)], { settings: { look: { dragEdge: false } } });
     ptr(root, 'pointerDown', 350, 250);
@@ -366,6 +386,35 @@ describe('edge pan while holding a card (D-117, A5)', () => {
     await sleep(80);
     expect(b.ref.current!.camera.get()).toMatchObject({ x: 0, y: 0 });
     ptr(b.root, 'pointerUp', 360, 300);
+  });
+});
+
+describe('edge pan frames (D-117)', () => {
+  it('keeps one frame pending per tick, and none after stopEdge', () => {
+    const q = new Map<number, FrameRequestCallback>();
+    let n = 0;
+    let t = 0;
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => (q.set(++n, f), n));
+    vi.stubGlobal('cancelAnimationFrame', (h: number) => q.delete(h));
+    const edge = () => [...q.values()].filter((f) => f.name === 'edgeTick').length;
+    try {
+      const { root, ref } = setup([mk('a', 300, 200)]);
+      ptr(root, 'pointerDown', 350, 250);
+      ptr(root, 'pointerMove', 350, 590);
+      expect(edge()).toBe(1);
+      for (let i = 0; i < 10; i++) {
+        const due = [...q.entries()];
+        q.clear();
+        t += 16;
+        act(() => due.forEach(([, f]) => f(t)));
+        expect(edge(), `tick ${i}`).toBe(1);
+      }
+      expect(ref.current!.camera.get().y).toBeLessThan(0);
+      ptr(root, 'pointerUp', 350, 590);
+      expect(edge()).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -390,6 +439,22 @@ describe('seam between linked cards (D-123)', () => {
     ptr(m.root, 'pointerUp', 284, 60, { metaKey: true });
     expect(m.store.getItem('a')!.w).toBe(280);
     expect(m.store.getItem('b')).toMatchObject({ x: 288, w: 200 });
+  });
+});
+
+describe('window blur (keys.ts)', () => {
+  it('lets go of Cmd and Shift as well as Space, without waiting for a pointer move', () => {
+    const { ref } = setup([]);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Meta', metaKey: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true, metaKey: true }));
+    });
+    expect(ref.current!.getState().modifiers).toMatchObject({ meta: true, shift: true });
+    // Cmd+Tab: the window loses focus and never sees the keys come up
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    expect(ref.current!.getState().modifiers).toMatchObject({ meta: false, shift: false, space: false });
   });
 });
 
@@ -445,6 +510,22 @@ describe('centring (D-105, D-106, D-109)', () => {
     expect(ref.current!.camera.get().z).toBe(ref.current!.settings.maxZoom);
     act(() => ref.current!.camera.centerOn('a', { zoom: 'fit', animate: false }));
     expect(ref.current!.camera.get().z).toBe(ref.current!.settings.fullZoom);
+  });
+
+  it('a board taken away right after a double-click leaves no listener on the document', () => {
+    const add = vi.spyOn(document, 'addEventListener');
+    const rem = vi.spyOn(document, 'removeEventListener');
+    try {
+      const { elOf, unmount } = setup([mk('a', 1000, 1000)]);
+      fireEvent.doubleClick(elOf('a').firstElementChild ?? elOf('a'), { clientX: 1100, clientY: 1060 });
+      const mark = add.mock.calls.find(([t]) => t === 'dblclick')?.[1];
+      expect(mark).toBeTypeOf('function');
+      unmount();
+      expect(rem.mock.calls.some(([t, f]) => t === 'dblclick' && f === mark)).toBe(true);
+    } finally {
+      add.mockRestore();
+      rem.mockRestore();
+    }
   });
 
   it('a double-click centres a plain card at 100%', async () => {
@@ -630,10 +711,10 @@ describe('docking (C2, D-94, D-95, D-97)', () => {
     ptr(root, 'pointerDown', 150, 150);
     ptr(root, 'pointerMove', 400, 300);
     ptr(root, 'pointerMove', 790, 300);
-    const s = Number(html().style.getPropertyValue('--jd-dock-s'));
+    const s = Number(root.style.getPropertyValue('--jd-dock-s'));
     // a 600 px card docks 480 wide: (480 - 48) / 600, under joinScale
     expect(s).toBeCloseTo(432 / 600, 2);
-    expect(html().style.getPropertyValue('--jd-dock-x')).not.toBe('');
+    expect(root.style.getPropertyValue('--jd-dock-x')).not.toBe('');
     ptr(root, 'pointerUp', 790, 300);
   });
 
@@ -643,7 +724,7 @@ describe('docking (C2, D-94, D-95, D-97)', () => {
     ptr(root, 'pointerMove', 400, 300);
     ptr(root, 'pointerMove', 790, 300);
     const fx = ref.current!.getState().heldFx!;
-    const v = (k: string) => parseFloat(html().style.getPropertyValue(k));
+    const v = (k: string) => parseFloat(root.style.getPropertyValue(k));
     expect(fx).toMatchObject({ kind: 'dock', ids: ['a'] });
     expect(fx.s).toBe(v('--jd-dock-s'));
     expect(fx.dx).toBe(v('--jd-dock-x'));
@@ -652,6 +733,36 @@ describe('docking (C2, D-94, D-95, D-97)', () => {
     expect(fx.s).toBeLessThan(Number(DEFAULT_LOOK.joinScale));
     ptr(root, 'pointerUp', 790, 300);
     expect(ref.current!.getState().heldFx).toBeNull();
+  });
+
+  it('the held look lives on its own board root: another board sees none of it, and it goes at the end', () => {
+    const one = setupDock([mk('a', 100, 100, { w: 600, h: 500 })]);
+    const two = setupDock([mk('b', 100, 100)]);
+    const roots = document.querySelectorAll<HTMLElement>('[data-jk="board"]');
+    const [r1, r2] = [roots[0]!, roots[1]!];
+    Object.defineProperty(r1, 'clientWidth', { value: 800, configurable: true });
+    Object.defineProperty(r1, 'clientHeight', { value: 600, configurable: true });
+    ptr(r1, 'pointerDown', 150, 150);
+    ptr(r1, 'pointerMove', 400, 300);
+    ptr(r1, 'pointerMove', 790, 300);
+    expect(one.ref.current!.getState().heldFx).toMatchObject({ kind: 'dock' });
+    expect(r1.style.getPropertyValue('--jd-dock-s')).not.toBe('');
+    expect(r2.style.getPropertyValue('--jd-dock-s')).toBe('');
+    expect(html().style.getPropertyValue('--jd-dock-s')).toBe('');
+    expect(html().style.getPropertyValue('--jd-join-t')).toBe('');
+    ptr(r1, 'pointerMove', 150, 150);
+    ptr(r1, 'pointerUp', 150, 150);
+    expect(one.store.getItem('a')!.dock).toBeUndefined();
+    expect(r1.getAttribute('style') ?? '').not.toMatch(/--jd-/);
+    // a board taken away mid-drag leaves nothing behind either
+    ptr(r1, 'pointerDown', 150, 450);
+    two.unmount();
+    expect(r2.getAttribute('style') ?? '').not.toMatch(/--jd-/);
+    ptr(r1, 'pointerMove', 150, 300);
+    ptr(r1, 'pointerMove', 790, 300);
+    expect(r1.style.getPropertyValue('--jd-join-t')).not.toBe('');
+    one.unmount();
+    expect(r1.getAttribute('style') ?? '').not.toMatch(/--jd-/);
   });
 
   it('no new column once there are two (both sides together)', () => {
@@ -728,6 +839,42 @@ describe('docking (C2, D-94, D-95, D-97)', () => {
     expect(store.getItem('e')!.dock!.h).toBe(Math.round(b.h - 30));
   });
 
+  it('dragging the seam in several moves commits start plus the final delta (windows follow the preview)', () => {
+    const { root, store, ref } = setupDock([
+      mk('d', 0, 0, { dock: { side: 'right', col: 0, row: 0, w: 300 } }),
+      mk('e', 0, 0, { dock: { side: 'right', col: 0, row: 1, w: 300 } }),
+    ]);
+    const rs = ref.current!.dockRects!();
+    // the docked windows have real rects that follow the preview, as the dock layer sizes them in a browser
+    for (const id of ['d', 'e']) {
+      const el = root.querySelector(`[data-jk="docked"][data-id="${id}"]`) as HTMLElement;
+      el.getBoundingClientRect = () => {
+        const b = ref.current!.getState().dockLayout?.[id] ?? rs[id]!;
+        return {
+          x: b.x,
+          y: b.y,
+          left: b.x,
+          top: b.y,
+          width: b.w,
+          height: b.h,
+          right: b.x + b.w,
+          bottom: b.y + b.h,
+          toJSON() {},
+        } as DOMRect;
+      };
+    }
+    const a = rs['d']!;
+    const b = rs['e']!;
+    const x = a.x + a.w / 2;
+    const y = (a.y + a.h + b.y) / 2;
+    ptr(root, 'pointerDown', x, y);
+    for (const dy of [6, 12, 18, 24, 30]) ptr(root, 'pointerMove', x, y + dy);
+    expect(ref.current!.getState().dockLayout?.['d']?.h).toBe(Math.round(a.h + 30));
+    ptr(root, 'pointerUp', x, y + 30);
+    expect(store.getItem('d')!.dock!.h).toBe(Math.round(a.h + 30));
+    expect(store.getItem('e')!.dock!.h).toBe(Math.round(b.h - 30));
+  });
+
   it('hovering a docked window gives a dock hit (not discarded), with the resize cursor on its side', async () => {
     const { root, ref } = setupDock([mk('d', 0, 0, { dock: { side: 'right', col: 0, row: 0, w: 300 } })]);
     const r = ref.current!.dockRects!()['d']!;
@@ -746,7 +893,7 @@ describe('sections: organize on drop (C6, D-96, D-99, D-100)', () => {
     ptr(root, 'pointerMove', 600, 200);
     ptr(root, 'pointerMove', 400, 250);
     expect(html().classList.contains('jk-sectioning')).toBe(true);
-    expect(html().style.getPropertyValue('--jd-sec-s')).not.toBe('');
+    expect(root.style.getPropertyValue('--jd-sec-s')).not.toBe('');
     ptr(root, 'pointerUp', 400, 250);
     expect(html().classList.contains('jk-sectioning')).toBe(false);
     expect(store.getItem('a')).toMatchObject({ x: 48, y: 48 });
@@ -801,7 +948,7 @@ describe('steps (D-94, D-95, D-97)', () => {
     ptr(root, 'pointerMove', 300, 100);
     ptr(root, 'pointerMove', 80, 140);
     expect(html().classList.contains('jk-stepping')).toBe(true);
-    const s = Number(html().style.getPropertyValue('--jd-step-s'));
+    const s = Number(root.style.getPropertyValue('--jd-step-s'));
     expect(s).toBeGreaterThanOrEqual(0.2);
     expect(s).toBeLessThanOrEqual(Number(DEFAULT_LOOK.joinScale ?? 1));
     expect(elOf('s0').getAttribute('data-step-shift')).toBe('open');
@@ -818,7 +965,7 @@ describe('steps (D-94, D-95, D-97)', () => {
     ptr(root, 'pointerMove', 300, 100);
     ptr(root, 'pointerMove', 80, 140);
     const fx = ref.current!.getState().heldFx!;
-    const v = (k: string) => parseFloat(html().style.getPropertyValue(k));
+    const v = (k: string) => parseFloat(root.style.getPropertyValue(k));
     expect(fx).toMatchObject({ kind: 'step', ids: ['n'] });
     expect(fx.s).toBe(v('--jd-step-s'));
     expect(fx.dx).toBe(v('--jd-step-x'));

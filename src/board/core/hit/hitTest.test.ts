@@ -15,7 +15,7 @@ import {
   type HitCandidate,
   type HitSettings,
 } from './hitTest';
-import { cursorSettings } from '../model/settings';
+import { DEFAULT_LOOK, KP, blendAt, cursorSettings } from '../model/settings';
 import { FULL_Z, MAX_Z, minZ } from '../geometry/cameraMath';
 
 const S: HitSettings = { edgeOut: 16, edgeIn: 10, cornerZone: 44 };
@@ -227,6 +227,23 @@ describe('hitBandsAt: the bands come from the zoom keyframes (v02), as the overl
     // between keyframes: blended in log zoom
     const mid = hitBandsAt(Math.sqrt(FULL_Z * MAX_Z), cs).edgeOut;
     expect(mid).toBeCloseTo(19);
+  });
+  it('a host look that sets a keyed value holds it at every zoom; keys it leaves alone follow the keyframes', () => {
+    const host = cursorSettings({ ...DEFAULT_LOOK, inn: 30 });
+    for (const z of [minZ(), FULL_Z, MAX_Z]) {
+      expect(hitBandsAt(z, host).edgeIn, `inn at ${z}`).toBe(30);
+      expect(hitBandsAt(z, host).edgeOut, `out at ${z}`).toBe(hitBandsAt(z, cs).edgeOut);
+    }
+    expect(hitBandsAt(minZ(), host).edgeOut).toBe(24);
+    expect(hitBandsAt(FULL_Z, host).edgeOut).toBe(14);
+    // the band itself: 20 px inside the edge is the resize band now, the body before
+    const c = [card('a', 0, 0, 400, 300)];
+    const z = FULL_Z;
+    expect(hitTest({ x: 400 - 20 / z, y: 150 }, c, hitBandsAt(z, cs), z)).toMatchObject({ zone: 'body' });
+    expect(hitTest({ x: 400 - 20 / z, y: 150 }, c, hitBandsAt(z, host), z)).toMatchObject({ zone: 'e' });
+  });
+  it('DEFAULT_LOOK reports the keyed values in effect at 100%', () => {
+    for (const k of KP) expect(DEFAULT_LOOK[k], k).toBe(blendAt(k, FULL_Z, cs));
   });
   it('carries the global minz gate', () => {
     expect(hitBandsAt(1, cs, 35).minZoom).toBe(35);

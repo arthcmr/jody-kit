@@ -39,12 +39,17 @@ export interface ChipDragPoint {
 /** A chip moves this far (|dx| + |dy|, px) before it counts as a drag and not a click. */
 export const CHIP_DRAG_THRESHOLD = 6;
 
+/** Height (px, from the top of the viewport) of the spot where a chip card goes back to the top bar. jody-app's value (D-122). */
+export const CHIP_DOCK_SPOT_H = 84;
+/** Width (px, from the right edge of the viewport) of the same spot. jody-app's value (D-122). */
+export const CHIP_DOCK_SPOT_W = 520;
+
 /**
- * Whether a point is over the top-right spot where a chip card goes back to the top bar (jody-app D-122): the top 84 px,
- * the right 520 px of the viewport.
+ * Whether a point is over the top-right spot where a chip card goes back to the top bar (jody-app D-122): the top
+ * {@link CHIP_DOCK_SPOT_H} px, the right {@link CHIP_DOCK_SPOT_W} px of the viewport.
  */
 export function inChipDockSpot(x: number, y: number, viewportWidth: number): boolean {
-  return y < 84 && x > viewportWidth - 520;
+  return y < CHIP_DOCK_SPOT_H && x > viewportWidth - CHIP_DOCK_SPOT_W;
 }
 
 /**
@@ -73,7 +78,7 @@ function useChipDrag(
         ghost = document.createElement('div');
         ghost.setAttribute('data-jk', 'chip-ghost');
         ghost.className =
-          'jk-panel pointer-events-none fixed z-[95] flex items-center gap-2 rounded-[14px] px-3.5 py-2.5 text-[13.5px] font-semibold text-ink';
+          'jk-panel pointer-events-none fixed z-modal flex items-center gap-2 rounded-[14px] px-3.5 py-2.5 text-[13.5px] font-semibold text-ink';
         ghost.textContent = live.current.ghostLabel(live.current.name);
         document.body.append(ghost);
       }

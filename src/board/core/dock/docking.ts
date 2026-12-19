@@ -21,6 +21,11 @@ export const DOCK = {
   autoMinW: 280,
   autoMaxW: 480,
 };
+/**
+ * D-95: the room a held card keeps round itself in a slot, so it fits with room to spare. Over the dock: screen px on
+ * each side of the slot (the app's DockSlot). Over a task's step slot: world px on each side (Sticky.jsx DropSlot).
+ */
+export const SLOT_ROOM = { dock: 24, step: 4 };
 // D-36: floating sidebars between the top bar and the bottom row.
 export const FLOAT = { head: 68, foot: 88, pad: 12 };
 

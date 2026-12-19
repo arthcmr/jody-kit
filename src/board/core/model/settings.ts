@@ -50,9 +50,6 @@ export const LAB_TUNED = {
   fold: true,
   focusBtn: true,
   snap: 'free',
-  anyPartDrag: true,
-  panThrough: true,
-  edgePan: true,
   pinchBoost: 2.5,
   showInput: true,
   panel: true,
@@ -271,6 +268,10 @@ export const LAB_TUNED = {
   organizeOnDrop: true,
   // D-109: double-clicking a card centres it at 100%, as C does
   dblCenter: true,
+  // kit keys the board reads: the header strip of a zone that takes a press as the zone's own (createRuntime
+  // ZONE_HEADER), and the top band of a tabbed card a held card joins its tabs over (session tab intent)
+  zoneHeader: 56,
+  tabHead: 40,
 } satisfies Record<string, LabValue>;
 
 // ---------------------------------------------------------------------------------- cursors and handles (DEF)
@@ -378,16 +379,18 @@ export const CURSOR_DEF = {
   minz: 35,
   minzc: 35,
   zones: false,
-  // keyed (their values live in the keyframes; these are the starting values)
-  out: 16,
-  inn: 10,
+  // keyed: their values live in the keyframes (`kf`). These flat values are what v02 gives at 100% (the 'one'
+  // keyframe), so DEFAULT_LOOK tells the truth; a host `look` that sets one to another value overrides the keyframes
+  // for that key at every zoom (`cursorSettings`).
+  out: 14,
+  inn: 14,
   corner: 44,
-  cout: 16,
-  cinn: 10,
+  cout: 8,
+  cinn: 18,
   llen: 70,
   thick: 4,
-  gap: 14,
-  hovScale: 3,
+  gap: 12,
+  hovScale: 2.5,
   arcR: 24,
   selW: 4,
   selGap: 3.5,
@@ -437,11 +440,23 @@ export function ensureKf<S extends CursorSettings>(s: S): S {
   return s;
 }
 
-/** Fresh cursor settings (defaults plus `o`), keyframes ensured. */
+/**
+ * Fresh cursor settings (defaults plus `o`), keyframes ensured. When `o` brings no keyframes of its own (a host's flat
+ * `look` bag), a keyed value it sets to something other than the default flat value is the host's choice: it holds at
+ * every zoom, in place of the keyframes for that key. Keys it leaves at the default follow the keyframes.
+ */
 export function cursorSettings(o?: unknown): CursorSettings {
-  const s = { ...clone(CURSOR_DEF), ...pick(o || {}) } as CursorSettings;
+  const given = pick(o || {});
+  const s = { ...clone(CURSOR_DEF), ...given } as CursorSettings;
   s.kf = Array.isArray(s.kf) ? s.kf : null;
-  return ensureKf(s);
+  ensureKf(s);
+  if ('kf' in given) return s;
+  for (const k of KP) {
+    const v = Number(given[k]);
+    if (given[k] === undefined || !Number.isFinite(v) || v === CURSOR_DEF[k]) continue;
+    for (const f of s.kf!) f.v[k] = v;
+  }
+  return s;
 }
 
 const DEFAULT_CURSOR: CursorSettings = cursorSettings();

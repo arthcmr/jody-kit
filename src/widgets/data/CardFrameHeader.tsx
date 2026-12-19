@@ -3,7 +3,9 @@ import { ChevronUp, MoreHorizontal, RefreshCw } from 'lucide-react';
 import { cx } from '../../internal/cx';
 import { InlineEdit } from '../../primitives/InlineEdit';
 import { Menu, type MenuEntry } from '../../overlays';
-import { useCardFrame } from './cardFrameContext';
+import { CARD_FRAME_LOOK, headerIconButton, useCardFrame } from './cardFrameContext';
+
+export { headerIconButton };
 
 /** Where the card's data comes from, for the status dot and name (WidgetFrame.jsx:259-262). */
 export interface CardFrameSource {
@@ -28,6 +30,16 @@ export interface CardFrameHeaderLabels {
   rename?: (title: string) => string;
 }
 
+/** The one trailing action of a header (the `tile` look's "Back to the top bar"). */
+export interface CardFrameAction {
+  /** Icon of the button. */
+  icon: ReactNode;
+  /** Accessible name and tooltip. */
+  label: string;
+  /** Called when it is pressed. */
+  onClick: () => void;
+}
+
 export interface CardFrameHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   /** Title text. Also names the menu and fold buttons. */
   title: string;
@@ -35,6 +47,10 @@ export interface CardFrameHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 
   icon?: ReactNode;
   /** Draws `icon` on the 24 px accent tile (the Links and docked panel look). */
   iconTile?: boolean;
+  /** One muted line under the title. */
+  subtitle?: ReactNode;
+  /** One trailing action button, after the menu and before the fold chevron. */
+  action?: CardFrameAction;
   /** When set, the title is an inline rename field that calls this with the new text. */
   onRename?: (title: string) => void;
   /** Count after the title, for example the number of links. */
@@ -59,10 +75,6 @@ export interface CardFrameHeaderProps extends Omit<HTMLAttributes<HTMLElement>, 
   labels?: CardFrameHeaderLabels;
 }
 
-/** Icon button of the header (WidgetFrame.jsx:263-281): 34 px, 10 px radius, muted. */
-export const headerIconButton =
-  'jk-cf-ib focus-ring grid h-[34px] w-[34px] flex-none place-items-center rounded-[10px] text-[color:var(--mute)] transition hover:bg-[color:var(--panel2)] hover:text-ink';
-
 /**
  * The card header (WidgetFrame.jsx:226-281, focus/ItemPanel.jsx:87-136, links/LinkSet.jsx): icon, title, count,
  * source, actions, menu, fold chevron. It is the card's drag region; its controls carry `data-jk-interactive`.
@@ -72,6 +84,8 @@ export const CardFrameHeader = forwardRef<HTMLElement, CardFrameHeaderProps>(fun
     title,
     icon,
     iconTile,
+    subtitle,
+    action,
     onRename,
     count,
     source,
@@ -89,63 +103,68 @@ export const CardFrameHeader = forwardRef<HTMLElement, CardFrameHeaderProps>(fun
   ref,
 ) {
   const { variant, folded } = useCardFrame();
-  const flat = variant === 'flat';
+  const look = CARD_FRAME_LOOK[variant];
   const connected = source?.connected !== false;
-  const titleClass = cx(
-    'min-w-0 truncate font-sans font-bold leading-tight tracking-[-0.01em] text-ink',
-    flat ? 'text-[14px]' : 'text-[15px]',
-  );
+  const titleClass = look.title;
   const hasMenu = !!menu?.some(Boolean);
+  const ruled = look.rule === 'always' || (look.rule === 'open' && !folded);
+  const heading = (
+    <h3
+      data-jk-part="title"
+      className={cx(
+        subtitle == null ? 'm-0 flex min-w-0 flex-1 items-center gap-2' : 'm-0 flex min-w-0 items-center gap-2',
+        titleClass,
+      )}
+    >
+      {onRename ? (
+        <span data-jk-interactive="" className="flex min-w-0">
+          <InlineEdit
+            value={title}
+            onCommit={onRename}
+            label={labels?.rename?.(title) ?? `Rename ${title}`}
+            className={cx(titleClass, 'max-w-full !font-bold', look.rename)}
+            inputClassName="w-full font-bold"
+          />
+        </span>
+      ) : (
+        <span className="min-w-0 truncate">{title}</span>
+      )}
+      {count != null && count !== false && (
+        <span
+          data-jk-part="count"
+          className="shrink-0 whitespace-nowrap text-[13.5px] font-normal tracking-normal text-[color:var(--mute)]"
+        >
+          {count}
+        </span>
+      )}
+    </h3>
+  );
   return (
     <header
       ref={ref}
       data-jk-part="header"
-      data-pad="x"
+      data-pad={look.headerPad}
       title={meta || undefined}
-      className={cx(
-        'flex shrink-0 items-center gap-2 pl-4 pr-2',
-        flat ? 'h-[48px]' : 'h-[56px]',
-        !(folded && !flat) && 'border-b border-[color:var(--pline)]',
-        className,
-      )}
+      className={cx(look.header, ruled && 'border-b border-[color:var(--pline)]', className)}
       {...rest}
     >
       {children ?? (
         <>
           {icon != null && (
-            <span data-jk-part="icon" className="grid h-[26px] w-[26px] flex-none place-items-center">
-              {iconTile ? (
-                <span className="grid h-[24px] w-[24px] place-items-center rounded-[7px] bg-[color:var(--acc)] text-white">
-                  {icon}
-                </span>
-              ) : (
-                icon
-              )}
+            <span data-jk-part="icon" aria-hidden={look.iconTile ? undefined : true} className={look.icon}>
+              {iconTile && look.iconTile ? <span className={look.iconTile}>{icon}</span> : icon}
             </span>
           )}
-          <h3 data-jk-part="title" className={cx('m-0 flex min-w-0 flex-1 items-center gap-2', titleClass)}>
-            {onRename ? (
-              <span data-jk-interactive="" className="flex min-w-0">
-                <InlineEdit
-                  value={title}
-                  onCommit={onRename}
-                  label={labels?.rename?.(title) ?? `Rename ${title}`}
-                  className={cx(titleClass, 'max-w-full !font-bold', flat ? '!text-[14px]' : '!text-[15px]')}
-                  inputClassName="w-full font-bold"
-                />
+          {subtitle == null ? (
+            heading
+          ) : (
+            <div className="min-w-0 flex-1">
+              {heading}
+              <span data-jk-part="subtitle" className={look.subtitle}>
+                {subtitle}
               </span>
-            ) : (
-              <span className="min-w-0 truncate">{title}</span>
-            )}
-            {count != null && count !== false && (
-              <span
-                data-jk-part="count"
-                className="shrink-0 whitespace-nowrap text-[13.5px] font-normal tracking-normal text-[color:var(--mute)]"
-              >
-                {count}
-              </span>
-            )}
-          </h3>
+            </div>
+          )}
         </>
       )}
       {busy && (
@@ -183,7 +202,7 @@ export const CardFrameHeader = forwardRef<HTMLElement, CardFrameHeaderProps>(fun
               type="button"
               data-jk-interactive=""
               data-open={open ? '' : undefined}
-              className={headerIconButton}
+              className={look.button}
               aria-label={labels?.menu?.(title) ?? `${title} menu`}
             >
               <MoreHorizontal size={17} aria-hidden />
@@ -191,13 +210,27 @@ export const CardFrameHeader = forwardRef<HTMLElement, CardFrameHeaderProps>(fun
           )}
         />
       )}
+      {action && (
+        <button
+          type="button"
+          data-jk-interactive=""
+          data-nodrag=""
+          data-jk-part="action"
+          onClick={action.onClick}
+          aria-label={action.label}
+          title={action.label}
+          className={look.button}
+        >
+          {action.icon}
+        </button>
+      )}
       {onToggleFold && (
         <button
           type="button"
           data-jk-interactive=""
           data-jk-part="fold"
           onClick={onToggleFold}
-          className={headerIconButton}
+          className={look.button}
           aria-label={folded ? (labels?.open?.(title) ?? `Open ${title}`) : (labels?.collapse ?? 'Collapse')}
           aria-expanded={!folded}
         >

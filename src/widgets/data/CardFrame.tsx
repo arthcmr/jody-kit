@@ -2,18 +2,24 @@ import { forwardRef, useMemo, type HTMLAttributes, type ReactNode } from 'react'
 import { cx } from '../../internal/cx';
 import type { MenuEntry } from '../../overlays';
 import {
+  CARD_FRAME_LOOK,
   CardFrameContext,
   type CardFrameFoldLook,
   type CardFrameState,
   type CardFrameVariant,
 } from './cardFrameContext';
-import { CardFrameHeader, type CardFrameHeaderLabels, type CardFrameSource } from './CardFrameHeader';
+import {
+  CardFrameHeader,
+  type CardFrameAction,
+  type CardFrameHeaderLabels,
+  type CardFrameSource,
+} from './CardFrameHeader';
 import { CardFrameTabs } from './CardFrameTabs';
 import { CardFrameBody, CardFrameFooter, type CardFrameBodyPad } from './CardFrameBody';
 import type { CardFrameStateLabels } from './CardFrameStates';
 
 export interface CardFrameProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
-  /** `card` (board card), `docked` (sidebar window) or `flat` (sidebar section). Default `card`. */
+  /** `card` (board card), `docked` (sidebar window), `flat` (sidebar section) or `tile` (board card with a large icon tile, subtitle and one action). Default `card`. */
   variant?: CardFrameVariant;
   /** Folded to its header or bar. */
   folded?: boolean;
@@ -31,6 +37,10 @@ export interface CardFrameProps extends Omit<HTMLAttributes<HTMLElement>, 'title
   icon?: ReactNode;
   /** Shorthand: draw the icon on the accent tile. */
   iconTile?: boolean;
+  /** Shorthand: one muted line under the title. */
+  subtitle?: ReactNode;
+  /** Shorthand: the one trailing action button. */
+  action?: CardFrameAction;
   /** Shorthand: count after the title. */
   count?: ReactNode;
   /** Shorthand: source dot and name. */
@@ -65,12 +75,6 @@ export interface CardFrameProps extends Omit<HTMLAttributes<HTMLElement>, 'title
   children?: ReactNode;
 }
 
-const SHELL: Record<CardFrameVariant, string> = {
-  card: 'relative flex w-full flex-col rounded-[24px] border border-[color:var(--pline)] bg-[color:var(--panel)] shadow-[var(--sh)]',
-  docked: 'relative flex w-full flex-col rounded-[24px] border border-[color:var(--pline)] bg-[color:var(--panel)]',
-  flat: 'relative flex w-full flex-col border-b border-[color:var(--pline)] bg-[color:var(--panel)]',
-};
-
 /**
  * The one card shell (docs/01 A13): widgets, Links, connector cards and docked panels. Purely presentational: it has no
  * drag or resize code. The header is the natural drag region; its controls carry `data-jk-interactive`.
@@ -87,6 +91,8 @@ const CardFrameRoot = forwardRef<HTMLElement, CardFrameProps>(function CardFrame
     title,
     icon,
     iconTile,
+    subtitle,
+    action,
     count,
     source,
     busy,
@@ -121,7 +127,7 @@ const CardFrameRoot = forwardRef<HTMLElement, CardFrameProps>(function CardFrame
         data-card={variant === 'flat' ? undefined : 'card'}
         aria-label={label ?? title}
         aria-busy={busy || state === 'loading' || undefined}
-        className={cx(SHELL[variant], !fold && 'h-full', fresh && 'anim-pop', className)}
+        className={cx(CARD_FRAME_LOOK[variant].shell, !fold && 'h-full', fresh && 'anim-pop', className)}
         {...rest}
       >
         {shorthand ? (
@@ -130,6 +136,8 @@ const CardFrameRoot = forwardRef<HTMLElement, CardFrameProps>(function CardFrame
               title={title}
               icon={icon}
               iconTile={iconTile}
+              subtitle={subtitle}
+              action={action}
               count={count}
               source={source}
               busy={busy}

@@ -15,6 +15,10 @@ export interface MockApiOptions<T extends Item> {
   onRemove?: () => void;
   onSelect?: () => void;
   onEditing?: (on: boolean) => void;
+  /** Called by api.dock with the side. */
+  onDock?: (side: 'left' | 'right') => void;
+  /** Called by api.undock. */
+  onUndock?: () => void;
 }
 
 /**
@@ -38,5 +42,7 @@ export function mockApi<T extends Item>(item: T, o: MockApiOptions<T> = {}): Ite
     select: () => o.onSelect?.(),
     setEditing: (on) => o.onEditing?.(on),
     toggleFold: () => o.onChange?.({ ...item, fold: !item.fold }),
+    dock: (side) => o.onDock?.(side),
+    undock: () => o.onUndock?.(),
   };
 }

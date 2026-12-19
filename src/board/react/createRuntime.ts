@@ -1104,6 +1104,8 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
         select: () => select([id]),
         setEditing: (on) => rt.setEditing(on ? id : state.editing === id ? null : state.editing),
         toggleFold: () => toggleFold(id),
+        dock: (side) => dock(id, side),
+        undock: () => undock(id, viewCenter()),
       };
     },
     menuFor,

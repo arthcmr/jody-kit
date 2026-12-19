@@ -10,7 +10,6 @@ export {
   type MusicBodyLabels,
   type TimerStation,
 } from './ChipBodies';
-export { ChipCardShell, type ChipCardShellProps } from './ChipCardShell';
 export { TimerCard, MusicCard, type ChipCardProps, type TimerCardData, type MusicCardData } from './ChipCards';
 export {
   ChipsHostProvider,

@@ -8,7 +8,7 @@ import { createAssist, assistStep, type AssistState, type DragSnapper } from '..
 import { stopBoxes } from '../core/assist/stops';
 import { commitIntent, intentKeepsMove, resolveIntent, applyPatchOps } from '../core/intent';
 import { findDropTarget, commitDrop, looseOf, type DropCandidate, type DropHit } from '../core/drop';
-import { trackDock, applyDock, commitDock, dockLayout, dockWidthFor, type DockPreview } from '../core/dock';
+import { trackDock, applyDock, commitDock, dockLayout, dockWidthFor, SLOT_ROOM, type DockPreview } from '../core/dock';
 import { dockSideZone } from '../core/hit';
 import { dockResizeStep } from '../core/resize/dockResize';
 import { areaAt, freeMembers, organizeOps } from '../core/layout/free';
@@ -100,8 +100,10 @@ interface Gesture {
   /** D-96: the unlocked section the band started in; a click (no drag) selects it. */
   inZone?: string | null;
   // pan, pinch
-  /** Touch or pen pointer: no glide after a pan. */
+  /** Touch or pen pointer: the touch targets and the long press. */
   touch?: boolean;
+  /** A finger (not a pen): no glide after a pan and no edge pan, as in the app (Board.jsx checks `'touch'` only). */
+  finger?: boolean;
   /** D-109: the pan's last moments (screen px, ms), for the glide after it. */
   trail?: TrailSample[];
   /** D-96 pan mode: a click (no drag) on the empty board clears the selection. */
@@ -207,6 +209,11 @@ export interface SessionHandle {
    * a seam drag in progress (D-123) follow at once.
    */
   setKeyMods(mods: { shift: boolean; meta: boolean }): void;
+  /**
+   * The window lost focus (Cmd+Tab and the like): the keys it saw go down will never be seen coming up, so Space, Ctrl,
+   * Shift and Cmd all count as let go. The next pointer event reads the keys afresh.
+   */
+  blur(): void;
   /** The item under the pointer (the session's own hover), or null. */
   hovered(): string | null;
   /** Stop the glide after a mouse pan, if one is running. */
@@ -234,7 +241,8 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
   let edgeRaf = 0;
   let edgeLast = 0;
   let glide: { raf: number; s: GlideState; last: number; cam: Camera } | null = null;
-  const dblTimers = new Set<ReturnType<typeof setTimeout>>();
+  /** A double click waiting to see whether its card claimed it: the timer, and what takes its document listener away. */
+  const dblTimers = new Map<ReturnType<typeof setTimeout>, () => void>();
 
   const S = () => c.opts().settings;
   const rel = (e: { clientX: number; clientY: number }): Point => {
@@ -647,6 +655,16 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     g.dockZone = hit.zone === 's' ? 'seam' : 'side';
     g.dockStart = w.box;
     g.ids = [hit.id];
+    if (g.dockZone === 'seam') {
+      // the split reads the windows' rects once, at the press: the dock layer resizes them to the preview while the
+      // drag runs, and the delta is the total since the press, so reading them again on every move would compound
+      const wins = c.dockHitWindows();
+      const b = wins.find(
+        (x) => x.side === w.side && (x.col ?? 0) === (w.col ?? 0) && (x.row ?? 0) === (w.row ?? 0) + 1,
+      );
+      const boxes = new Map(wins.map((x) => [x.id, x.box]));
+      g.split = b ? dockSplit(boardModel(c.items()), w.id, b.id, (id) => boxes.get(id) ?? null, 1).begin() : null;
+    }
     c.setState({ pressed: hit, phase: 'press' });
     return true;
   }
@@ -667,15 +685,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         delta,
       });
     } else {
-      const wins = c.dockHitWindows();
-      const a = wins.find((x) => x.id === it.id);
-      const b = a
-        ? wins.find((x) => x.side === a.side && (x.col ?? 0) === (a.col ?? 0) && (x.row ?? 0) === (a.row ?? 0) + 1)
-        : null;
-      if (!a || !b) return;
-      const model = boardModel(c.items());
-      const sp = dockSplit(model, a.id, b.id, (id) => wins.find((x) => x.id === id)?.box ?? null, 1).begin();
-      const patch = sp ? sp.apply(0, delta.y) : {};
+      const patch = gs.split ? gs.split.apply(0, delta.y) : {};
       next = Object.fromEntries(
         Object.entries(patch).flatMap(([id, pt]) => (pt && 'dock' in pt ? [[id, pt.dock as Item['dock']]] : [])),
       );
@@ -708,6 +718,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       startItems: new Map(),
       moved: false,
       touch: e.pointerType === 'touch' || e.pointerType === 'pen',
+      finger: e.pointerType === 'touch',
     };
   }
 
@@ -759,7 +770,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
   }
   function edgeKick() {
     const gs = g;
-    if (edgeRaf || !gs || gs.mode !== 'move' || gs.pending || gs.touch) return;
+    if (edgeRaf || !gs || gs.mode !== 'move' || gs.pending || gs.finger) return;
     if (edgePanSettingsOf(S().look).dragEdge === false) return;
     edgeRaf = raf(edgeTick);
   }
@@ -782,9 +793,9 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       const po = (gs.po ??= { x: 0, y: 0 });
       po.x -= (c1.x - c0.x) / c1.z;
       po.y -= (c1.y - c0.y) / c1.z;
-      moveStep(ev, gs.last);
+      moveStep(ev, gs.last); // may already have asked for the next frame (edgeKick): one pending frame, never two
     }
-    edgeRaf = raf(edgeTick);
+    if (!edgeRaf) edgeRaf = raf(edgeTick);
   }
 
   // ------------------------------------------------------------------ gesture starts
@@ -1059,7 +1070,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       case 'pan': {
         if (!root.hasAttribute('data-panning')) root.setAttribute('data-panning', '');
         c.cam.set({ x: gs.cam0!.x + p.x - gs.start.x, y: gs.cam0!.y + p.y - gs.start.y, z: gs.cam0!.z });
-        if (!gs.touch)
+        if (!gs.finger)
           gs.trail = trimTrail([...(gs.trail ?? []), { x: p.x, y: p.y, t: now() }], glideSettingsOf(S().look));
         return;
       }
@@ -1218,6 +1229,18 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     edgeKick();
   }
 
+  // The held look's custom properties live on this board's root (lab-look.css reads them on its descendants, so they
+  // inherit): two boards on a page never see each other's values, and `end()` / `dispose()` take them away again.
+  const heldVars = new Set<string>();
+  function setHeldVar(k: string, v: string) {
+    root.style.setProperty(k, v);
+    heldVars.add(k);
+  }
+  function clearHeldVars() {
+    for (const k of heldVars) root.style.removeProperty(k);
+    heldVars.clear();
+  }
+
   /**
    * The held card's look over a slot, one mechanism for all four (CSS on its body, `lab-look.css`; the wrapper keeps only
    * the press lift): over a connect area it is smaller and leans (Dec 15: `--jd-join-*`, html.jk-joining, the app's
@@ -1228,7 +1251,6 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
    */
   function heldLook(gs: Gesture, intent: Intent | null, lb: Box): HeldFx | null {
     const h = html();
-    const css = h?.style;
     const scale = numLook('joinScale', 0.85);
     const tilt = numLook('joinTilt', 0);
     const snap = Math.max(0, Math.min(100, numLook('joinSnap', 100))) / 100;
@@ -1242,10 +1264,10 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     let fx: HeldFx | null = null;
     if (intent?.kind === 'join') {
       fx = { kind: 'join', s: scale, tilt, dx: 0, dy: 0, ids };
-      css?.setProperty('--jd-join-s', String(scale));
-      css?.setProperty('--jd-join-r', `${tilt}deg`);
-      css?.setProperty('--jd-join-x', '0px');
-      css?.setProperty('--jd-join-y', '0px');
+      setHeldVar('--jd-join-s', String(scale));
+      setHeldVar('--jd-join-r', `${tilt}deg`);
+      setHeldVar('--jd-join-x', '0px');
+      setHeldVar('--jd-join-y', '0px');
     } else if (intent?.kind === 'dock') {
       // screen px: the slot is in screen space, the card's body moves in world units (divide by the zoom)
       const cam = c.cam.get();
@@ -1253,7 +1275,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       const r = intent.rect;
       const cw = lb.w * z;
       const ch = lb.h * z;
-      const room = 24;
+      const room = SLOT_ROOM.dock;
       const fit = Math.max(0.2, Math.min(scale, (r.w - room * 2) / cw, (r.h - room * 2) / ch));
       const cx = cam.x + (lb.x + lb.w / 2) * z;
       const cy = cam.y + (lb.y + lb.h / 2) * z;
@@ -1261,10 +1283,10 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       const dy = Number((((r.y + r.h / 2 - cy) * snap) / z).toFixed(1));
       const s = Number(fit.toFixed(3));
       fx = { kind: 'dock', s, tilt, dx, dy, ids };
-      css?.setProperty('--jd-dock-x', `${dx}px`);
-      css?.setProperty('--jd-dock-y', `${dy}px`);
-      css?.setProperty('--jd-dock-s', String(s));
-      css?.setProperty('--jd-dock-r', `${tilt}deg`);
+      setHeldVar('--jd-dock-x', `${dx}px`);
+      setHeldVar('--jd-dock-y', `${dy}px`);
+      setHeldVar('--jd-dock-s', String(s));
+      setHeldVar('--jd-dock-r', `${tilt}deg`);
     }
     const lead = c.item(gs.lead!);
     const nest = intent?.kind === 'nest' ? intent : null;
@@ -1272,26 +1294,27 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     if (nest && !reorder) {
       // world units; the app keeps 4 px round the card inside the 44 px step slot (Sticky.jsx DropSlot)
       const r = nest.slot;
-      const fit = Math.max(0.2, Math.min(scale, (r.w - 8) / lb.w, (r.h - 8) / lb.h));
+      const room = SLOT_ROOM.step * 2;
+      const fit = Math.max(0.2, Math.min(scale, (r.w - room) / lb.w, (r.h - room) / lb.h));
       const dx = Number((r.x + r.w / 2 - (lb.x + lb.w / 2)).toFixed(1));
       const dy = Number((r.y + r.h / 2 - (lb.y + lb.h / 2)).toFixed(1));
       const s = Number(fit.toFixed(3));
       fx = { kind: 'step', s, tilt, dx, dy, ids };
-      css?.setProperty('--jd-step-x', `${dx}px`);
-      css?.setProperty('--jd-step-y', `${dy}px`);
-      css?.setProperty('--jd-step-s', String(s));
-      css?.setProperty('--jd-dock-r', `${tilt}deg`);
+      setHeldVar('--jd-step-x', `${dx}px`);
+      setHeldVar('--jd-step-y', `${dy}px`);
+      setHeldVar('--jd-step-s', String(s));
+      setHeldVar('--jd-dock-r', `${tilt}deg`);
     }
     shiftSteps(gs, nest);
     // D-96: over a section the held cards could enter (not the one they started in)
     const sec = intent?.kind === 'drop' ? c.item(intent.targetId) : null;
     if (sec && isSection(sec) && sec.id !== gs.startSection) {
       fx = { kind: 'section', s: scale, tilt, dx: 0, dy: 0, ids };
-      css?.setProperty('--jd-sec-s', String(scale));
-      css?.setProperty('--jd-sec-r', `${tilt}deg`);
+      setHeldVar('--jd-sec-s', String(scale));
+      setHeldVar('--jd-sec-r', `${tilt}deg`);
     }
     // the app's --jd-join-t (joinTiltMs, shipped 0): how long the body takes to take the look
-    css?.setProperty('--jd-join-t', `${Math.max(0, numLook('joinTiltMs', 0))}ms`);
+    setHeldVar('--jd-join-t', `${Math.max(0, numLook('joinTiltMs', 0))}ms`);
     h?.classList.toggle('jk-joining', fx?.kind === 'join');
     h?.classList.toggle('jk-docking', fx?.kind === 'dock');
     h?.classList.toggle('jk-stepping', fx?.kind === 'step');
@@ -1547,10 +1570,10 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       }
       case 'pan': {
         if (!gs.moved && (c.state().tool === 'pan' || gs.panClick)) rt.clearSelection();
-        // D-109: with a mouse the board glides on after a pan (not on touch, not under reduced motion)
+        // D-109: with a mouse or a pen the board glides on after a pan (not with a finger, not under reduced motion)
         const gset = glideSettingsOf(S().look);
         const v =
-          gs.moved && !gs.touch && !prefersReducedMotion() ? releaseVelocity(gs.trail ?? [], now(), gset) : null;
+          gs.moved && !gs.finger && !prefersReducedMotion() ? releaseVelocity(gs.trail ?? [], now(), gset) : null;
         const st = v ? startGlide(v, gset) : null;
         if (st) runGlide(st);
         break;
@@ -1831,6 +1854,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     if (gs?.shifted) for (const id of gs.shifted) closeShift(id);
     const h = html();
     h?.classList.remove('jk-dragging', 'jk-joining', 'jk-docking', 'jk-stepping', 'jk-sectioning');
+    clearHeldVars();
     root.removeAttribute('data-panning');
     animateHeld(0);
     c.setState({
@@ -1973,9 +1997,10 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       if (ev === e) reached = true;
     };
     doc.addEventListener('dblclick', mark);
+    const unmark = () => doc.removeEventListener('dblclick', mark);
     const timer = setTimeout(() => {
       dblTimers.delete(timer);
-      doc.removeEventListener('dblclick', mark);
+      unmark();
       const x = el(id);
       const editor =
         !!x &&
@@ -1987,7 +2012,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       if (editor || claimed || own || !centres(it) || S().look.dblCenter === false) return;
       c.cam.centerOn(centreIds(id), { zoom: 'fit' });
     }, 0);
-    dblTimers.add(timer);
+    dblTimers.set(timer, unmark);
   }
 
   function onContext(e: MouseEvent) {
@@ -2040,9 +2065,14 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       if (heldRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(heldRaf);
       if (wheelT) clearTimeout(wheelT);
       settleTimers.forEach((t) => clearTimeout(t));
-      dblTimers.forEach((t) => clearTimeout(t));
+      dblTimers.forEach((unmark, t) => {
+        clearTimeout(t);
+        unmark();
+      });
+      dblTimers.clear();
       stopGlide();
       stopEdge();
+      clearHeldVars();
       setSelectCursor(false);
       c.cancelGesture = () => {};
       c.onStoreChange = () => {};
@@ -2063,6 +2093,17 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       if (st.modifiers.shift !== m.shift || st.modifiers.meta !== m.meta)
         c.setState({ modifiers: { ...st.modifiers, shift: m.shift, meta: m.meta } });
       // a seam drag re-applies with the new lock; idle, the select cursor follows
+      if (g && !g.pending && g.mode === 'split' && lastMove) step(lastMove, g.last);
+      else if (!g) scheduleHover();
+    },
+    blur() {
+      space = false;
+      ctrlDown = false;
+      keyMods = { shift: false, meta: false }; // until the next pointer event reads the keys afresh
+      root.removeAttribute('data-space-held');
+      const st = c.state();
+      if (st.modifiers.space || st.modifiers.shift || st.modifiers.meta)
+        c.setState({ modifiers: { ...st.modifiers, space: false, shift: false, meta: false } });
       if (g && !g.pending && g.mode === 'split' && lastMove) step(lastMove, g.last);
       else if (!g) scheduleHover();
     },

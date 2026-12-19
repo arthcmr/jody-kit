@@ -12,7 +12,7 @@ export interface ItemFx {
 
 /**
  * The held card's look over a slot, the one source for it: the session works it out on each move, writes it to the
- * `--jd-join-*`, `--jd-dock-*`, `--jd-step-*` or `--jd-sec-*` variables that `lab-look.css` applies to the body of every
+ * `--jd-join-*`, `--jd-dock-*`, `--jd-step-*` or `--jd-sec-*` variables on the board root that `lab-look.css` applies to the body of every
  * `[data-lifted]` card under `html.jk-joining`, `jk-docking`, `jk-stepping` or `jk-sectioning`, and publishes it as
  * `SessionState.heldFx` so the handles overlay draws the held card's handles on the card. About the card's middle.
  */

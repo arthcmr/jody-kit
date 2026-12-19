@@ -7,6 +7,7 @@ export {
   type CardFrameHeaderProps,
   type CardFrameHeaderLabels,
   type CardFrameSource,
+  type CardFrameAction,
 } from './CardFrameHeader';
 export { CardFrameTabs, type CardFrameTabsProps, type CardFrameTab } from './CardFrameTabs';
 export {

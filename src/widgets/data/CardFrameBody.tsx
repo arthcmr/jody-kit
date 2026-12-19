@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
 import { cx } from '../../internal/cx';
 import { useMergedRefs } from '../../internal/mergeRefs';
-import { useCardFrame, type CardFrameState } from './cardFrameContext';
+import { CARD_FRAME_LOOK, useCardFrame, type CardFrameState } from './cardFrameContext';
 import { CardFrameStateView, type CardFrameStateViewProps } from './CardFrameStates';
 
 /** `rows` pads rows inside (the widget look), `card` pads the whole body, `none` leaves it to the content. */
@@ -10,8 +10,11 @@ export type CardFrameBodyPad = 'rows' | 'card' | 'none';
 export interface CardFrameBodyProps extends HTMLAttributes<HTMLDivElement>, Omit<CardFrameStateViewProps, 'state'> {
   /** Built-in state. `ready` (default) shows the children. */
   state?: CardFrameState;
-  /** Padding. Default `rows`. */
+  /** Padding. Default `rows`. The `tile` variant pads its body itself and ignores this. */
   pad?: CardFrameBodyPad;
+  /** False keeps the content still (`overflow: hidden`, no `data-scroll`, not focusable), for example a `tile` card
+   * that scrolls only while it is selected. Default true. */
+  scroll?: boolean;
   /** Fades the bottom edge while there is more to scroll (with `html[data-fade='on']`). Default true. */
   fade?: boolean;
   /** The content. */
@@ -27,6 +30,7 @@ export const CardFrameBody = forwardRef<HTMLDivElement, CardFrameBodyProps>(func
   {
     state = 'ready',
     pad = 'rows',
+    scroll = true,
     fade = true,
     labels,
     onRetry,
@@ -64,25 +68,27 @@ export const CardFrameBody = forwardRef<HTMLDivElement, CardFrameBodyProps>(func
     return () => ro.disconnect();
   }, [check, fade, state, folded]);
   if (folded) return null;
+  const look = CARD_FRAME_LOOK[variant];
   return (
     <div
       ref={merged}
       data-jk-part="body"
-      data-scroll=""
-      data-pad={pad === 'rows' ? 'rows' : pad === 'card' ? 'x y' : undefined}
+      data-scroll={scroll ? '' : undefined}
+      data-pad={look.bodyPad ? look.bodyPad.attr : pad === 'rows' ? 'rows' : pad === 'card' ? 'x y' : undefined}
       data-fade={fade ? '' : undefined}
       data-state={state}
       aria-busy={state === 'loading' || undefined}
       // a scrolling region must take keyboard focus (axe scrollable-region-focusable)
-      tabIndex={rest.tabIndex ?? 0}
+      tabIndex={rest.tabIndex ?? (scroll ? 0 : undefined)}
       onScroll={(e) => {
         check();
         onScroll?.(e);
       }}
       className={cx(
-        'min-h-0 flex-1 overflow-auto',
-        variant !== 'flat' && 'rounded-b-[23px]',
-        pad === 'card' && 'px-4 py-3',
+        'min-h-0 flex-1',
+        scroll ? look.scroll : 'overflow-hidden',
+        look.round,
+        look.bodyPad ? look.bodyPad.cls : pad === 'card' && 'px-4 py-3',
         className,
       )}
       {...rest}

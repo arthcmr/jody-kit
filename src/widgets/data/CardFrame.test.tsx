@@ -43,6 +43,79 @@ describe('CardFrame', () => {
     expect(frame().querySelector('header h3')!.className).toContain('text-[14px]');
   });
 
+  it('tile: 22 px card, 36 px icon tile, title over subtitle, one 32 px action, no header rule', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <CardFrame
+        variant="tile"
+        title="Timer"
+        icon={<svg data-testid="ic" />}
+        subtitle="Running"
+        action={{ icon: <svg />, label: 'Back to the top bar', onClick }}
+        pad="rows"
+      >
+        <p>content</p>
+      </CardFrame>,
+    );
+    const el = frame();
+    expect(el).toHaveAttribute('data-variant', 'tile');
+    expect(el).toHaveAttribute('data-card', 'card');
+    expect(el.className).toContain('rounded-[22px]');
+    expect(el.className).toContain('shadow-[var(--sh)]');
+    expect(el.className).toContain('overflow-hidden');
+    const header = el.querySelector('[data-jk-part="header"]')!;
+    expect(header).toHaveAttribute('data-pad', 'x y');
+    expect(header.className).toContain('pt-3.5');
+    expect(header.className).not.toContain('border-b');
+    expect(header.className).not.toContain('h-[56px]');
+    const icon = el.querySelector('[data-jk-part="icon"]')!;
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(icon.className).toContain('h-9 w-9');
+    expect(icon.className).toContain('rounded-[10px]');
+    expect(el.querySelector('[data-jk-part="title"]')!.className).toContain('text-[15.5px]');
+    const sub = el.querySelector('[data-jk-part="subtitle"]')!;
+    expect(sub).toHaveTextContent('Running');
+    expect(sub.className).toContain('text-[12.5px]');
+    const btn = screen.getByRole('button', { name: 'Back to the top bar' });
+    expect(btn).toHaveAttribute('title', 'Back to the top bar');
+    expect(btn).toHaveAttribute('data-jk-interactive');
+    expect(btn).toHaveAttribute('data-nodrag');
+    expect(btn.className).toContain('h-8 w-8');
+    await user.click(btn);
+    expect(onClick).toHaveBeenCalledOnce();
+    const body = el.querySelector('[data-jk-part="body"]')!;
+    // the tile pads its body itself, whatever `pad` says
+    expect(body).toHaveAttribute('data-pad', 'x');
+    expect(body.className).toContain('px-4 pb-4');
+    expect(body.className).toContain('overflow-y-auto');
+    expect(body.className).not.toContain('rounded-b-[23px]');
+  });
+
+  it('a body with scroll off is still: overflow hidden, no data-scroll, not focusable', () => {
+    const { rerender } = render(<CardFrame variant="tile" title="Timer" />);
+    const body = () => frame().querySelector('[data-jk-part="body"]')!;
+    expect(body()).toHaveAttribute('data-scroll');
+    expect(body()).toHaveAttribute('tabindex', '0');
+    rerender(
+      <CardFrame variant="tile" label="Timer">
+        <CardFrame.Header title="Timer" />
+        <CardFrame.Body scroll={false} />
+      </CardFrame>,
+    );
+    expect(body()).not.toHaveAttribute('data-scroll');
+    expect(body()).not.toHaveAttribute('tabindex');
+    expect(body().className).toContain('overflow-hidden');
+    expect(body().className).not.toContain('overflow-y-auto');
+  });
+
+  it('without a subtitle the title keeps its own row; other variants keep their 34 px buttons', () => {
+    render(<CardFrame title="Inbox" subtitle={undefined} onToggleFold={() => {}} />);
+    expect(frame().querySelector('[data-jk-part="subtitle"]')).toBeNull();
+    expect(frame().querySelector('[data-jk-part="title"]')!.className).toContain('flex-1');
+    expect(screen.getByRole('button', { name: 'Collapse' }).className).toContain('h-[34px]');
+  });
+
   it('folds to its header: no body, no header border, chevron says Open', async () => {
     const onToggleFold = vi.fn();
     render(

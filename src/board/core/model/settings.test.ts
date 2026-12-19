@@ -153,6 +153,10 @@ describe('DEFAULT_SETTINGS', () => {
     expect(DEFAULT_SETTINGS.minZoom).toBeCloseTo(0.1 * 9 ** 0.4, 10);
   });
 
+  it('defines the look keys the board reads (zoneHeader, tabHead) and none it never reads', () => {
+    expect(DEFAULT_LOOK).toMatchObject({ zoneHeader: 56, tabHead: 40 });
+    for (const k of ['edgePan', 'panThrough', 'anyPartDrag']) expect(k in DEFAULT_LOOK, k).toBe(false);
+  });
   it('look holds every TUNED key and every cursor DEF key', () => {
     for (const k of Object.keys(LAB_TUNED)) expect(k in DEFAULT_LOOK).toBe(true);
     for (const k of Object.keys(CURSOR_DEF)) {

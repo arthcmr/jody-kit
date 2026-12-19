@@ -235,7 +235,7 @@ export function attachKeys(c: BoardController, root: HTMLElement, session: Sessi
   root.addEventListener('pointerleave', leave);
   window.addEventListener('keydown', onWinDown);
   window.addEventListener('keyup', onWinUp);
-  const onBlur = () => session.setSpace(false);
+  const onBlur = () => session.blur();
   window.addEventListener('blur', onBlur);
   return () => {
     root.removeEventListener('keydown', onKey);

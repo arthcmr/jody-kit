@@ -88,7 +88,7 @@ export function region(
     ...box,
     by: 'you',
     born: 0,
-    data: { title, stroke: opts.stroke ?? 'grey', fill: 'none', chips: 'outside' },
+    data: { title, stroke: opts.stroke ?? 'grey', fill: 'none' },
   };
   return { area, items: content, info: { id, title, box } };
 }

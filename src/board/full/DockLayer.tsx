@@ -8,6 +8,7 @@
 import {
   memo,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -118,6 +119,14 @@ export function DockLayer({
   // the first layout with a measured viewport places the windows at once: easing them in from a layout made before
   // the board had a size swept the right side's windows across the whole board
   const [settled, setSettled] = useState(false);
+  const layer = useRef<HTMLDivElement>(null);
+  // Until then every render places the windows with no easing, and the browser must see that place before the easing
+  // goes on: React can commit the measured layout and `settled` in one frame, and then the windows ease from the
+  // unmeasured place anyway (the right side's swept across the board on load, and took presses meant for the cards
+  // under them). Reading the layout here makes the browser take the place now.
+  useLayoutEffect(() => {
+    if (!settled) void layer.current?.getBoundingClientRect();
+  });
   useEffect(() => {
     if (vp.w > 0 && !settled) setSettled(true);
   }, [vp.w, settled]);
@@ -174,6 +183,7 @@ export function DockLayer({
 
   return (
     <div
+      ref={layer}
       data-jk="dock-layer"
       data-mode="sidebars"
       className={cx('pointer-events-none absolute inset-0', className)}

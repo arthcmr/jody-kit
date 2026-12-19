@@ -1,16 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { useState } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { createRef, useState } from 'react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Item, Op } from '../../board/core/types';
 import { applyOps, type BoardState } from '../../board/core/model/store';
 import { byOrder } from '../../board/core/layout/rect';
 import { mockApi } from '../../board/react/mockApi';
+import { Board, card, createMemoryStore, defineWidget, type BoardRuntime } from '../../board/react';
 import { LinkSet } from './LinkSet';
 import { LinkTile } from './LinkTile';
 import { LinkSetProvider, type LinkSetServices } from './LinkSetServices';
 import { linkTileView } from './LinkMember';
-import { linksetWidget } from './widgets';
+import { containerWidgets, linksetWidget } from './widgets';
 
 function Host({
   items,
@@ -104,6 +105,78 @@ describe('LinkSet', () => {
     render(<LinkSet item={docked as never} api={mockApi(docked, { children: kids, docked: true }) as never} />);
     expect(screen.getByRole('region', { name: 'Links' })).toBeInTheDocument();
     expect(document.querySelectorAll('[data-jk="link-tile"][data-view="compact"]')).toHaveLength(kids.length);
+  });
+});
+
+describe('LinkSet dock and float go through the board (C2, D-94, D-97)', () => {
+  const Plain = defineWidget({
+    type: 'card',
+    title: 'Card',
+    render: () => <div>card</div>,
+    caps: card({ min: { w: 40, h: 40 } }),
+  });
+  const plain = (id: string, x: number, y: number, extra: Partial<Item> = {}): Item => ({
+    id,
+    type: 'card',
+    x,
+    y,
+    w: 200,
+    h: 160,
+    data: {},
+    ...extra,
+  });
+  /** A board holding the items, and the Links set drawn with the board's own item API. */
+  function setup(items: Item[]) {
+    const store = createMemoryStore(items);
+    const ref = createRef<BoardRuntime>();
+    render(
+      <Board ref={ref} store={store} widgets={[...containerWidgets, Plain]} defaultCamera={{ x: 0, y: 0, z: 1 }} />,
+    );
+    const root = document.querySelector('[data-jk="board"]') as HTMLElement;
+    Object.defineProperty(root, 'clientWidth', { value: 1200, configurable: true });
+    Object.defineProperty(root, 'clientHeight', { value: 800, configurable: true });
+    const it = store.getItem('linkset-1')!;
+    const kids = store
+      .getOrder()
+      .map((id) => store.getItem(id)!)
+      .filter((x) => x.parent?.id === it.id);
+    const api = { ...ref.current!.apiFor(it), children: kids };
+    const u = render(<LinkSet item={it as never} api={api as never} />);
+    return { store, ref, ...u };
+  }
+  const pick = async (scope: HTMLElement, label: RegExp) => {
+    const [more] = within(scope).getAllByRole('button', { name: /More|menu/ });
+    await userEvent.click(more!);
+    await userEvent.click(await screen.findByRole('menuitem', { name: label }));
+  };
+
+  it('no third column from the Links menu', async () => {
+    const [set, ...links] = linksetWidget.sample(2, { x: 100, y: 100 });
+    const { store, container } = setup([
+      set!,
+      ...links,
+      plain('d1', 0, 0, { dock: { side: 'left', col: 0, row: 0, w: 280 } }),
+      plain('d2', 0, 0, { dock: { side: 'left', col: 1, row: 0, w: 280 } }),
+    ]);
+    await pick(container, /right sidebar/);
+    expect(store.getItem('linkset-1')!.dock).toBeUndefined();
+    // into a column that is there: docks, at the declared width, in its docked view
+    await pick(container, /left sidebar/);
+    expect(store.getItem('linkset-1')!.dock).toMatchObject({ side: 'left', w: 420 });
+    expect(store.getItem('linkset-1')!.data.view).toBe('compact');
+  });
+
+  it('Float lands where it covers nothing', async () => {
+    const [set, ...links] = linksetWidget.sample(2, { x: 0, y: 0 });
+    const docked = { ...set!, dock: { side: 'right' as const, col: 0, row: 0, w: 420 } };
+    // a card in the middle of the view, where a float with no rules of its own would land
+    const { store, container } = setup([docked, ...links, plain('c', 400, 250, { w: 400, h: 300 })]);
+    await act(async () => {});
+    await pick(container, /Float/);
+    const l = store.getItem('linkset-1')!;
+    const c = store.getItem('c')!;
+    expect(l.dock).toBeUndefined();
+    expect(l.x < c.x + c.w && l.x + l.w > c.x && l.y < c.y + c.h && l.y + l.h > c.y).toBe(false);
   });
 });
 

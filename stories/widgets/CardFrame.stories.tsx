@@ -7,6 +7,8 @@ import {
   Checklist,
   headerIconButton,
   widgetMenuItems,
+  IconClockCard,
+  IconDockToBar,
   type CardFrameState,
   type CardFrameVariant,
 } from 'jody-kit/widgets';
@@ -208,3 +210,54 @@ export const Narrow: Story = {
   ),
 };
 export const Dark: Story = { render: () => <Foldable />, globals: { theme: 'dark' } };
+
+/** The `tile` variant (the timer and music cards, D-122): 36 px icon tile, title over a subtitle, one trailing action. */
+function TileDemo() {
+  const [selected, setSelected] = useState(false);
+  const [backs, setBacks] = useState(0);
+  return (
+    <div className="flex flex-col gap-3">
+      <Box w={340} h={256}>
+        <CardFrame variant="tile" label="Timer">
+          <CardFrame.Header
+            title="Timer"
+            icon={<IconClockCard size={18} />}
+            subtitle={backs ? `Back pressed ${backs}` : 'Click the clock to set how long'}
+            action={{
+              icon: <IconDockToBar size={16} />,
+              label: 'Back to the top bar',
+              onClick: () => setBacks((n) => n + 1),
+            }}
+          />
+          <CardFrame.Body data-nodrag="" pad="none" fade={false} scroll={selected}>
+            <div style={{ height: 400 }} className="rounded-[14px] bg-[color:var(--panel2)]" />
+          </CardFrame.Body>
+        </CardFrame>
+      </Box>
+      <label className="flex items-center gap-2 text-[13px] text-ink">
+        <input type="checkbox" checked={selected} onChange={(e) => setSelected(e.target.checked)} />
+        Selected
+      </label>
+    </div>
+  );
+}
+export const Tile: Story = {
+  render: () => <TileDemo />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const card = c.getByRole('region', { name: 'Timer' });
+    await expect(card).toHaveAttribute('data-variant', 'tile');
+    const header = card.querySelector('[data-jk-part="header"]')!;
+    await expect(header.className).toContain('pt-3.5');
+    await expect(card.querySelector('[data-jk-part="icon"]')!.getBoundingClientRect().width).toBe(36);
+    const back = c.getByRole('button', { name: 'Back to the top bar' });
+    await expect(back.getBoundingClientRect().width).toBe(32);
+    await userEvent.click(back);
+    await expect(c.getByText('Back pressed 1')).toBeInTheDocument();
+    const body = card.querySelector('[data-jk-part="body"]')!;
+    await expect(getComputedStyle(body).overflowY).toBe('hidden');
+    await userEvent.click(c.getByRole('checkbox', { name: 'Selected' }));
+    await expect(getComputedStyle(body).overflowY).toBe('auto');
+    await expect(body).toHaveAttribute('data-scroll');
+  },
+};

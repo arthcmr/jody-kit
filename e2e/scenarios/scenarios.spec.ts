@@ -155,8 +155,9 @@ const FLOWS: Record<ScenarioId, Flow> = {
     expect(n).toBeGreaterThan(100);
   },
   notes: async (c) => {
-    // a loose sticky dropped on a note becomes one of its sub-notes
-    await centerOn(c.page, 'loose-0', 0.9);
+    // a loose sticky dropped on a note becomes one of its sub-notes. Both must be on screen and clear of the edge-pan
+    // band (holding a card near the window's edge pans the board, D-117), so centre between them, on the note's steps
+    await centerOn(c.page, 's-n1-step2', 0.9);
     const from = await screenOf(c.page, 'loose-0', 0.5, 0.5);
     const target = await screenOf(c.page, 's-n1-task', 0.5, 0.5);
     await dragBy(c, from, target.x - from.x, target.y - from.y);

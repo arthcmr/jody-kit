@@ -77,6 +77,7 @@ export type {
   SessionState,
   Tool,
 } from './runtime';
+export type { HeldFx } from './itemStyle';
 export type {
   Box,
   BoardStore,

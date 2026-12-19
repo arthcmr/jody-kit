@@ -62,9 +62,15 @@ const probeOf = (page: Page, id: string, travel: Pt) =>
       const r = el.getBoundingClientRect();
       const keeps =
         'input,textarea,select,iframe,video,audio,[data-port],[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]';
+      // a grab spot is the item's own body for the board too: not under anything, and not in a resize band (the v02
+      // cursor preset's inner band is 14 screen px, owner decision C5, so "14 px in from the edge" is now a resize)
+      const root = el.closest<HTMLElement>('[data-jk="board"]')?.getBoundingClientRect();
       const mine = (x: number, y: number) => {
         const t = document.elementFromPoint(x, y);
-        return !!t && el.contains(t) && !t.closest(keeps);
+        if (!t || !el.contains(t) || t.closest(keeps) || !root) return false;
+        const h = rt.hitTest({ x: x - root.left, y: y - root.top });
+        // no hit: a part drawn outside the item's box (a section's title chip), which takes the press itself
+        return !h || (h.kind === 'item' && h.id === id && h.zone === 'body');
       };
       // natural grab spots, best first
       const spots: [number, number, string][] = [];
@@ -81,7 +87,7 @@ const probeOf = (page: Page, id: string, travel: Pt) =>
         }
       }
       if (!zone) {
-        spots.push([r.left + r.width / 2, r.top + 14, 'top']);
+        spots.push([r.left + r.width / 2, r.top + 24, 'top']);
         spots.push([r.left + r.width / 2, r.top + r.height / 2, 'centre']);
         spots.push([r.left + 20, r.top + r.height / 2, 'left']);
       }

@@ -1,0 +1,148 @@
+/* Data widgets (widgets/data/*). Buttons are jody-app's .jd-btn and .jd-mini (newtab/styles.css:292-299) as used by the
+   widget frame (Try again, Connect, Allow), the meetings Join button and the inbox row actions. */
+.jk-wbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  color: rgb(var(--ink));
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 120ms,
+    filter 120ms;
+}
+.jk-wbtn:hover {
+  border-color: color-mix(in srgb, rgb(var(--ink)) 35%, var(--pline));
+}
+.jk-wbtn[data-tone='jody'] {
+  background: var(--acc);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: inset 0 -2px 6px rgba(0, 72, 140, 0.35);
+}
+.jk-wbtn[data-tone='jody']:hover {
+  filter: brightness(1.04);
+  border-color: transparent;
+}
+:root[data-accent='orange'] .jk-wbtn[data-tone='jody'] {
+  background: linear-gradient(#ff7e29, #ff8d29);
+  color: #141413;
+  box-shadow: inset 0 -2px 6px rgba(161, 79, 25, 0.55);
+}
+.jk-wbtn[data-size='sm'] {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.jk-wbtn:disabled,
+.jk-wmini:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jk-wmini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  color: rgb(var(--ink));
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.jk-wmini:hover {
+  border-color: color-mix(in srgb, rgb(var(--ink)) 35%, var(--pline));
+}
+@media (pointer: coarse) {
+  .jk-wbtn,
+  .jk-wmini {
+    min-height: 44px;
+  }
+}
+
+/* Files widget kind tints (renderers/Files.jsx TINT; values from tokens/palette.ts fileTints). */
+.jk-file-kind {
+  color: var(--mute);
+}
+.jk-file-kind[data-kind='doc'] {
+  color: #2f6fed;
+}
+.jk-file-kind[data-kind='sheet'] {
+  color: #1e8e3e;
+}
+.jk-file-kind[data-kind='deck'],
+.jk-file-kind[data-kind='slides'] {
+  color: #e8a100;
+}
+.jk-file-kind[data-kind='pdf'] {
+  color: #d93025;
+}
+.jk-file-kind[data-kind='image'] {
+  color: #7c5cff;
+}
+.jk-file-kind[data-kind='video'] {
+  color: #d6336c;
+}
+.jk-file-kind[data-kind='audio'] {
+  color: #0ca678;
+}
+.jk-file-kind[data-kind='model'] {
+  color: #555555;
+}
+.jk-file-kind[data-kind='link'] {
+  color: var(--acc);
+}
+
+/* Calendar and Drive source marks in widget headers (WidgetFrame.jsx SOURCE). */
+.jk-src-calendar {
+  color: #2f6fed;
+}
+.jk-src-drive {
+  color: #1e8e3e;
+}
+.jk-src-gmail {
+  color: #ea4335;
+}
+
+/* Checklist box (renderers/index.jsx:125). */
+.jk-check-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgb(var(--line-2));
+  font-size: 11px;
+  line-height: 1;
+}
+.jk-check-box[data-done] {
+  border-color: rgb(var(--jody));
+  background: rgb(var(--jody));
+  color: #fff;
+}
+
+/* Brief point card shadow (renderers/index.jsx:99). */
+.jk-brief-card {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+/* Kpi sparkline (private until charts lands). */
+.jk-kpi-spark {
+  color: rgb(var(--jody));
+}
+.jk-kpi-spark[data-trend='down'] {
+  color: rgb(var(--loss));
+}

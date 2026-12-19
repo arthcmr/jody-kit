@@ -1,0 +1,94 @@
+/* Progress bar and ring (primitives/Progress.tsx, ProgressRing.tsx).
+   Bars: widget progress renderer (track bg-paper-3, fill jody), sub-note bar, passphrase strength (gain / warn). */
+.jk-progress {
+  --jk-p-fill: rgb(var(--jody));
+  --jk-p-track: var(--pline);
+}
+.jk-progress[data-tone='ok'],
+.jk-ring[data-tone='ok'] {
+  --jk-p-fill: var(--ok);
+}
+.jk-progress[data-tone='warn'],
+.jk-ring[data-tone='warn'] {
+  --jk-p-fill: rgb(var(--warn-icon));
+}
+.jk-progress[data-tone='loss'],
+.jk-ring[data-tone='loss'] {
+  --jk-p-fill: rgb(var(--loss));
+}
+.jk-progress[data-tone='viz'],
+.jk-ring[data-tone='viz'] {
+  --jk-p-fill: var(--viz-1);
+}
+.jk-progress[data-tone='neutral'],
+.jk-ring[data-tone='neutral'] {
+  --jk-p-fill: color-mix(in srgb, var(--inkp) 70%, transparent);
+  --jk-p-track: color-mix(in srgb, var(--inkp) 14%, transparent);
+}
+.jk-progress-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--jk-p-track);
+}
+.jk-progress[data-size='xs'] .jk-progress-track {
+  height: 4px;
+}
+.jk-progress[data-size='sm'] .jk-progress-track {
+  height: 6px;
+}
+.jk-progress[data-size='md'] .jk-progress-track {
+  height: 8px;
+}
+.jk-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--jk-p-fill);
+  transition: width 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-progress-fill {
+    transition: none;
+  }
+}
+html[data-reduced-motion='true'] .jk-progress-fill {
+  transition: none;
+}
+
+.jk-ring {
+  --jk-p-fill: rgb(var(--jody));
+  --jk-p-track: var(--pline);
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+.jk-ring[data-tone='neutral'] {
+  --jk-p-track: color-mix(in srgb, var(--inkp) 14%, transparent);
+}
+.jk-ring > svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.jk-ring-track {
+  fill: none;
+  stroke: var(--pline);
+}
+.jk-ring-fill {
+  fill: none;
+  stroke: var(--jk-p-fill);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-ring-fill {
+    transition: none;
+  }
+}
+html[data-reduced-motion='true'] .jk-ring-fill {
+  transition: none;
+}

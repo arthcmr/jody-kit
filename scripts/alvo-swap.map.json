@@ -1,0 +1,25 @@
+{
+  "$comment": "Mapping from what jody-app takes from alvo-kit to jody-kit (docs/05 section 2). Read by scripts/check-alvo-swap.mjs. symbols: alvo subpath -> kit subpath and name map ('' = same name). props: 'Component.prop' -> kit prop name when renamed. css.renamed: alvo rule key -> kit rule key. css.accepted and tokens.accepted: differences that are deliberate, each with the reason.",
+  "symbols": {
+    "alvo-kit/primitives": {
+      "to": "jody-kit/primitives",
+      "names": { "Button": "", "Input": "", "Select": "", "Toggle": "", "Tabs": "", "Badge": "", "Spinner": "" }
+    },
+    "alvo-kit/overlays": {
+      "to": "jody-kit/overlays",
+      "names": { "Modal": "", "Confirm": "", "useOverlayLayer": "" }
+    },
+    "alvo-kit/shortcuts": {
+      "to": "jody-kit/shortcuts",
+      "names": { "CommandBar": "" }
+    }
+  },
+  "css": {
+    "renamed": {},
+    "accepted": {
+      "body": "The kit's global.css folds in jody-app's own body type rules (newtab/styles.css: font-family, ink color, normal font features, letter-spacing -0.005em) on top of alvo's body rule, so the result is the same page as the app renders today.",
+      ".kbd": "Both alvo's preset and jody-app (newtab/styles.css .kbd) define .kbd and jody's wins by layer order; the kit ships jody's values only (docs/05 behavior 12)."
+    }
+  },
+  "tokens": { "renamed": {}, "accepted": {} }
+}

@@ -1,0 +1,24 @@
+/* Links card (items/containers/LinkSet.tsx; jody-app links/LinkSet.jsx). The 1.5px stroke is an inset shadow so the
+   members sit exactly where core flowLayout puts them. New in the kit: the drag-over highlight (the Section's accent
+   stroke, constant on screen) and the insertion line. */
+.jk-linkset {
+  box-shadow: inset 0 0 0 1.5px var(--pline);
+  transition:
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+.jk-linkset[data-hot] {
+  box-shadow: inset 0 0 0 calc(2.5px / var(--cam-z, 1)) var(--acc);
+}
+.jk-linkset-line {
+  position: absolute;
+  z-index: 3;
+  border-radius: 3px;
+  background: var(--acc);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-linkset {
+    transition: none;
+  }
+}

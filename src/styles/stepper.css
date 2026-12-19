@@ -1,0 +1,91 @@
+/* NumberStepper (forms/NumberStepper.tsx). The font size field in overlays/StickyBar.jsx (h-8, radius 8, panel2 fill)
+   with a minus and a plus button around it. */
+.jk-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--panel2);
+  color: rgb(var(--ink));
+  transition:
+    box-shadow 120ms,
+    border-color 120ms;
+}
+.jk-stepper[data-size='md'] {
+  height: 36px;
+  border-radius: 10px;
+}
+.jk-stepper:hover:not([data-disabled='true']) {
+  border-color: var(--pline);
+}
+.jk-stepper:focus-within {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--acc);
+}
+.jk-stepper[aria-invalid='true'] {
+  border-color: rgb(var(--loss));
+}
+.jk-stepper[data-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.jk-stepper-input {
+  flex: 1 1 auto;
+  width: 4ch;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.jk-stepper-input::placeholder {
+  color: var(--mute);
+}
+.jk-stepper-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: rgb(var(--ink-2));
+  cursor: pointer;
+}
+.jk-stepper-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, rgb(var(--ink)) 8%, transparent);
+  color: rgb(var(--ink));
+}
+.jk-stepper-btn:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+}
+.jk-stepper-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.jk-stepper-suffix {
+  padding-right: 2px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+@media (pointer: coarse) {
+  .jk-stepper {
+    height: 44px;
+  }
+  .jk-stepper-btn {
+    width: 44px;
+  }
+  .jk-stepper-input {
+    font-size: 16px;
+  }
+}

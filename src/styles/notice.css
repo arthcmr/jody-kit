@@ -1,0 +1,92 @@
+/* Notice, Banner, ErrorLine (feedback/Notice.tsx, ErrorLine.tsx). jody-app settings/bits.jsx:
+   Notice = rounded-xl border px-3 py-2.5 text-[12.5px] leading-relaxed; info = border-line bg-paper-2 text-ink-2;
+   warn = hard-coded #fbf3e6 / #e6c9a0 / #7a5316 (dark #2a2216 / #5a4624 / #e8c88a), kept here as variables.
+   Danger and ErrorLine use the one danger token (--danger). */
+:root {
+  --jk-fb-notice-warn-bg: #fbf3e6;
+  --jk-fb-notice-warn-line: #e6c9a0;
+  --jk-fb-notice-warn-fg: #7a5316;
+}
+:root[data-theme='dark'] {
+  --jk-fb-notice-warn-bg: #2a2216;
+  --jk-fb-notice-warn-line: #5a4624;
+  --jk-fb-notice-warn-fg: #e8c88a;
+}
+.jk-fb-notice {
+  --jk-fb-notice-bg: rgb(var(--paper-2));
+  --jk-fb-notice-line: rgb(var(--line));
+  --jk-fb-notice-fg: rgb(var(--ink-2));
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid var(--jk-fb-notice-line);
+  border-radius: 12px;
+  background: var(--jk-fb-notice-bg);
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.625;
+  color: var(--jk-fb-notice-fg);
+}
+.jk-fb-notice[data-tone='success'] {
+  --jk-fb-notice-bg: rgb(var(--gain-soft));
+  --jk-fb-notice-line: rgb(var(--gain-muted));
+  --jk-fb-notice-fg: rgb(var(--gain-strong));
+}
+.jk-fb-notice[data-tone='warn'] {
+  --jk-fb-notice-bg: var(--jk-fb-notice-warn-bg);
+  --jk-fb-notice-line: var(--jk-fb-notice-warn-line);
+  --jk-fb-notice-fg: var(--jk-fb-notice-warn-fg);
+}
+.jk-fb-notice[data-tone='danger'] {
+  --jk-fb-notice-bg: color-mix(in srgb, rgb(var(--danger)) 8%, rgb(var(--paper)));
+  --jk-fb-notice-line: color-mix(in srgb, rgb(var(--danger)) 35%, rgb(var(--paper)));
+  --jk-fb-notice-fg: rgb(var(--danger));
+}
+.jk-fb-notice[data-layout='banner'] {
+  border-radius: 0;
+  border-width: 1px 0;
+  padding: 10px 16px;
+}
+.jk-fb-notice-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: 20px;
+}
+.jk-fb-notice-body {
+  min-width: 0;
+  flex: 1 1 0%;
+}
+.jk-fb-notice-title {
+  font-weight: 600;
+}
+.jk-fb-notice-action {
+  flex: none;
+  border-radius: 6px;
+  padding: 0 6px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: inherit;
+}
+.jk-fb-notice-action:hover {
+  text-decoration-thickness: 2px;
+}
+.jk-fb-notice-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin: 1px -4px 0 0;
+  border-radius: 6px;
+  padding: 3px;
+  color: inherit;
+  opacity: 0.7;
+}
+.jk-fb-notice-close:hover {
+  opacity: 1;
+}
+.jk-error-line {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: rgb(var(--danger));
+}

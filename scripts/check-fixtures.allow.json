@@ -1,0 +1,14 @@
+[
+  {
+    "file": "stories/surfaces/Onboarding.stories.tsx",
+    "rule": "token",
+    "match": "sk-ant-api03-0123456789",
+    "reason": "obvious dummy key typed into the API key field to test provider detection"
+  },
+  {
+    "file": "stories/surfaces/Onboarding.stories.tsx",
+    "rule": "token",
+    "match": "sk-or-v1-0123456789",
+    "reason": "obvious dummy key typed into the API key field to test provider detection"
+  }
+]

@@ -1,0 +1,373 @@
+/* jody-kit tokens: light and dark, both families (docs/03-architecture.md 6.1).
+   Part 1: alvo family (ink, paper, line, RGB channels), copied from jody-app extension/src/newtab/generated/kit-tokens.css.
+   Part 2: board family and Jody brand (hex values), copied from jody-app extension/src/newtab/styles.css.
+   Part 2 comes later so its values win where both define a variable (--font-sans, --shadow-card, --shadow-pop), as in the app.
+   Values are kept exactly; cleanups are listed in docs/09. */
+
+/* ---- Part 1: alvo family ---- */
+:root {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-num: var(--font-sans);
+  --font-features: 'cv11', 'ss01';
+  --figure-weight: 600;
+  --radius-2xs: 0.125rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-control: 0.5rem;
+  --row-h: auto;
+  --row-h-dense: auto;
+  --accent: var(--ink);
+  --accent-fg: var(--paper);
+  --accent-soft: var(--paper-3);
+  --focus: var(--ink);
+  --chart-1: var(--ink);
+  --chart-2: var(--ink-3);
+  --chart-3: var(--ink-4);
+  --chart-4: var(--chart-bar);
+  --chart-5: var(--line);
+  --chart-6: var(--ink);
+  --chart-7: var(--ink-3);
+  --chart-8: var(--ink-4);
+  /* Series 2 to 8 of line, area and bar charts without an explicit color: Classic repeats ink-3 (lines) and ink-4 (bars). */
+  --series-line-2: var(--ink-3);
+  --series-line-3: var(--ink-3);
+  --series-line-4: var(--ink-3);
+  --series-line-5: var(--ink-3);
+  --series-line-6: var(--ink-3);
+  --series-line-7: var(--ink-3);
+  --series-line-8: var(--ink-3);
+  --series-bar-2: var(--ink-4);
+  --series-bar-3: var(--ink-4);
+  --series-bar-4: var(--ink-4);
+  --series-bar-5: var(--ink-4);
+  --series-bar-6: var(--ink-4);
+  --series-bar-7: var(--ink-4);
+  --series-bar-8: var(--ink-4);
+  --chart-gain: var(--gain);
+  --chart-loss: var(--loss);
+  --chart-grid: var(--line-2);
+  --chart-axis: var(--ink-3);
+  /* Chrome tokens Calm 2 styles (sidebar, active nav item, segmented control thumb, hover row, strong border) */
+  --paper-hover: var(--paper-2);
+  --sidebar: var(--paper-2);
+  --nav-active: var(--paper-3);
+  --seg-active: var(--paper);
+  --line-strong: var(--ink-4);
+
+  --ink: 10 10 10;
+  --ink-2: 64 64 64;
+  --ink-3: 115 115 115;
+  --ink-4: 163 163 163;
+  --line: 231 231 229;
+  --line-2: 240 240 238;
+  --paper: 255 255 255;
+  --paper-2: 250 250 249;
+  --paper-3: 245 245 244;
+  --gain: 21 128 61;
+  --loss: 185 28 28;
+  --buy: 22 101 52;
+  --sell: 153 27 27;
+  --trade: 29 78 216;
+  --highlight: 124 58 237;
+  --gain-soft: 240 253 244;
+  --loss-soft: 254 242 242;
+  --loss-2: 210 107 107;
+  --gain-strong: 19 107 52;
+  --loss-strong: 154 25 25;
+  --warn-bg: 255 251 235;
+  --warn-fg: 146 64 14;
+  --warn-icon: 217 119 6;
+  --gain-muted: 134 179 154;
+  --loss-muted: 214 164 164;
+  --chart-bar: 38 38 38;
+  --chart-bar-2: 206 206 206;
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.02), 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-pop: 0 12px 40px -12px rgb(0 0 0 / 0.25), 0 2px 6px rgb(0 0 0 / 0.06);
+}
+:root[data-theme='dark'] {
+  --ink: 244 244 245;
+  --ink-2: 212 212 216;
+  --ink-3: 161 161 170;
+  --ink-4: 113 113 122;
+  --line: 47 47 53;
+  --line-2: 36 36 40;
+  --paper: 24 24 27;
+  --paper-2: 15 15 17;
+  --paper-3: 33 33 37;
+  --gain: 74 222 128;
+  --loss: 248 113 113;
+  --buy: 74 222 128;
+  --sell: 248 113 113;
+  --trade: 96 165 250;
+  --highlight: 167 139 250;
+  --gain-soft: 5 46 22;
+  --loss-soft: 69 10 10;
+  --loss-2: 170 82 83;
+  --gain-strong: 105 226 149;
+  --loss-strong: 247 137 137;
+  --warn-bg: 69 26 3;
+  --warn-fg: 252 211 77;
+  --warn-icon: 251 191 36;
+  --gain-muted: 45 106 79;
+  --loss-muted: 122 53 53;
+  --chart-bar: 212 212 216;
+  --chart-bar-2: 68 68 71;
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-pop: 0 12px 40px -12px rgb(0 0 0 / 0.65), 0 2px 6px rgb(0 0 0 / 0.4);
+}
+
+/* ---- Part 2: board family and brand ---- */
+:root {
+  --font-sans: 'Libre Franklin', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --jody: 11 153 255;
+  --jody-soft: 230 244 255;
+  --jody-ink: 0 104 189;
+  --canvas: #f2f2f2;
+  --track: #e8e8e8; /* D-34: the docked sidebars, a shade under the canvas */
+  --dot: rgba(0, 0, 0, 0.17);
+  --dot-near: rgba(0, 0, 0, 0.15);
+  /* Guile's board prototype (D-29): panels, lines and accents */
+  --panel: #ffffff;
+  --panel2: #f7f7f7;
+  --pline: #e3e3e3;
+  --chip: #ebebeb; /* D-63: section name chips */
+  --mute: #5c5c5c;
+  --acc: #0b99ff;
+  --acc-ink: #0068bd;
+  --acc-soft: #e6f4ff;
+  --ok: #1f7a45;
+  --ok-soft: #e3f3e8;
+  /* D-80: charts (one hue per chart; checked with the dataviz validator: 3:1 or more on the panel) */
+  --viz-1: #257de0;
+  --viz-muted: #c4c4c4;
+  --viz-grid: #ededed;
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(0, 0, 0, 0.07);
+  --inkp: #141413;
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.02), 0 1px 3px rgb(0 0 0 / 0.05), 0 8px 24px -16px rgb(0 0 0 / 0.12);
+  --shadow-pop: 0 18px 48px -18px rgb(24 16 60 / 0.28), 0 2px 8px rgb(0 0 0 / 0.06);
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --jody: 11 153 255;
+  --jody-soft: 14 42 64;
+  --jody-ink: 110 194 255;
+  --canvas: #1e1e1e;
+  --track: #161616;
+  --dot: rgba(255, 255, 255, 0.14);
+  --dot-near: rgba(255, 255, 255, 0.12);
+  --panel: #2c2c2c;
+  --panel2: #252525;
+  --pline: #3d3d3d;
+  --chip: #2f2f2f; /* D-63: section name chips */
+  --mute: #ababab;
+  --acc: #0b99ff;
+  --acc-ink: #6ec2ff;
+  --acc-soft: #0e2a40;
+  --ok: #62c98f;
+  --ok-soft: #1c3324;
+  --viz-1: #338ced;
+  --viz-muted: #5e5e5e;
+  --viz-grid: #383838;
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --inkp: #eeede8;
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.3), 0 1px 3px rgb(0 0 0 / 0.4), 0 8px 24px -16px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 18px 48px -18px rgb(0 0 0 / 0.7), 0 2px 8px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+/* Updates switched off in Settings (D-32): the colours from before D-31. Also on any element (`data-accent="orange"`),
+   for a surface that keeps the orange accent inside a blue page (the toolbar popup). */
+:root[data-accent='orange'],
+[data-accent='orange'] {
+  --jody: 255 126 41;
+  --jody-soft: 255 233 216;
+  --jody-ink: 164 69 10;
+  --acc: #ff7e29;
+  --acc-ink: #a4450a;
+  --acc-soft: #ffe9d8;
+}
+:root[data-theme='dark'][data-accent='orange'],
+:root[data-theme='dark'] [data-accent='orange'] {
+  --jody-soft: 58 37 26;
+  --jody-ink: 255 159 92;
+  --acc-ink: #ff9f5c;
+  --acc-soft: #3a251a;
+}
+:root[data-canvas='warm'] {
+  --canvas: #e6e4df;
+  --dot: #c4c1ba;
+  --dot-near: #c4c1ba;
+  --panel2: #f8f7f3;
+  --pline: #e1dfd8;
+  --mute: #5b5a55;
+}
+:root[data-theme='dark'][data-canvas='warm'] {
+  --canvas: #151513;
+  --dot: #33322e;
+  --dot-near: #33322e;
+  --panel: #22211f;
+  --panel2: #1b1b19;
+  --pline: #383733;
+  --mute: #aba9a1;
+}
+
+/* ---- Part 3: board card look (D-84, D-86). Same names and values as jody-app newtab/styles.css. ----
+   The Design area rewrites these through applyDesignVars (designVars.ts). */
+:root {
+  --rad-card: 28px; /* cards and widgets */
+  --rad-small: 20px; /* small cards inside cards (link previews, file rows) */
+  --rad-zone: 32px; /* templates, Links, calendar, sections, the Archive */
+  --rad-sticky: 16px;
+  --rad-chrome: 20px; /* toolbar, top bar, zoom bar, bars over a selection, side panels */
+  --rad-pop: 18px; /* menus */
+  --card-pad: 20px;
+  --card-in-op: 1;
+  --card-in:
+    inset 0 1.5px 2px #fff, inset 0 2.5px 2px rgba(158, 158, 158, 0.05), inset 0 -1px 1px #fff,
+    inset 0 -1px 3px rgba(0, 0, 0, 0.11);
+  /* D-86: the drop shadow is set in the design library (Design area, Drop shadow) */
+  --sh-y: 12px;
+  --sh-blur: 32px;
+  --sh-a: 0.06;
+  --sh-k: 1;
+  --card-out: 0 var(--sh-y) var(--sh-blur) rgba(0, 0, 0, calc(var(--sh-a) * var(--sh-k)));
+  --in-outline: 1.5px;
+  --in-scale: 1.02;
+  --in-tilt: -0.5deg;
+  --chrome-out: 0 10px 28px rgba(0, 0, 0, 0.08);
+  /* D-86: text size per role (multipliers), the bottom fade on scrolling card content, the link hint size */
+  --ts-small: 1;
+  --ts-body: 1;
+  --ts-title: 1;
+  --ts-display: 1;
+  --ts-sticky: 1;
+  --fade-h: 40px;
+  --hint-k: 0.6;
+  /* handle colors the engine reads (corner arcs grey, held and joining blue); the engine may override -l / -d */
+  --jd-grey: var(--jd-grey-l, #e5e5e5);
+  --jd-blue: var(--jd-blue-l, #65adff);
+}
+:root[data-theme='dark'] {
+  --card-in: inset 0 1px 1.5px rgba(255, 255, 255, 0.07), inset 0 -1px 3px rgba(0, 0, 0, 0.45);
+  --sh-k: 6.5; /* D-86: the same shadow, stronger on the dark canvas */
+  --chrome-out: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --jd-grey: var(--jd-grey-d, #4a4a4a);
+  --jd-blue: var(--jd-blue-d, #65adff);
+}
+
+/* ---- Part 4: kit additions (not in jody-app today) ----
+   --focus: the app never overrode the kit's ink ring although D-31 says the focus ring is the accent. It follows the accent
+   (blue, or orange with data-accent) in light and dark. This is the one deliberate difference to kit-tokens.css. */
+:root,
+:root[data-theme='dark'] {
+  --focus: var(--jody);
+}
+:root {
+  --font-serif: Georgia, 'Times New Roman', 'Iowan Old Style', serif;
+  /* destructive text and fills: #C2332B is the app's "delete" red; the dark value is lighter for contrast on #2C2C2C */
+  --danger: 194 51 43;
+  /* motion (src/tokens/motion.ts holds the same numbers for JS) */
+  --dur-fast: 120ms; /* hover color, hint fade */
+  --dur: 160ms; /* default control transition, fade in */
+  --dur-slow: 200ms; /* card state, opacity of faded items */
+  --dur-mode: 380ms; /* Planning / Focus mode item entrance */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* the default curve: entrances, glides, settles */
+  --ease-pop: cubic-bezier(0.2, 0.9, 0.25, 1.2); /* anim-pop overshoot */
+  --ease-sticker: cubic-bezier(0.2, 0.9, 0.25, 1.25); /* anim-sticker overshoot */
+  --ease-glide: cubic-bezier(0.45, 0.05, 0.2, 1); /* items moved by Jody (item-anim) */
+  --ease-settle: cubic-bezier(0.26, 1.17, 0.42, 1.08); /* a window docking, a card joining */
+  --ease-cursor: cubic-bezier(0.3, 0.7, 0.4, 1.4); /* the agent cursor's press */
+  /* layers: app chrome (docs/research/05) */
+  --z-hint: 10;
+  --z-plan: 20;
+  --z-list: 40;
+  --z-logo: 50;
+  --z-cursor: 55;
+  --z-sidebar: 57; /* docked sidebars, windows, context bars */
+  --z-bar: 58; /* sticky bar */
+  --z-dock-slot: 59;
+  --z-dock: 60;
+  --z-chrome: 61; /* chrome buttons, reply bubbles, minimap */
+  --z-chrome-panel: 63; /* inspector, zoom bar */
+  --z-pages: 64;
+  --z-topbar: 66;
+  --z-chat: 67;
+  --z-popover: 70;
+  --z-music: 71;
+  --z-history: 72;
+  --z-menu: 75; /* popovers (jk-pop) */
+  --z-overlay: 80; /* settings, onboarding, toasts, floating menus, focus layer */
+  --z-overlay-top: 85;
+  --z-modal: 90; /* viewer, drag ghosts, link hint */
+  --z-context: 95; /* context menu */
+  /* layers: board world (docs/research/06 C.10) */
+  --z-below: 0; /* join slot: above sections and templates, under every card */
+  --z-band: 50; /* selection band */
+  --z-wire: 60; /* connector svg */
+  --z-sticker: 5000;
+  --z-areas: 5300; /* area overlay, hovered card */
+  --z-join-glow: 5440; /* join glow, mid-tab preview */
+  --z-port: 5445;
+  --z-pill: 5450; /* seam and its pill */
+  --z-guides: 5500;
+  --z-engine: 5600; /* the handles overlay */
+  --z-lifted: 5700; /* lifted items: 5700 + item z */
+  --z-draft: 6000;
+  --z-lab: 9000;
+  --z-link-pill: 99000;
+  --z-top: 2147483000; /* the agent cursor and anything that must beat everything */
+}
+:root[data-theme='dark'] {
+  --danger: 229 72 77;
+}
+
+/* ---- Part 5: board look tokens (board core settings, lab/labState.js TUNED), quadrant and zone dots, template tones ----
+   Referenced as var(--look-*), var(--quad-*), var(--zone-*) from src/board/core/model/settings.ts and geometry/geom.ts.
+   Values are the shipped TUNED look; the same hexes live in palette.ts (board, matrixTags, templateTones). */
+:root {
+  --look-strip-col: #ff9257;
+  --look-strip-fill: #ffd5a1;
+  --look-glow-col: #ffac80;
+  --look-safe-col: #f77c39;
+  --look-safe-fill: #f77c39;
+  --look-c-col-grey: #d7d7d7;
+  --look-c-col-grey-dark: #4a4a4a;
+  --look-c-col-held: #65adff;
+  --look-c-col-held-dark: #65adff;
+  --look-arrow-col: #adadad;
+  --look-guide-col: #ffd5a1;
+  --look-guide-mark: #65adff;
+  --look-arrow-hex: #7b61ff;
+  --look-text-hex: #7b61ff;
+  --look-base-hex: #7b61ff;
+  --look-hov-line-col: #65adff;
+  --look-hov-fill-col: #65adff;
+
+  /* planning matrix quadrants and the Inbox / Jody zone dots */
+  --quad-later: #141413;
+  --quad-now: #ff7e29;
+  --quad-eliminate: #6f6b65;
+  --quad-delegate: #0b6fdb;
+  --zone-inbox: #8a8a8a;
+  --zone-jody: #0b99ff;
+
+  /* template column and cell tones (templates.js `T`); mixed into the panel with color-mix */
+  --tone-blue: #0b99ff;
+  --tone-green: #3baa5c;
+  --tone-amber: #f2a93b;
+  --tone-red: #e5484d;
+  --tone-violet: #8e6cef;
+  --tone-grey: #8a8a8a;
+  --tone-teal: #1fa6a0;
+  --tone-pink: #e86ba8;
+}
+
+/* Defaults for the two held and hover drop-shadow filters the handles engine writes at runtime (lab-look.css reads them with no
+   fallback); `none` keeps the rule inert until the engine sets them. */
+:root {
+  --jd-hold-sh: none;
+  --jd-hov-sh: none;
+}

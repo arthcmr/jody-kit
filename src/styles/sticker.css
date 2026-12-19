@@ -1,0 +1,7 @@
+/* Stickers (items/notes StickerGlyph, Sticker). Source: jody-app items/Sticker.jsx. The fill is the STICKERS token. */
+.jk-sticker-glyph {
+  color: #fff;
+  box-shadow:
+    0 0 0 2.5px rgb(var(--paper)),
+    0 4px 10px -2px rgb(0 0 0 / 0.3);
+}

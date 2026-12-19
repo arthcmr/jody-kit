@@ -1,0 +1,298 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`tailwind preset > matches the utilities snapshot 1`] = `
+".z-10 {
+    z-index: 10
+}
+.z-50 {
+    z-index: 50
+}
+.z-context {
+    z-index: var(--z-context)
+}
+.z-dock {
+    z-index: var(--z-dock)
+}
+.z-guides {
+    z-index: var(--z-guides)
+}
+.z-link-pill {
+    z-index: var(--z-link-pill)
+}
+.z-modal {
+    z-index: var(--z-modal)
+}
+.rounded {
+    border-radius: var(--radius-xs)
+}
+.rounded-2xl {
+    border-radius: var(--radius-xl)
+}
+.rounded-card {
+    border-radius: var(--rad-card)
+}
+.rounded-chrome {
+    border-radius: var(--rad-chrome)
+}
+.rounded-control {
+    border-radius: var(--radius-control)
+}
+.rounded-lg {
+    border-radius: var(--radius)
+}
+.rounded-md {
+    border-radius: var(--radius-sm)
+}
+.rounded-pop {
+    border-radius: var(--rad-pop)
+}
+.rounded-sm {
+    border-radius: var(--radius-2xs)
+}
+.rounded-small {
+    border-radius: var(--rad-small)
+}
+.rounded-sticky {
+    border-radius: var(--rad-sticky)
+}
+.rounded-xl {
+    border-radius: var(--radius-lg)
+}
+.rounded-zone {
+    border-radius: var(--rad-zone)
+}
+.border-line {
+    --tw-border-opacity: 1;
+    border-color: rgb(var(--line) / var(--tw-border-opacity, 1))
+}
+.border-line-2 {
+    --tw-border-opacity: 1;
+    border-color: rgb(var(--line-2) / var(--tw-border-opacity, 1))
+}
+.border-pline {
+    --tw-border-opacity: 1;
+    border-color: var(--pline)
+}
+.bg-acc-soft {
+    --tw-bg-opacity: 1;
+    background-color: var(--acc-soft)
+}
+.bg-black\\/20 {
+    background-color: rgb(0 0 0 / 0.2)
+}
+.bg-canvas {
+    --tw-bg-opacity: 1;
+    background-color: var(--canvas)
+}
+.bg-chip {
+    --tw-bg-opacity: 1;
+    background-color: var(--chip)
+}
+.bg-gain {
+    --tw-bg-opacity: 1;
+    background-color: rgb(var(--gain) / var(--tw-bg-opacity, 1))
+}
+.bg-ink\\/10 {
+    background-color: rgb(var(--ink) / 0.1)
+}
+.bg-inkp {
+    --tw-bg-opacity: 1;
+    background-color: var(--inkp)
+}
+.bg-jody-soft {
+    --tw-bg-opacity: 1;
+    background-color: rgb(var(--jody-soft) / var(--tw-bg-opacity, 1))
+}
+.bg-jody\\/20 {
+    background-color: rgb(var(--jody) / 0.2)
+}
+.bg-ok-soft {
+    --tw-bg-opacity: 1;
+    background-color: var(--ok-soft)
+}
+.bg-panel {
+    --tw-bg-opacity: 1;
+    background-color: var(--panel)
+}
+.bg-panel\\/50 {
+    background-color: color-mix(in srgb, var(--panel) 50%, transparent)
+}
+.bg-panel2 {
+    --tw-bg-opacity: 1;
+    background-color: var(--panel2)
+}
+.bg-paper {
+    --tw-bg-opacity: 1;
+    background-color: rgb(var(--paper) / var(--tw-bg-opacity, 1))
+}
+.bg-paper-2 {
+    --tw-bg-opacity: 1;
+    background-color: rgb(var(--paper-2) / var(--tw-bg-opacity, 1))
+}
+.bg-paper-2\\/95 {
+    background-color: rgb(var(--paper-2) / 0.95)
+}
+.bg-paper-3 {
+    --tw-bg-opacity: 1;
+    background-color: rgb(var(--paper-3) / var(--tw-bg-opacity, 1))
+}
+.bg-viz {
+    --tw-bg-opacity: 1;
+    background-color: var(--viz-1)
+}
+.font-hand {
+    font-family: Caveat, cursive
+}
+.font-logo {
+    font-family: "Nothing You Could Do", cursive
+}
+.font-mono {
+    font-family: var(--font-mono)
+}
+.font-sans {
+    font-family: "Libre Franklin", ui-sans-serif, system-ui, sans-serif
+}
+.font-serif {
+    font-family: var(--font-serif)
+}
+.text-2xs {
+    font-size: 0.6875rem;
+    line-height: 1rem
+}
+.text-acc {
+    --tw-text-opacity: 1;
+    color: var(--acc)
+}
+.text-acc-ink {
+    --tw-text-opacity: 1;
+    color: var(--acc-ink)
+}
+.text-danger {
+    --tw-text-opacity: 1;
+    color: rgb(var(--danger) / var(--tw-text-opacity, 1))
+}
+.text-danger\\/50 {
+    color: rgb(var(--danger) / 0.5)
+}
+.text-focus {
+    --tw-text-opacity: 1;
+    color: rgb(var(--focus) / var(--tw-text-opacity, 1))
+}
+.text-gain {
+    --tw-text-opacity: 1;
+    color: rgb(var(--gain) / var(--tw-text-opacity, 1))
+}
+.text-ink {
+    --tw-text-opacity: 1;
+    color: rgb(var(--ink) / var(--tw-text-opacity, 1))
+}
+.text-ink-2 {
+    --tw-text-opacity: 1;
+    color: rgb(var(--ink-2) / var(--tw-text-opacity, 1))
+}
+.text-ink-3 {
+    --tw-text-opacity: 1;
+    color: rgb(var(--ink-3) / var(--tw-text-opacity, 1))
+}
+.text-ink-4 {
+    --tw-text-opacity: 1;
+    color: rgb(var(--ink-4) / var(--tw-text-opacity, 1))
+}
+.text-jody {
+    --tw-text-opacity: 1;
+    color: rgb(var(--jody) / var(--tw-text-opacity, 1))
+}
+.text-jody-ink {
+    --tw-text-opacity: 1;
+    color: rgb(var(--jody-ink) / var(--tw-text-opacity, 1))
+}
+.text-loss {
+    --tw-text-opacity: 1;
+    color: rgb(var(--loss) / var(--tw-text-opacity, 1))
+}
+.text-mute {
+    --tw-text-opacity: 1;
+    color: var(--mute)
+}
+.text-ok {
+    --tw-text-opacity: 1;
+    color: var(--ok)
+}
+.text-warn {
+    --tw-text-opacity: 1;
+    color: rgb(var(--warn-fg) / var(--tw-text-opacity, 1))
+}
+.shadow-card {
+    --tw-shadow: var(--shadow-card);
+    --tw-shadow-colored: var(--shadow-card);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-card-out {
+    --tw-shadow: var(--card-out);
+    --tw-shadow-colored: var(--card-out);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-chrome {
+    --tw-shadow: var(--chrome-out);
+    --tw-shadow-colored: var(--chrome-out);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-pop {
+    --tw-shadow: var(--shadow-pop);
+    --tw-shadow-colored: var(--shadow-pop);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.shadow-sh {
+    --tw-shadow: var(--sh);
+    --tw-shadow-colored: var(--sh);
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)
+}
+.duration-150 {
+    transition-duration: 150ms
+}
+.duration-fast {
+    transition-duration: var(--dur-fast)
+}
+.duration-slow {
+    transition-duration: var(--dur-slow)
+}
+.ease-glide {
+    transition-timing-function: var(--ease-glide)
+}
+.ease-jk {
+    transition-timing-function: var(--ease-out)
+}
+.ease-out {
+    transition-timing-function: cubic-bezier(0, 0, 0.2, 1)
+}
+@media (hover: hover) and (pointer: fine) {
+    .hover\\:bg-paper-3:hover {
+        --tw-bg-opacity: 1;
+        background-color: rgb(var(--paper-3) / var(--tw-bg-opacity, 1))
+    }
+}
+@media screen and (max-width: 639px) {
+    .phone\\:hidden {
+        display: none
+    }
+}
+@media screen and (max-width: 767px) {
+    .mobile\\:flex {
+        display: flex
+    }
+}
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    .touch\\:h-10 {
+        height: 2.5rem
+    }
+}
+@media (pointer: coarse) {
+    .coarse\\:min-h-11 {
+        min-height: 2.75rem
+    }
+}
+.dark\\:bg-paper:where([data-theme="dark"], [data-theme="dark"] *) {
+    --tw-bg-opacity: 1;
+    background-color: rgb(var(--paper) / var(--tw-bg-opacity, 1))
+}"
+`;

@@ -1,0 +1,64 @@
+/* Badge, Count (primitives/Badge.tsx, Count.tsx).
+   Badge keeps the alvo tones. Count is the .jd-badge bubble in newtab/styles.css (accent fill, 18px). */
+.jk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 500;
+}
+.jk-badge-neutral {
+  background: rgb(var(--paper-3));
+  color: rgb(var(--ink-2));
+}
+.jk-badge-dark {
+  background: rgb(var(--ink));
+  color: rgb(var(--paper));
+}
+.jk-badge-gain {
+  background: rgb(var(--gain-soft));
+  color: rgb(var(--gain));
+}
+.jk-badge-loss {
+  background: rgb(var(--loss-soft));
+  color: rgb(var(--loss));
+}
+.jk-badge-outline {
+  border: 1px solid rgb(var(--line));
+  color: rgb(var(--ink-2));
+}
+.jk-badge-warn {
+  background: rgb(var(--warn-bg));
+  color: rgb(var(--warn-fg));
+}
+.jk-badge-info {
+  background: rgb(var(--paper-3));
+  color: rgb(var(--trade));
+}
+
+.jk-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--acc);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.jk-count[data-tone='ink'] {
+  background: var(--inkp);
+  color: var(--panel);
+}
+.jk-count[data-tone='neutral'] {
+  background: rgb(var(--paper-3));
+  color: rgb(var(--ink-2));
+}

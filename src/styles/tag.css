@@ -1,0 +1,24 @@
+/* Tag (primitives/Tag.tsx). Source: .jd-tag in newtab/styles.css, the dark label that stays dark in both themes. */
+.jk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.jk-tag[data-tone='dark'] {
+  background: #141413;
+  color: #fff;
+}
+.jk-tag[data-tone='soft'] {
+  background: var(--acc-soft);
+  color: var(--acc-ink);
+}
+.jk-tag[data-tone='neutral'] {
+  background: rgb(var(--paper-3));
+  color: rgb(var(--ink-2));
+}

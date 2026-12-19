@@ -1,0 +1,26 @@
+{
+  "name": "consumer-jody-stack",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "jody-app's exact stack: plain JS/JSX, React 18.3.1, Vite 6.4.6, Tailwind 3.4.19 with boot and full configs.",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "lucide-react": "0.460.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.7.0",
+    "autoprefixer": "10.7.0",
+    "postcss": "8.5.33",
+    "tailwindcss": "3.4.19",
+    "vite": "6.4.6"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

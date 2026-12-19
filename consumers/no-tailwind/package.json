@@ -1,0 +1,19 @@
+{
+  "name": "consumer-no-tailwind",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "React 18 without Tailwind: imports jody-kit/tokens.css and jody-kit/styles.css.",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "lucide-react": "0.460.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.7.0",
+    "vite": "6.4.6"
+  }
+}

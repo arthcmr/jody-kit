@@ -1,0 +1,111 @@
+/* Shared classes that are not one component: icon base, panel surface, glass, round corners, text-box variable chips and
+   the Google sign-in button. jody-app newtab/styles.css; jd-* became jk-* (src/styles/_aliases.md).
+   Registered into Tailwind's components layer by the preset: a rule is emitted when its class appears in the consumer's content. */
+
+/* jd-i: the board prototype's inline svg icons (20 px, 1.8 stroke, round caps) */
+.jk-i {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* jd-panel: floating chrome panel (toolbar, zoom bar, pages menu). The lab card look rounds it and swaps the shadow (lab-look.css). */
+.jk-panel {
+  background: var(--panel);
+  border: 1px solid var(--pline);
+  box-shadow: var(--sh);
+}
+
+/* glass: a frosted paper surface (command bar, overlays) */
+.jk-glass {
+  background: rgb(var(--paper) / 0.86);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+
+/* jd-round: keeps a circle or pill round when the global squircle rule would turn it into a rounded square */
+.jk-round {
+  corner-shape: round;
+}
+
+/* no-select */
+.jk-no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* D-39: variable chips in Text boxes, after Figma Weave's (jd-var, jd-textbox) */
+.jk-var {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 7px;
+  margin: 0 1px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--acc) 14%, transparent);
+  color: var(--acc-ink);
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  user-select: all;
+  cursor: default;
+}
+/* jd-var.off */
+.jk-var[data-off] {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: var(--mute);
+  text-decoration: line-through;
+}
+.jk-textbox:empty::before {
+  content: attr(data-placeholder);
+  color: var(--mute);
+  pointer-events: none;
+}
+
+/* D-74: Sign in with Google, Google's light and dark themes; the pill keeps its round ends (gsi-btn -> jk-google-btn) */
+.jk-google-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  corner-shape: round;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #747775;
+  color: #1f1f1f;
+  font-family: 'Google Sans', Roboto, var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.25px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.jk-google-btn:hover {
+  background: #f8fafe;
+}
+.jk-google-btn:active {
+  background: #eef1f6;
+}
+.jk-google-btn:focus-visible {
+  outline: 2px solid rgb(var(--jody));
+  outline-offset: 2px;
+}
+.jk-google-btn:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+:root[data-theme='dark'] .jk-google-btn {
+  background: #131314;
+  box-shadow: inset 0 0 0 1px #8e918f;
+  color: #e3e3e3;
+}
+:root[data-theme='dark'] .jk-google-btn:hover {
+  background: #1f1f21;
+}

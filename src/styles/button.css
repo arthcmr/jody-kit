@@ -1,0 +1,25 @@
+/* Button (primitives/Button.tsx). Registered into the components layer by tailwind-preset.cjs.
+   Primary is the Jody accent button from jody-app (.jd-btn.jody in newtab/styles.css). */
+.jk-btn-primary {
+  background: var(--acc);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: inset 0 -2px 6px rgba(0, 72, 140, 0.35);
+}
+.jk-btn-primary:hover {
+  filter: brightness(1.04);
+}
+:root[data-accent='orange'] .jk-btn-primary {
+  background: linear-gradient(#ff7e29, #ff8d29);
+  color: #141413;
+  box-shadow: inset 0 -2px 6px rgba(161, 79, 25, 0.55);
+}
+/* Ink: the black pill ("Start my brief"), .jd-btn.pri in jody-app. */
+.jk-btn-ink {
+  background: var(--inkp);
+  color: var(--panel);
+  border-color: var(--inkp);
+}
+.jk-btn-ink:hover {
+  filter: brightness(1.15);
+}

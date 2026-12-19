@@ -1,0 +1,15 @@
+/* DataGrid (table/DataGrid.tsx). jody-app's Grid.jsx draws everything with Tailwind classes; these rules cover only
+   the kit extensions that need an opaque background: the sticky header and the pinned first column. They paint the
+   grid's surface (--jk-grid-bg, default the panel color the grid sits on in jody-app's table card), so at rest they
+   look identical to the transparent original. A host on another surface sets --jk-grid-bg on the grid. */
+.jk-grid-head {
+  background: var(--jk-grid-bg, var(--panel));
+}
+/* position: sticky comes from the Tailwind `sticky` class next to it */
+.jk-grid-pin {
+  background: var(--jk-grid-bg, var(--panel));
+}
+/* range fill on a pinned cell: the same 10% accent as other cells, mixed over the opaque surface */
+.jk-grid-pin[data-sel] {
+  background: color-mix(in srgb, var(--acc) 10%, var(--jk-grid-bg, var(--panel)));
+}

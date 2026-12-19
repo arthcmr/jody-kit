@@ -1,0 +1,63 @@
+/* Toggle / Switch (primitives/Toggle.tsx). alvo geometry (36x20 and 28x16 tracks, knob inset 2px), Jody colors. */
+.jk-toggle {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  corner-shape: round;
+  background: rgb(var(--line));
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.jk-toggle[data-size='md'] {
+  width: 36px;
+  height: 20px;
+}
+.jk-toggle[data-size='sm'] {
+  width: 28px;
+  height: 16px;
+}
+.jk-toggle[aria-checked='true'] {
+  background: var(--inkp);
+}
+.jk-toggle:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jk-toggle-knob {
+  display: block;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.25),
+    0 0 0 1px rgb(var(--line));
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.jk-toggle[data-size='md'] .jk-toggle-knob {
+  width: 16px;
+  height: 16px;
+  transform: translateX(2px);
+}
+.jk-toggle[data-size='sm'] .jk-toggle-knob {
+  width: 12px;
+  height: 12px;
+  transform: translateX(2px);
+}
+.jk-toggle[data-size='md'][aria-checked='true'] .jk-toggle-knob {
+  transform: translateX(18px);
+}
+.jk-toggle[data-size='sm'][aria-checked='true'] .jk-toggle-knob {
+  transform: translateX(14px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-toggle,
+  .jk-toggle-knob {
+    transition: none;
+  }
+}
+html[data-reduced-motion='true'] :is(.jk-toggle, .jk-toggle-knob) {
+  transition: none;
+}

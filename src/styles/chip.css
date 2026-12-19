@@ -1,0 +1,139 @@
+/* Chip, FilterChip, StatusPill (primitives/Chip.tsx, FilterChip.tsx, StatusPill.tsx).
+   Source: .jd-chip in newtab/styles.css and the brief card chips in cursors/TestCard.jsx:
+   idle is the panel color with a border, selected is the ink fill. */
+.jk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  color: rgb(var(--ink));
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms,
+    border-color 120ms,
+    color 120ms;
+}
+.jk-chip[data-size='28'] {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 13px;
+  gap: 5px;
+}
+.jk-chip:hover:not(:disabled):not([data-selected='true']) {
+  border-color: color-mix(in srgb, rgb(var(--ink)) 35%, var(--pline));
+}
+.jk-chip[data-selected='true'] {
+  background: var(--inkp);
+  color: var(--panel);
+  border-color: var(--inkp);
+}
+.jk-chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jk-chip[data-static='true'] {
+  cursor: default;
+}
+.jk-chip-count {
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 500;
+}
+.jk-chip[data-selected='true'] .jk-chip-count {
+  color: color-mix(in srgb, var(--panel) 75%, transparent);
+}
+/* With a remove button the chip is a group of two buttons that share one pill. */
+.jk-chip[data-removable='true'] {
+  padding: 0;
+  cursor: default;
+  gap: 0;
+}
+.jk-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+  align-self: stretch;
+  padding: 0 4px 0 12px;
+  border: 0;
+  border-radius: 999px 0 0 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.jk-chip[data-size='28'] .jk-chip-main {
+  padding-left: 10px;
+}
+.jk-chip-main:disabled {
+  cursor: not-allowed;
+}
+.jk-chip-x {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 6px 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.jk-chip-x:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* StatusPill: the Kanban column label look (To do grey, Doing blue, Done green). */
+.jk-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  corner-shape: round;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.jk-status[data-tone='neutral'] {
+  background: rgb(var(--paper-3));
+  color: rgb(var(--ink-2));
+}
+.jk-status[data-tone='blue'] {
+  background: var(--acc-soft);
+  color: var(--acc-ink);
+}
+.jk-status[data-tone='green'] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.jk-status[data-tone='amber'] {
+  background: rgb(var(--warn-bg));
+  color: rgb(var(--warn-fg));
+}
+.jk-status[data-tone='red'] {
+  background: rgb(var(--loss-soft));
+  color: rgb(var(--loss));
+}
+.jk-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}

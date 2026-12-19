@@ -1,0 +1,202 @@
+/* Range and RangeDual (forms/Range.tsx, RangeDual.tsx). Port of .jd-range in newtab/styles.css: pill track filled with
+   the accent up to --v, 18px white round thumb with a soft shadow. Ticks and value labels are new. */
+.jk-range-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+.jk-range-stack {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 18px;
+}
+.jk-range {
+  --v: 50%;
+  --jk-track: 8px;
+  --jk-thumb: 18px;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: var(--jk-thumb);
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  corner-shape: round;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+.jk-range[data-size='sm'] {
+  --jk-track: 4px;
+  --jk-thumb: 14px;
+}
+.jk-range::-webkit-slider-runnable-track {
+  height: var(--jk-track);
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--acc) var(--v), var(--panel2) var(--v));
+  box-shadow: inset 0 0 0 1px var(--pline);
+}
+.jk-range::-moz-range-track {
+  height: var(--jk-track);
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--acc) var(--v), var(--panel2) var(--v));
+  box-shadow: inset 0 0 0 1px var(--pline);
+}
+.jk-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--jk-thumb);
+  height: var(--jk-thumb);
+  margin-top: calc((var(--jk-track) - var(--jk-thumb)) / 2);
+  border-radius: 50%;
+  corner-shape: round;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+  transition: box-shadow 120ms;
+}
+.jk-range::-moz-range-thumb {
+  width: var(--jk-thumb);
+  height: var(--jk-thumb);
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+.jk-range:hover::-webkit-slider-thumb {
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.3),
+    0 0 0 4px color-mix(in srgb, var(--acc) 18%, transparent);
+}
+.jk-range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.3),
+    0 0 0 3px var(--panel),
+    0 0 0 5px var(--acc);
+}
+.jk-range:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.3),
+    0 0 0 3px var(--panel),
+    0 0 0 5px var(--acc);
+}
+.jk-range:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jk-range:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+}
+.jk-range[aria-invalid='true']::-webkit-slider-runnable-track {
+  box-shadow: inset 0 0 0 1px rgb(var(--loss));
+}
+
+/* Two thumbs: two transparent native inputs stacked over one drawn track, only the thumbs take pointer events. */
+.jk-range-dual {
+  --lo: 0%;
+  --hi: 100%;
+}
+.jk-range-dual > .jk-range-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--jk-track, 8px);
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--panel2) var(--lo),
+    var(--acc) var(--lo),
+    var(--acc) var(--hi),
+    var(--panel2) var(--hi)
+  );
+  box-shadow: inset 0 0 0 1px var(--pline);
+  pointer-events: none;
+}
+.jk-range-dual[data-size='sm'] > .jk-range-track {
+  --jk-track: 4px;
+}
+.jk-range-dual > .jk-range {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.jk-range-dual > .jk-range::-webkit-slider-runnable-track {
+  background: transparent;
+  box-shadow: none;
+}
+.jk-range-dual > .jk-range::-moz-range-track {
+  background: transparent;
+  box-shadow: none;
+}
+.jk-range-dual > .jk-range::-webkit-slider-thumb {
+  pointer-events: auto;
+}
+.jk-range-dual > .jk-range::-moz-range-thumb {
+  pointer-events: auto;
+}
+
+.jk-range-ticks {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  height: 10px;
+  pointer-events: none;
+}
+.jk-range-tick {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 5px;
+  background: var(--mute);
+  opacity: 0.6;
+  transform: translateX(-0.5px);
+}
+.jk-range-tick[data-major='true'] {
+  height: 8px;
+  opacity: 0.9;
+}
+.jk-range-tick-label {
+  position: absolute;
+  top: 9px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.jk-range-value {
+  flex: none;
+  min-width: 3ch;
+  text-align: right;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--ink-2));
+}
+@media (pointer: coarse) {
+  .jk-range-stack {
+    height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-range::-webkit-slider-thumb {
+    transition: none;
+  }
+}
+.jk-range-wrap[data-size='sm'] {
+  --jk-thumb: 14px;
+}
+.jk-range-wrap[data-size='md'] {
+  --jk-thumb: 18px;
+}

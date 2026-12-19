@@ -1,0 +1,32 @@
+/* Popover (overlays/Popover.tsx): jody-app's floating panel `.jd-pop` (newtab/styles.css). Position and z-index come
+   from the overlay stack inline. */
+@keyframes jk-ov-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.98);
+  }
+}
+.jk-pop {
+  background: var(--panel);
+  border: 1px solid var(--pline);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.16);
+  padding: 8px;
+  min-width: 240px;
+  color: rgb(var(--ink));
+}
+.jk-pop-plain {
+  padding: 0;
+  min-width: 0;
+}
+.jk-pop-in {
+  animation: jk-ov-pop-in 120ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-pop-in {
+    animation: none;
+  }
+}
+:root[data-reduced-motion='true'] .jk-pop-in {
+  animation: none;
+}

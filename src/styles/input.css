@@ -1,0 +1,80 @@
+/* Input, Select, Spinner (primitives/Input.tsx, Select.tsx, Spinner.tsx).
+   Size classes (w-full, h-9) come from the component so a caller's w-* / h-* wins; the look lives here. */
+.jk-input {
+  border-radius: 10px;
+  border: 1px solid rgb(var(--line));
+  background: rgb(var(--paper));
+  padding: 0 12px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: rgb(var(--ink));
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 120ms,
+    box-shadow 120ms;
+}
+.jk-input::placeholder {
+  color: rgb(var(--ink-4));
+}
+.jk-input:hover:not(:disabled) {
+  border-color: rgb(var(--ink-4));
+}
+.jk-input:focus,
+.jk-input:focus-visible {
+  outline: none;
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 25%, transparent);
+}
+.jk-input:disabled {
+  background: rgb(var(--paper-2));
+  color: rgb(var(--ink-3));
+  cursor: not-allowed;
+}
+.jk-input[aria-invalid='true'] {
+  border-color: rgb(var(--loss));
+}
+textarea.jk-input {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.jk-select {
+  position: relative;
+}
+.jk-select > select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+}
+.jk-select-icon {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: rgb(var(--ink-3));
+}
+
+.jk-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  animation: jk-spin 700ms linear infinite;
+}
+@keyframes jk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-spinner {
+    animation-duration: 2.4s;
+  }
+}
+html[data-reduced-motion='true'] .jk-spinner {
+  animation-duration: 2.4s;
+}

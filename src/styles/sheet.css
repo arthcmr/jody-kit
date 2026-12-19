@@ -1,0 +1,73 @@
+/* Sheet, Drawer and BottomSheet (overlays/Sheet.tsx, BottomSheet.tsx). The full sheet is jody-app's settings sheet
+   (settings/Settings.jsx: fixed inset-0 bg-paper-2/95 backdrop-blur-sm). */
+@keyframes jk-ov-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes jk-ov-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes jk-ov-in-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes jk-ov-sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes jk-ov-sheet-out {
+  to {
+    opacity: 0;
+  }
+}
+.jk-sheet {
+  background: var(--panel);
+  color: rgb(var(--ink));
+  box-shadow: var(--shadow-pop);
+}
+.jk-sheet-right {
+  border-left: 1px solid var(--pline);
+  animation: jk-ov-in-right 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.jk-sheet-left {
+  border-right: 1px solid var(--pline);
+  animation: jk-ov-in-left 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.jk-sheet-phone,
+.jk-sheet-bottom {
+  animation: jk-ov-in-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.jk-sheet-bottom {
+  border-top: 1px solid var(--pline);
+  border-radius: var(--rad-pop, 16px) var(--rad-pop, 16px) 0 0;
+}
+.jk-sheet-full {
+  background: rgb(var(--paper-2) / 0.95);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: rgb(var(--ink));
+  animation: jk-ov-sheet-fade 160ms ease-out;
+}
+.jk-sheet-closing {
+  animation: jk-ov-sheet-out 180ms ease-in both;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-sheet-right,
+  .jk-sheet-left,
+  .jk-sheet-phone,
+  .jk-sheet-bottom,
+  .jk-sheet-full,
+  .jk-sheet-closing {
+    animation: none;
+  }
+}
+:root[data-reduced-motion='true']
+  :is(.jk-sheet-right, .jk-sheet-left, .jk-sheet-phone, .jk-sheet-bottom, .jk-sheet-full, .jk-sheet-closing) {
+  animation: none;
+}

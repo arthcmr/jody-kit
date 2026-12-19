@@ -1,0 +1,93 @@
+/* Jody reply bubbles (feedback/Bubble.tsx, Bubbles.tsx). jody-app overlays/Overlays.jsx `Bubbles`:
+   fixed bottom-[92px] right-5 z-[61] w-[380px]; bubble rounded-2xl rounded-br-md border-line bg-paper px-3.5 py-2.5 shadow-pop. */
+@keyframes jk-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes jk-bubble-dot {
+  50% {
+    opacity: 0.5;
+  }
+}
+.jk-bubbles {
+  pointer-events: none;
+  position: fixed;
+  bottom: 92px;
+  right: 20px;
+  z-index: 61;
+  display: flex;
+  width: 380px;
+  max-width: calc(100vw - 40px);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.jk-bubbles[data-anchor='top'] {
+  bottom: auto;
+  top: 92px;
+}
+.jk-bubble {
+  pointer-events: auto;
+  display: flex;
+  max-width: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid rgb(var(--line));
+  border-radius: 16px 16px 6px 16px;
+  background: rgb(var(--paper));
+  padding: 10px 14px;
+  box-shadow: var(--shadow-pop);
+  color: rgb(var(--ink));
+  animation: jk-bubble-in 260ms var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) backwards;
+}
+.jk-bubble-text {
+  max-height: 40vh;
+  min-width: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  padding-top: 1px;
+  font-size: 13.5px;
+  line-height: 1.375;
+  overflow-wrap: anywhere;
+}
+.jk-bubble[data-status='error'] .jk-bubble-text {
+  color: rgb(var(--danger));
+}
+.jk-bubble-dots {
+  display: flex;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+}
+.jk-bubble-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(var(--jody));
+  animation: jk-bubble-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+.jk-bubble-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-right: -4px;
+  border-radius: 6px;
+  padding: 2px;
+  color: rgb(var(--ink-4));
+}
+.jk-bubble-close:hover {
+  background: rgb(var(--paper-3));
+  color: rgb(var(--ink-2));
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-bubble,
+  .jk-bubble-dot {
+    animation: none;
+  }
+}
+:root[data-reduced-motion='true'] .jk-bubble,
+:root[data-reduced-motion='true'] .jk-bubble-dot {
+  animation: none;
+}

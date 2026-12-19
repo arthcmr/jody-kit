@@ -1,0 +1,58 @@
+/* CardFrame (widgets/data/CardFrame.tsx): the one card shell for widgets, Links, connector cards and docked panels.
+   Looks come from jody-app widgets/WidgetFrame.jsx (classes in the component); this file holds what Tailwind cannot:
+   the folded bar height, the body's bottom fade and the tab strip's keyboard focus. */
+
+/* Folded to a bar (look 'bar', lab/glueBase.js FOLD_H_JODY): the card is 72 px tall, the header fills it. */
+[data-jk='card-frame'][data-folded='bar'] {
+  height: 72px;
+  overflow: hidden;
+}
+[data-jk='card-frame'][data-folded='bar'] > [data-jk-part='header'] {
+  height: 100%;
+}
+
+/* Bottom fade while there is more below (design/fade.js, D-86). The board's lab look draws the same fade on the
+   board; this makes it work in sidebars and on plain pages too. */
+html[data-fade='on'] [data-jk='card-frame'] [data-jk-part='body'][data-fade][data-more] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-h, 40px)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-h, 40px)), transparent);
+}
+
+/* Fresh card pop (WidgetFrame.jsx:291 anim-pop), off with reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  [data-jk='card-frame'].anim-pop {
+    animation: none;
+  }
+}
+html[data-reduced-motion='true'] [data-jk='card-frame'].anim-pop {
+  animation: none;
+}
+
+/* The fold chevron turns (duration-200 in the source). */
+.jk-cf-chevron {
+  transition: transform 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-cf-chevron {
+    transition: none;
+  }
+}
+html[data-reduced-motion='true'] .jk-cf-chevron {
+  transition: none;
+}
+
+/* Header icon buttons are 34 px; 44 px targets on coarse pointers. */
+@media (pointer: coarse) {
+  [data-jk='card-frame'] .jk-cf-ib {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Source status dot (WidgetFrame.jsx:260; tokens/palette.ts neutrals.connected / disconnected). */
+.jk-status-dot {
+  background: #3baa5c;
+}
+.jk-status-dot[data-off] {
+  background: #b4b0a8;
+}

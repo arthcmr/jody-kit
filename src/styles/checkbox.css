@@ -1,0 +1,238 @@
+/* Checkbox, Radio, RadioGroup (forms/Checkbox.tsx, Radio.tsx, RadioGroup.tsx).
+   The sub-note checkbox in items/Sticky.jsx is the reference: 17px box, radius 5, 1.6px border at 55% ink, fill at 75% ink
+   when done, check stroked in the card color. Override --jk-check-ink / --jk-check-bg to draw it on a colored card. */
+.jk-check {
+  --jk-check-ink: rgb(var(--ink));
+  --jk-check-bg: var(--panel);
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13.5px;
+  line-height: 17px;
+  color: rgb(var(--ink));
+}
+.jk-check[data-disabled='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jk-check-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.jk-check-box {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  border: 1.6px solid color-mix(in srgb, var(--jk-check-ink) 55%, transparent);
+  background: transparent;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.jk-check[data-size='lg'] .jk-check-box {
+  width: 20px;
+  height: 20px;
+}
+.jk-check[data-shape='radio'] .jk-check-box {
+  border-radius: 50%;
+  corner-shape: round;
+}
+.jk-check:hover:not([data-disabled='true']) .jk-check-box {
+  border-color: var(--jk-check-ink);
+}
+.jk-check-input:checked + .jk-check-box,
+.jk-check-input:indeterminate + .jk-check-box,
+.jk-check-box[data-on='true'] {
+  background: color-mix(in srgb, var(--jk-check-ink) 75%, transparent);
+  border-color: transparent;
+}
+.jk-check[data-shape='radio'] .jk-check-input:checked + .jk-check-box,
+.jk-check[data-shape='radio'] .jk-check-box[data-on='true'] {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--jk-check-ink) 75%, transparent);
+}
+.jk-check-input:focus-visible + .jk-check-box,
+.jk-check:focus-visible .jk-check-box {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.jk-check-input[aria-invalid='true'] + .jk-check-box {
+  border-color: rgb(var(--loss));
+}
+.jk-check-glyph {
+  width: 12px;
+  height: 12px;
+  stroke: var(--jk-check-bg);
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.jk-check-dash {
+  opacity: 0;
+}
+.jk-check-input:checked + .jk-check-box .jk-check-tick,
+.jk-check-box[data-on='true'] .jk-check-tick {
+  opacity: 1;
+}
+.jk-check-input:indeterminate + .jk-check-box .jk-check-tick {
+  opacity: 0;
+}
+.jk-check-input:indeterminate + .jk-check-box .jk-check-dash {
+  opacity: 1;
+}
+.jk-check-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--jk-check-ink);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 120ms,
+    transform 120ms;
+}
+.jk-check-input:checked + .jk-check-box .jk-check-dot,
+.jk-check-box[data-on='true'] .jk-check-dot {
+  opacity: 1;
+  transform: none;
+}
+.jk-check-text {
+  min-width: 0;
+}
+.jk-check-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: rgb(var(--ink-3));
+}
+@media (pointer: coarse) {
+  .jk-check {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+/* RadioGroup variants. Items are buttons with role="radio" (jody-app never used native radios). */
+.jk-radiogroup[data-variant='segmented'] {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--panel2);
+  font-size: 12.5px;
+}
+.jk-radiogroup[data-variant='radio'] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.jk-radiogroup[data-variant='radio'][data-orientation='horizontal'] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.jk-radiogroup[data-variant='choice'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jk-radio-seg {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgb(var(--ink-2));
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 120ms,
+    color 120ms;
+}
+.jk-radio-seg:hover:not(:disabled) {
+  color: rgb(var(--ink));
+}
+.jk-radio-seg[aria-checked='true'] {
+  background: rgb(var(--paper));
+  color: rgb(var(--ink));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.jk-radio-seg:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jk-radio-seg:focus-visible,
+.jk-radio-choice:focus-visible,
+.jk-radio-item:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.jk-radio-choice {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--line));
+  background: transparent;
+  color: rgb(var(--ink));
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.jk-radio-choice:hover:not(:disabled):not([aria-checked='true']) {
+  border-color: rgb(var(--ink-4));
+}
+.jk-radio-choice[aria-checked='true'] {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+  color: var(--acc-ink);
+}
+.jk-radio-choice:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jk-radio-item {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+  border-radius: 6px;
+}
+.jk-radio-item:disabled {
+  cursor: not-allowed;
+}
+@media (pointer: coarse) {
+  .jk-radio-seg {
+    height: 36px;
+  }
+  .jk-radiogroup[data-variant='segmented'] {
+    height: 44px;
+  }
+  .jk-radio-choice {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-check-box,
+  .jk-check-dot,
+  .jk-radio-seg {
+    transition: none;
+  }
+}
+html[data-reduced-motion='true'] :is(.jk-check-box, .jk-check-dot, .jk-radio-seg) {
+  transition: none;
+}

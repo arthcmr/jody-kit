@@ -1,0 +1,157 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { CardFrame } from './CardFrame';
+import { hasMoreBelow } from './CardFrameBody';
+import { widgetMenuItems } from './widgetMenu';
+
+const frame = () => screen.getByRole('region');
+
+describe('CardFrame', () => {
+  it('renders the card look with the DOM contract markers', () => {
+    render(
+      <CardFrame title="Inbox" count={3}>
+        <p>content</p>
+      </CardFrame>,
+    );
+    const el = frame();
+    expect(el).toHaveAttribute('data-jk', 'card-frame');
+    expect(el).toHaveAttribute('data-card', 'card');
+    expect(el).toHaveAttribute('data-variant', 'card');
+    expect(el).toHaveAccessibleName('Inbox');
+    expect(el.className).toContain('rounded-[24px]');
+    expect(el.className).toContain('shadow-[var(--sh)]');
+    const header = el.querySelector('[data-jk-part="header"]')!;
+    expect(header).toHaveAttribute('data-pad', 'x');
+    expect(header.className).toContain('h-[56px]');
+    expect(header.className).toContain('border-b');
+    expect(el.querySelector('[data-jk-part="body"]')).toHaveAttribute('data-pad', 'rows');
+    expect(screen.getByText('3')).toHaveAttribute('data-jk-part', 'count');
+    expect(screen.getByText('content')).toBeInTheDocument();
+  });
+
+  it('docked has the 56 px header and no drop shadow; flat has the 48 px header and no data-card', () => {
+    const { rerender } = render(<CardFrame variant="docked" title="Links" />);
+    expect(frame().className).not.toContain('shadow-[var(--sh)]');
+    expect(frame().querySelector('header')!.className).toContain('h-[56px]');
+    rerender(<CardFrame variant="flat" title="Links" />);
+    expect(frame()).not.toHaveAttribute('data-card');
+    expect(frame().querySelector('header')!.className).toContain('h-[48px]');
+    expect(frame().querySelector('header h3')!.className).toContain('text-[14px]');
+  });
+
+  it('folds to its header: no body, no header border, chevron says Open', async () => {
+    const onToggleFold = vi.fn();
+    render(
+      <CardFrame title="Brief" folded onToggleFold={onToggleFold} footer="foot">
+        <p>content</p>
+      </CardFrame>,
+    );
+    expect(frame()).toHaveAttribute('data-folded', 'header');
+    expect(screen.queryByText('content')).toBeNull();
+    expect(screen.queryByText('foot')).toBeNull();
+    expect(frame().querySelector('header')!.className).not.toContain('border-b');
+    const chevron = screen.getByRole('button', { name: 'Open Brief' });
+    expect(chevron).toHaveAttribute('aria-expanded', 'false');
+    expect(chevron).toHaveAttribute('data-jk-interactive');
+    await userEvent.click(chevron);
+    expect(onToggleFold).toHaveBeenCalledOnce();
+  });
+
+  it('folds to a bar', () => {
+    render(<CardFrame title="Brief" folded foldLook="bar" />);
+    expect(frame()).toHaveAttribute('data-folded', 'bar');
+  });
+
+  it('renames through InlineEdit', async () => {
+    const onRename = vi.fn();
+    render(<CardFrame title="Inbox" onRename={onRename} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Inbox' }));
+    const input = screen.getByRole('textbox', { name: 'Rename Inbox' });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Mail{Enter}');
+    expect(onRename).toHaveBeenCalledWith('Mail');
+  });
+
+  it('opens the menu from the header button', async () => {
+    const onRefresh = vi.fn();
+    render(<CardFrame title="Inbox" menu={widgetMenuItems({ onRefresh, onRemove: () => {} })} />);
+    const btn = screen.getByRole('button', { name: 'Inbox menu' });
+    expect(btn).toHaveAttribute('aria-haspopup', 'menu');
+    await userEvent.click(btn);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Refresh' }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  it('shows the source dot and Not connected', () => {
+    const { rerender } = render(<CardFrame title="Inbox" source={{ name: 'Gmail' }} />);
+    expect(screen.getByText('Gmail')).toBeInTheDocument();
+    rerender(<CardFrame title="Inbox" source={{ name: 'Gmail', connected: false }} busy />);
+    expect(screen.getByText('Not connected')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Refreshing' })).toBeInTheDocument();
+  });
+
+  it('draws each built-in state', async () => {
+    const onRetry = vi.fn();
+    const onConnect = vi.fn();
+    const { rerender } = render(<CardFrame title="W" state="loading" />);
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
+    expect(frame().querySelectorAll('.jk-skeleton')).toHaveLength(4);
+    rerender(<CardFrame title="W" state="empty" labels={{ empty: 'Nothing today.' }} />);
+    expect(screen.getByText('Nothing today.')).toBeInTheDocument();
+    rerender(<CardFrame title="W" state="error" onRetry={onRetry} />);
+    expect(screen.getByText('I couldn’t refresh this one.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalled();
+    rerender(<CardFrame title="W" state="connect" onConnect={onConnect} />);
+    expect(screen.getByText('Connect a source to see this.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(onConnect).toHaveBeenCalled();
+  });
+
+  it('composes parts, with tabs replacing the title', async () => {
+    const onChange = vi.fn();
+    render(
+      <CardFrame label="Window">
+        <CardFrame.Header title="Inbox">
+          <CardFrame.Tabs
+            tabs={[
+              { id: 'a', title: 'Inbox' },
+              { id: 'b', title: 'Meetings' },
+            ]}
+            value="a"
+            onChange={onChange}
+          />
+        </CardFrame.Header>
+        <CardFrame.Body pad="card">body</CardFrame.Body>
+        <CardFrame.Footer>footer</CardFrame.Footer>
+      </CardFrame>,
+    );
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[0]!.className).toContain('bg-[color:var(--panel2)]');
+    await userEvent.click(tabs[1]!);
+    expect(onChange).toHaveBeenLastCalledWith('b');
+    tabs[0]!.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenLastCalledWith('b');
+    await userEvent.keyboard('{End}');
+    expect(onChange).toHaveBeenLastCalledWith('b');
+    expect(screen.getByText('footer')).toHaveAttribute('data-jk-part', 'footer');
+  });
+
+  it('marks the pop-in for a fresh card', () => {
+    render(<CardFrame title="W" fresh />);
+    expect(frame().className).toContain('anim-pop');
+  });
+});
+
+describe('hasMoreBelow', () => {
+  const el = (clientHeight: number, scrollHeight: number, scrollTop: number) =>
+    ({ clientHeight, scrollHeight, scrollTop }) as HTMLElement;
+  it('is true only while there is more below a real scroller', () => {
+    expect(hasMoreBelow(el(200, 400, 0))).toBe(true);
+    expect(hasMoreBelow(el(200, 400, 199))).toBe(false);
+    expect(hasMoreBelow(el(40, 400, 0))).toBe(false);
+  });
+});

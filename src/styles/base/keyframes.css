@@ -1,0 +1,268 @@
+/* Keyframes (jody-app newtab/styles.css "motion"). Registered into Tailwind's base layer by the preset, always emitted.
+   Names gain the jk- prefix; the original name is in the comment. Not here, because another file owns them:
+   jk-fade-in (preset kitBase), jk-shimmer and jk-caret (skeleton.css), jk-spin (input.css). */
+
+/* pop-in: a card or sticker appears (anim-pop). --rot keeps the item's own tilt. */
+@keyframes jk-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) rotate(var(--rot, 0deg));
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06) rotate(var(--rot, 0deg));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(var(--rot, 0deg));
+  }
+}
+/* sticker-in */
+@keyframes jk-sticker-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-40deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.18) rotate(8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(var(--rot, 0deg));
+  }
+}
+/* poof */
+@keyframes jk-poof {
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+    filter: blur(4px);
+  }
+}
+/* fade-up */
+@keyframes jk-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+/* fade-down */
+@keyframes jk-fade-down {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+/* row-in */
+@keyframes jk-row-in {
+  from {
+    opacity: 0;
+    max-height: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    max-height: 90px;
+    transform: translateY(0);
+  }
+}
+/* pulse-ring: a ring in the accent color grows and fades */
+@keyframes jk-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--jody) / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgb(var(--jody) / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(var(--jody) / 0);
+  }
+}
+/* pulse-ring-warn: the same in warning orange */
+@keyframes jk-pulse-ring-warn {
+  0% {
+    box-shadow: 0 0 0 0 rgb(234 88 12 / 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgb(234 88 12 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(234 88 12 / 0);
+  }
+}
+/* mic-live: the same in recording red */
+@keyframes jk-mic-live {
+  0% {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgb(239 68 68 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0);
+  }
+}
+/* wave: audio bars */
+@keyframes jk-wave {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+/* grow-x */
+@keyframes jk-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+/* click-ripple: the agent's click */
+@keyframes jk-click-ripple {
+  from {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+/* cursor-in: the agent cursor appears */
+@keyframes jk-cursor-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+/* slide-in */
+@keyframes jk-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* mode-item-in: Planning <-> Focus (D-32). Uses the `scale` property so it does not fight an item's transform. */
+@keyframes jk-mode-item-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+/* mode-rise */
+@keyframes jk-mode-rise {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* fade-out */
+@keyframes jk-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+/* q-color: an open question sticker breathes between Jody orange and ink */
+@keyframes jk-q-color {
+  0%,
+  100% {
+    background-color: #ff5b14;
+    transform: scale(1);
+  }
+  50% {
+    background-color: #111111;
+    transform: scale(1.12);
+  }
+}
+/* jd-shake: a duration the timer cannot read (D-53) */
+@keyframes jk-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+/* eq: equalizer bars of the radio chip */
+@keyframes jk-eq {
+  0%,
+  100% {
+    height: 4px;
+  }
+  50% {
+    height: 14px;
+  }
+}
+/* lab-in: join preview, ghost and seam fade in */
+@keyframes jk-lab-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* lab-zoom: the Focus card settles in */
+@keyframes jk-lab-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* lab-wash-in: white wash over cards that part for an insert */
+@keyframes jk-lab-wash-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* jd-dockin: a window that has just docked scales into its slot (D-92) */
+@keyframes jk-dockin {
+  from {
+    transform: scale(0.94);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}

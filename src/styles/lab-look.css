@@ -1,0 +1,550 @@
+/* Lab card look (data-cards='lab', D-84) and the D-86 to D-92 overrides, for the kit's DOM contract.
+   Ported from jody-app newtab/styles.css; selectors rewritten, behavior and numbers unchanged. Registered into Tailwind's
+   components layer by the preset. Read docs/fmap/dom-contract.md for the full contract. In short:
+
+   Board root        [data-jk="board"]                         was .board-root
+   Item wrapper      [data-jk="board-item"]                    was [data-id]
+                       attributes: data-type, data-selected, data-hov, data-held, data-lifted, data-docked, data-folded,
+                       data-zone, data-faded, data-hid, data-archived, data-joinwash, data-anchor, data-glide
+   Item parts        [data-jk-part="body"], "backing", "tools"  was .item-body, .item-backing, .lab-tools
+   Card surfaces     data-card = card | small | feature | zone | zone-flat | sticky | sticky-layer
+                       (was: any element with the Tailwind class shadow-[var(--sh)], or data-card). A kit surface that wants the
+                       card look carries data-card instead of the shadow class. small = the --rad-small card (was rounded-[14px]).
+                       data-own-radius keeps the component's own radius (was rounded-[40px], the pill link card).
+   Nested cards      [data-inset] on a container whose card children are "cards inside cards" (own hover, no drop shadow)
+   Padding hooks     data-pad="x" | "y" | "rows" on the parts a card wants padded by --card-pad
+   Scroll fade       [data-more] on a scrolling card body, with html[data-fade='on']
+   Docked windows    [data-docked] on the docked wrapper (item wrapper or sidebar slot)
+   Runtime flags     html.jk-restns, .jk-nohov, .jk-nohs, .jk-joining, .jk-docking, .jk-dragging, .jk-hovtools, .jk-far
+   Design variables  html[data-rest], html[data-hover] (words: stroke shadow inner), html[data-fade], --rad-*, --card-*, --sh-*,
+                     --ts-*, set by applyDesignVars (src/tokens/designVars.ts)
+   Original jd-* names are in comments after each rule. */
+
+/* Cards: every board object that carries the card shadow, plus the ones marked data-card. D-86: what shows at rest and on hover is set in the design library (Design area, States): html[data-rest] and html[data-hover] list `stroke`, `shadow` and `inner`. Built in: the stroke at rest; the drop shadow and the inner light on hover. Templates, Links and the calendar (data-card=zone) behave the same; the cursor engine marks the hovered thing with data-hov, since most of a template takes no pointer. The 3 things need you card (data-card=feature) keeps its drop shadow and inner light always. */
+html[data-cards='lab']
+  [data-jk='board']
+  :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]) {
+  border-radius: var(--rad-card) !important;
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    scale 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    rotate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    outline-color 0.2s ease;
+}
+html[data-cards='lab'] [data-jk='board'] [data-card='zone'] {
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+/* was [class*='rounded-[14px]'] on a card */
+html[data-cards='lab'] [data-jk='board'] [data-card='small']:not(.pointer-events-none):not([data-own-radius]) {
+  border-radius: var(--rad-small) !important;
+}
+html[data-cards='lab']
+  [data-jk='board']
+  :is(
+    :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ),
+    [data-card='zone']
+  ) {
+  box-shadow: none !important;
+}
+html[data-cards='lab'][data-rest~='shadow']
+  [data-jk='board']
+  :is(
+    :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ),
+    [data-card='zone']
+  ) {
+  box-shadow: var(--card-out) !important;
+}
+html[data-cards='lab']:not([data-rest~='stroke'])
+  [data-jk='board']
+  :is(
+    :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ),
+    [data-card='zone']
+  ) {
+  border-color: transparent !important;
+}
+html[data-cards='lab'][data-hover~='shadow']
+  [data-jk='board']
+  :is(
+    :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ):hover,
+    [data-hov]
+      :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ),
+    [data-hov] [data-card='zone'],
+    [data-zhov] [data-card='zone']
+  ) {
+  box-shadow: var(--card-out) !important;
+}
+html[data-cards='lab']:not([data-hover~='shadow'])
+  [data-jk='board']
+  :is(
+    :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ):hover,
+    [data-hov]
+      :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ),
+    [data-hov] [data-card='zone'],
+    [data-zhov] [data-card='zone']
+  ) {
+  box-shadow: none !important;
+}
+html[data-cards='lab'][data-hover~='stroke']
+  [data-jk='board']
+  :is(
+    :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ):hover,
+    [data-hov]
+      :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ),
+    [data-hov] [data-card='zone'],
+    [data-zhov] [data-card='zone']
+  ) {
+  border-color: var(--pline) !important;
+}
+html[data-cards='lab']:not([data-hover~='stroke'])
+  [data-jk='board']
+  :is(
+    :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ):hover,
+    [data-hov]
+      :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
+        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
+      ),
+    [data-hov] [data-card='zone'],
+    [data-zhov] [data-card='zone']
+  ) {
+  border-color: transparent !important;
+}
+html[data-cards='lab'] [data-jk='board'] [data-card='feature'] {
+  border-radius: var(--rad-card) !important;
+}
+
+/* D-86: cards inside cards (a link in Links, a file row in a widget) have their own hover: a quiet outline, a little bigger, a little turned. No drop shadow. On the board and in the sidebars ([data-docked]). */
+html[data-cards='lab']
+  :is([data-jk='board'], [data-docked])
+  :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature'])
+  :is([data-card='card'], [data-card='small']):not(.pointer-events-none) {
+  box-shadow: none !important;
+  outline: var(--in-outline) solid transparent;
+  outline-offset: 0;
+  transition:
+    scale 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    rotate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    outline-color 0.2s ease;
+}
+html[data-cards='lab']
+  :is([data-jk='board'], [data-docked])
+  :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature'])
+  :is([data-card='card'], [data-card='small']):not(.pointer-events-none):hover {
+  outline-color: color-mix(in srgb, var(--inkp) 22%, transparent);
+  scale: var(--in-scale);
+  rotate: var(--in-tilt);
+}
+html[data-cards='lab']
+  :is([data-jk='board'], [data-docked])
+  :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature'])
+  :is([data-card='card'], [data-card='small']):not(.pointer-events-none)::after {
+  opacity: 0 !important;
+}
+html[data-cards='lab'] [data-card='zone'] {
+  border-radius: var(--rad-zone) !important;
+}
+html[data-cards='lab'] [data-card='zone-flat'] {
+  border-radius: var(--rad-zone) !important;
+}
+html[data-cards='lab'] :is([data-card='sticky'], [data-card='sticky-layer']) {
+  border-radius: var(--rad-sticky) !important;
+}
+
+/* The inner light and shade sit on top of what is inside, like the lab card's ::after; shown at rest or on hover (D-86). */
+html[data-cards='lab']
+  [data-jk='board']
+  :is([data-card='card'], [data-card='small'], [data-card='zone'], [data-card='sticky']):not(.pointer-events-none):not(
+    .absolute
+  ):not(.fixed) {
+  position: relative;
+}
+html[data-cards='lab']
+  [data-jk='board']
+  :is([data-card='card'], [data-card='small'], [data-card='zone'], [data-card='sticky']):not(
+    .pointer-events-none
+  )::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: var(--card-in);
+  opacity: 0;
+  transition: none; /* Dec 15 (Guile): the inner shade switches on hover, no fade */
+}
+html[data-cards='lab'][data-rest~='inner']
+  [data-jk='board']
+  :is([data-card='card'], [data-card='small'], [data-card='zone'], [data-card='sticky']):not(
+    .pointer-events-none
+  )::after {
+  opacity: var(--card-in-op);
+}
+html[data-cards='lab'][data-hover~='inner']
+  [data-jk='board']
+  :is(
+    :is([data-card='card'], [data-card='small'], [data-card='zone'], [data-card='sticky']):not(
+        .pointer-events-none
+      ):hover,
+    [data-hov]
+      :is([data-card='card'], [data-card='small'], [data-card='zone'], [data-card='sticky']):not(.pointer-events-none),
+    [data-zhov] [data-card='zone']
+  )::after {
+  opacity: var(--card-in-op);
+}
+html[data-cards='lab']:not([data-hover~='inner'])
+  [data-jk='board']
+  :is(
+    :is([data-card='card'], [data-card='small'], [data-card='zone'], [data-card='sticky']):not(
+        .pointer-events-none
+      ):hover,
+    [data-hov]
+      :is([data-card='card'], [data-card='small'], [data-card='zone'], [data-card='sticky']):not(.pointer-events-none),
+    [data-zhov] [data-card='zone']
+  )::after {
+  opacity: 0;
+}
+
+/* Roomier padding on the parts cards mark (not stickies; the Cursor lab's own padding wins when it is on). */
+html[data-cards='lab'] [data-jk='board'] [data-pad~='x']:not([data-card='sticky'] *) {
+  padding-left: var(--card-pad) !important;
+  padding-right: var(--card-pad) !important;
+}
+html[data-cards='lab'] [data-jk='board'] [data-pad~='y']:not([data-card='sticky'] *) {
+  padding-top: calc(var(--card-pad) - 4px) !important;
+  padding-bottom: calc(var(--card-pad) - 4px) !important;
+}
+html[data-cards='lab'] [data-jk='board'] [data-pad~='rows'] :is(.px-3, .px-4, .px-5) {
+  padding-left: var(--card-pad) !important;
+  padding-right: var(--card-pad) !important;
+}
+
+/* Floating chrome (jd-panel, jd-seg, jd-vt, jd-pop, jd-ib). */
+html[data-cards='lab'] :is(.jk-panel, .jk-seg, .jk-vt, .shadow-pop) {
+  box-shadow: var(--chrome-out) !important;
+}
+html[data-cards='lab'] :is(.jk-panel, .jk-seg, .jk-vt, .shadow-pop):not([class*='rounded-full']) {
+  border-radius: var(--rad-chrome) !important;
+}
+html[data-cards='lab'] .jk-pop {
+  border-radius: var(--rad-pop) !important;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.14) !important;
+}
+html[data-cards='lab']:not([data-theme='dark']) :is(.jk-panel, .jk-seg, .jk-vt, .shadow-pop, .jk-pop, .jk-ib) {
+  border-color: transparent !important;
+}
+html[data-cards='lab'] :is(.jk-panel, .jk-seg, .jk-vt, .shadow-pop, .jk-ib):not(.absolute):not(.fixed) {
+  position: relative;
+}
+html[data-cards='lab'] :is(.jk-panel, .jk-seg, .jk-vt, .shadow-pop, .jk-pop, .jk-ib)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: var(--card-in);
+  opacity: var(--card-in-op);
+}
+
+/* D-86: the design library (Design area): text sizes per role, the bottom fade on scrolling card content. Variables are set by applyDesignVars. The rules match the Tailwind arbitrary text sizes used on the board. */
+[data-jk='board'] [class*='text-[8.5px]'] {
+  font-size: calc(8.5px * var(--ts-small));
+}
+[data-jk='board'] [class*='text-[9px]'] {
+  font-size: calc(9px * var(--ts-small));
+}
+[data-jk='board'] [class*='text-[10px]'] {
+  font-size: calc(10px * var(--ts-small));
+}
+[data-jk='board'] [class*='text-[10.5px]'] {
+  font-size: calc(10.5px * var(--ts-small));
+}
+[data-jk='board'] [class*='text-[11px]'] {
+  font-size: calc(11px * var(--ts-small));
+}
+[data-jk='board'] [class*='text-[11.5px]'] {
+  font-size: calc(11.5px * var(--ts-small));
+}
+[data-jk='board'] [class*='text-[12px]'] {
+  font-size: calc(12px * var(--ts-small));
+}
+[data-jk='board'] [class*='text-[12.5px]'] {
+  font-size: calc(12.5px * var(--ts-small));
+}
+[data-jk='board'] [class*='text-[13px]'] {
+  font-size: calc(13px * var(--ts-body));
+}
+[data-jk='board'] [class*='text-[13.5px]'] {
+  font-size: calc(13.5px * var(--ts-body));
+}
+[data-jk='board'] [class*='text-[14px]'] {
+  font-size: calc(14px * var(--ts-body));
+}
+[data-jk='board'] [class*='text-[14.5px]'] {
+  font-size: calc(14.5px * var(--ts-body));
+}
+[data-jk='board'] [class*='text-[15px]'] {
+  font-size: calc(15px * var(--ts-title));
+}
+[data-jk='board'] [class*='text-[15.5px]'] {
+  font-size: calc(15.5px * var(--ts-title));
+}
+[data-jk='board'] [class*='text-[16px]'] {
+  font-size: calc(16px * var(--ts-title));
+}
+[data-jk='board'] [class*='text-[17px]'] {
+  font-size: calc(17px * var(--ts-title));
+}
+[data-jk='board'] [class*='text-[18px]'] {
+  font-size: calc(18px * var(--ts-title));
+}
+[data-jk='board'] [class*='text-[20px]'] {
+  font-size: calc(20px * var(--ts-display));
+}
+[data-jk='board'] [class*='text-[22px]'] {
+  font-size: calc(22px * var(--ts-display));
+}
+[data-jk='board'] [class*='text-[24px]'] {
+  font-size: calc(24px * var(--ts-display));
+}
+[data-jk='board'] [class*='text-[26px]'] {
+  font-size: calc(26px * var(--ts-display));
+}
+[data-jk='board'] [class*='text-[28px]'] {
+  font-size: calc(28px * var(--ts-display));
+}
+[data-jk='board'] [class*='text-[30px]'] {
+  font-size: calc(30px * var(--ts-display));
+}
+[data-jk='board'] [class*='text-[32px]'] {
+  font-size: calc(32px * var(--ts-display));
+}
+[data-jk='board'] [class*='text-[36px]'] {
+  font-size: calc(36px * var(--ts-display));
+}
+[data-jk='board'] [class*='text-[40px]'] {
+  font-size: calc(40px * var(--ts-display));
+}
+html[data-fade='on'] [data-jk='board'] [data-more] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-h)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-h)), transparent);
+}
+
+/* D-86: the link hint ("Cmd Open as split tab"), from Guile's Figma: black, white semibold text, the corner by the cursor nearly square. Sizes are the Figma frame's (text 24, padding 12 by 14, icon 24, gap 10, corners 12 and 3 by the cursor) times --hint-k (Design system, Link hint size; built in 0.6). It shows and goes at once, no animation (Guile, D-86). jd-linkhint. */
+.jk-linkhint {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-modal);
+  display: none;
+  align-items: center;
+  gap: calc(10px * var(--hint-k));
+  padding: calc(12px * var(--hint-k)) calc(14px * var(--hint-k));
+  border-radius: calc(3px * var(--hint-k)) calc(12px * var(--hint-k)) calc(12px * var(--hint-k))
+    calc(12px * var(--hint-k));
+  background: #000;
+  color: #fff;
+  font-size: calc(24px * var(--hint-k));
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  corner-shape: round;
+}
+.jk-linkhint svg {
+  width: calc(24px * var(--hint-k));
+  height: calc(24px * var(--hint-k));
+  flex: none;
+}
+/* was .jd-linkhint.on */
+.jk-linkhint[data-on] {
+  display: flex;
+}
+:root[data-theme='dark'] .jk-linkhint {
+  background: #fff;
+  color: #000;
+}
+
+/* D-89: windows docked in a sidebar follow the same rest and hover states as cards, and the same corners. */
+html[data-cards='lab']
+  [data-docked]
+  :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
+  border-radius: var(--rad-card) !important;
+  box-shadow: none !important;
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+html[data-cards='lab'][data-rest~='shadow']
+  [data-docked]
+  :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
+  box-shadow: var(--card-out) !important;
+}
+html[data-cards='lab']:not([data-rest~='stroke'])
+  [data-docked]
+  :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
+  border-color: transparent !important;
+}
+html[data-cards='lab'][data-hover~='shadow']
+  [data-docked]:hover
+  :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
+  box-shadow: var(--card-out) !important;
+}
+html[data-cards='lab']:not([data-hover~='shadow'])
+  [data-docked]:hover
+  :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
+  box-shadow: none !important;
+}
+html[data-cards='lab'][data-hover~='stroke']
+  [data-docked]:hover
+  :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
+  border-color: var(--pline) !important;
+}
+html[data-cards='lab']:not([data-hover~='stroke'])
+  [data-docked]:hover
+  :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
+  border-color: transparent !important;
+}
+html[data-cards='lab']
+  [data-docked]
+  :is([data-card='card'], [data-card='small']):not(
+    [data-docked] :is([data-card='card'], [data-card='small']) *
+  )::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: var(--card-in);
+  opacity: 0;
+  transition: none;
+}
+html[data-cards='lab'][data-rest~='inner']
+  [data-docked]
+  :is([data-card='card'], [data-card='small']):not(
+    [data-docked] :is([data-card='card'], [data-card='small']) *
+  )::after {
+  opacity: var(--card-in-op);
+}
+html[data-cards='lab'][data-hover~='inner']
+  [data-docked]:hover
+  :is([data-card='card'], [data-card='small']):not(
+    [data-docked] :is([data-card='card'], [data-card='small']) *
+  )::after {
+  opacity: var(--card-in-op);
+}
+
+/* Dec 15 (Guile, Holding panel): a held card scales up a little (--jd-hold-scale) over --jd-hold-in, and settles back over --jd-hold-out when let go. Scale, not transform: the wrapper's own translate would be scaled too and the card would jump. The --jd-* variables are written by the handles engine; their names are an app contract and keep the jd- prefix. */
+/* was .item-body */
+[data-jk='board-item'] > [data-jk-part='body'] {
+  transition:
+    opacity var(--dur-slow) ease,
+    scale var(--jd-hold-out, 220ms) var(--jd-hold-eout, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    filter var(--jd-hov-ms, 120ms) ease;
+}
+
+/* Dec 15 (Guile, Hover & hold panel): every card: no drop shadow at rest, a light one on hover, the held one while held. */
+/* was html.jd-restns */
+html.jk-restns
+  [data-jk='board']
+  [data-jk='board-item']
+  > [data-jk-part='body']
+  :is([data-card='card'], [data-card='small'], [data-card='feature']) {
+  box-shadow: none !important;
+}
+/* was html:not(.jd-nohov) */
+html:not(.jk-nohov) [data-jk='board'] [data-jk='board-item'][data-hov]:not([data-held]) > [data-jk-part='body'] {
+  filter: var(--jd-hov-sh);
+}
+/* was html:not(.jd-nohs) */
+html:not(.jk-nohs) [data-jk='board'] [data-jk='board-item'][data-held] > [data-jk-part='body'] {
+  filter: var(--jd-hold-sh);
+}
+
+/* Dec 15, 22:00 (Guile): one hover look for every card: the Hover & hold shadow and scale only. The cards' own hover shadow (design library) is muted on a hovered or held card, so it does not double up. */
+[data-jk='board'] [data-jk='board-item']:is([data-hov], [data-held]) {
+  --card-out: 0 0 0 transparent;
+}
+
+/* Dec 15 (Guile): a sticky's own paper shadow gives way to the standard hover / held shadow. */
+[data-jk='board'] [data-jk='board-item']:is([data-hov], [data-held]) [data-card='sticky'] {
+  box-shadow: none !important;
+}
+
+/* Dec 15 (Guile): a hovered card can grow a little too (Hover & hold: Hovering a card, Scale up and its curve). */
+[data-jk='board'] [data-jk='board-item'][data-hov]:not([data-held]) > [data-jk-part='body'] {
+  scale: var(--jd-hov-scale, 1);
+  transition:
+    opacity var(--dur-slow) ease,
+    scale var(--jd-hov-in, 160ms) var(--jd-hov-ein, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    filter var(--jd-hov-ms, 120ms) ease;
+}
+[data-jk='board'] [data-held] > [data-jk-part='body'] {
+  scale: var(--jd-hold-scale, 1);
+  transition:
+    opacity var(--dur-slow) ease,
+    transform var(--jd-join-t, 180ms) cubic-bezier(0.2, 0.8, 0.2, 1),
+    scale var(--jd-hold-in, 160ms) var(--jd-hold-ein, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    filter var(--jd-hold-in, 160ms) ease;
+}
+
+/* Dec 15: the card you hold shrinks a little and turns once it would connect (Board lab: Connect preview, Held scale/tilt). */
+[data-jk='board'] [data-lifted] > [data-jk-part='body'] {
+  transition:
+    opacity var(--dur-slow) ease,
+    transform var(--jd-join-t, 180ms) cubic-bezier(0.2, 0.8, 0.2, 1),
+    scale var(--jd-hold-in, 160ms) var(--jd-hold-ein, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    filter var(--jd-hold-in, 160ms) ease;
+}
+
+/* Dec 15, 22:16: several cards carried: one shared middle (--jd-lift-o, written by the board). Dec 15, 22:31: held groups too. */
+[data-jk='board'] [data-jk='board-item'][style*='--jd-lift-o'] > [data-jk-part='body'] {
+  transform-origin: var(--jd-lift-o, 50% 50%);
+}
+/* was html.jd-joining */
+html.jk-joining [data-jk='board'] [data-lifted] > [data-jk-part='body'] {
+  transform: translate(var(--jd-join-x, 0px), var(--jd-join-y, 0px)) scale(var(--jd-join-s, 0.96))
+    rotate(var(--jd-join-r, -3deg));
+}
+
+/* Dec 15, 22:32 (Guile): no inner shadow on a card when you hover or hold it (every card, docked panels too). */
+[data-jk='board'] :is([data-hov], [data-held]) [data-card]::after,
+[data-jk='board'] [data-card]:hover::after,
+[data-zhov] [data-card='zone']::after,
+[data-docked]:hover :is([data-card='card'], [data-card='small'])::after {
+  opacity: 0 !important;
+}
+
+/* D-92 (Dec 18): over the dock the card you hold shrinks and tilts as it does over a connect area (html.jk-docking, was html.jd-docking); and the sidebar's track lets it show through, so the card you hold stays in sight over its slot. */
+html.jk-docking [data-jk='board'] [data-lifted] > [data-jk-part='body'] {
+  transform: scale(var(--jd-dock-s, 0.85)) rotate(var(--jd-dock-r, -1.5deg));
+}
+/* was aside[aria-label$='sidebar'] */
+html.jk-docking [data-jk='dock-sidebar'] {
+  background: transparent !important;
+  border-color: transparent !important;
+}

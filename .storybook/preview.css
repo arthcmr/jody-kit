@@ -1,0 +1,24 @@
+/* Storybook CSS entry: tokens, then Tailwind with the preset over src, stories and playground (tailwind.config.cjs). */
+@import '../src/tokens/tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  background: var(--canvas);
+}
+body {
+  font-family: var(--font-sans);
+  color: rgb(var(--ink));
+}
+/* The reduced-motion toolbar switch mirrors the OS rule from the preset. */
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] ::before,
+html[data-reduced-motion='true'] ::after {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}

@@ -1,0 +1,12 @@
+/* App shell: the rules a full-page app wants and a library must not impose. OPT IN by setting data-jk-shell on <html>:
+     <html data-jk-shell>
+   jody-app's newtab does exactly this (styles.css "html, body, #root": full height, no scrolling, no overscroll bounce).
+   The file is registered with the other base files but every rule is scoped to the attribute, so it does nothing without it. */
+html[data-jk-shell],
+html[data-jk-shell] body,
+html[data-jk-shell] #root {
+  height: 100%;
+  margin: 0;
+  overflow: clip;
+  overscroll-behavior: none;
+}

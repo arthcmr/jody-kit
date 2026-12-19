@@ -1,0 +1,120 @@
+/* Avatar and JodyOrb (primitives/Avatar.tsx, JodyOrb.tsx).
+   Orb gradient from jody-app cursors/TestCard.jsx (.av): radial-gradient(circle at 35% 30%, #FFD08A, #CB8118 70%). */
+:root {
+  --jk-orb-hi: #ffd08a;
+  --jk-orb-lo: #cb8118;
+  --jk-av-amber-bg: #fbf0d9;
+  --jk-av-amber-fg: #8a5a00;
+  --jk-av-violet-bg: #efe9fd;
+  --jk-av-violet-fg: #5b3fc4;
+  --jk-av-rose-bg: #fde8ec;
+  --jk-av-rose-fg: #b4314f;
+}
+:root[data-theme='dark'] {
+  --jk-av-amber-bg: #3a2d12;
+  --jk-av-amber-fg: #f0c870;
+  --jk-av-violet-bg: #2b2442;
+  --jk-av-violet-fg: #c4b1ff;
+  --jk-av-rose-bg: #3e1f27;
+  --jk-av-rose-fg: #ff9db0;
+}
+
+.jk-orb {
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  corner-shape: round;
+  background: radial-gradient(circle at 35% 30%, var(--jk-orb-hi), var(--jk-orb-lo) 70%);
+}
+.jk-orb[data-size='20'] {
+  width: 20px;
+  height: 20px;
+}
+.jk-orb[data-size='24'] {
+  width: 24px;
+  height: 24px;
+}
+.jk-orb[data-size='32'] {
+  width: 32px;
+  height: 32px;
+}
+.jk-orb[data-size='40'] {
+  width: 40px;
+  height: 40px;
+}
+
+.jk-avatar {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  corner-shape: round;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+  background: var(--panel2);
+  color: var(--mute);
+}
+.jk-avatar[data-shape='rounded'] {
+  border-radius: 8px;
+  corner-shape: squircle;
+}
+.jk-avatar[data-size='xs'] {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+.jk-avatar[data-size='sm'] {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.jk-avatar[data-size='md'] {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.jk-avatar[data-size='lg'] {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+.jk-avatar[data-tone='blue'] {
+  background: var(--acc-soft);
+  color: var(--acc-ink);
+}
+.jk-avatar[data-tone='green'] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.jk-avatar[data-tone='amber'] {
+  background: var(--jk-av-amber-bg);
+  color: var(--jk-av-amber-fg);
+}
+.jk-avatar[data-tone='violet'] {
+  background: var(--jk-av-violet-bg);
+  color: var(--jk-av-violet-fg);
+}
+.jk-avatar[data-tone='rose'] {
+  background: var(--jk-av-rose-bg);
+  color: var(--jk-av-rose-fg);
+}
+.jk-avatar[data-tone='neutral'] {
+  background: var(--panel2);
+  color: var(--mute);
+}
+.jk-avatar[data-tone='ink'] {
+  background: var(--inkp);
+  color: var(--panel);
+}
+.jk-avatar > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.jk-avatar > svg {
+  width: 56%;
+  height: 56%;
+}

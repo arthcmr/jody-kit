@@ -1,0 +1,6 @@
+dist
+storybook-static
+playground-dist
+node_modules
+docs
+consumers/**/node_modules

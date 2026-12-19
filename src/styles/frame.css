@@ -1,0 +1,68 @@
+/* Template frames: Kanban and the other templates (items/containers/Frame.tsx; jody-app items/Frame.jsx).
+   The 1.5px stroke is an inset shadow instead of a border so the cells sit exactly where core cellRects puts them
+   (a border would push them 1.5px in). Same look as `border-[1.5px] border-[color:var(--pline)]`. */
+.jk-frame {
+  box-shadow: inset 0 0 0 1.5px var(--pline);
+}
+
+/* Column menu: shown on hover of its cell, while open, or focused. */
+.jk-frame-colmenu {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.jk-frame-cell:hover .jk-frame-colmenu,
+.jk-frame-colmenu.is-open,
+.jk-frame-colmenu:focus-visible {
+  opacity: 1;
+}
+
+/* "+" at the right edge: add a column. Shown on hover of the frame, when it is selected, or focused. */
+.jk-frame-add {
+  position: absolute;
+  right: -15px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 999px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  color: rgb(var(--ink-2));
+  box-shadow: var(--sh);
+  opacity: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    opacity 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
+}
+.jk-frame:hover .jk-frame-add,
+.jk-frame[data-selected] .jk-frame-add,
+.jk-frame-add:focus-visible {
+  opacity: 1;
+}
+.jk-frame-add:hover {
+  color: var(--acc);
+  border-color: var(--acc);
+}
+@media (pointer: coarse) {
+  .jk-frame-add {
+    width: 44px;
+    height: 44px;
+    right: -22px;
+    margin-top: -22px;
+    opacity: 1;
+  }
+  .jk-frame-colmenu {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-frame-add,
+  .jk-frame-colmenu {
+    transition: none;
+  }
+}

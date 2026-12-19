@@ -1,0 +1,137 @@
+/* Toast stack (feedback/Toaster.tsx). Default look is jody-app overlays/Overlays.jsx `Toasts`: a dark pill that is NOT
+   themed (jody-app hard-codes #141413), bottom center at 100px, z 80. Tones add a small leading glyph only. */
+:root {
+  --jk-toast-bg: #141413;
+  --jk-toast-fg: #ffffff;
+  --jk-toast-muted: #c9c9c9;
+  --jk-toast-action: #6ec2ff;
+  --jk-toast-close: #8f8f8f;
+  --jk-toast-success: #5fd08f;
+  --jk-toast-error: #ff8f8a;
+  --jk-toast-info: #6ec2ff;
+}
+@keyframes jk-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes jk-toast-leave {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.jk-toasts {
+  pointer-events: none;
+  position: fixed;
+  bottom: var(--jk-toast-offset, 100px);
+  left: 50%;
+  z-index: 80;
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.jk-toasts[data-placement^='top'] {
+  bottom: auto;
+  top: var(--jk-toast-offset, 16px);
+}
+.jk-toasts[data-placement$='left'] {
+  left: 16px;
+  transform: none;
+  align-items: flex-start;
+}
+.jk-toasts[data-placement$='right'] {
+  left: auto;
+  right: 16px;
+  transform: none;
+  align-items: flex-end;
+}
+/* The entry animation uses a backwards fill only, so the inline transform of a swipe is not overridden afterwards. */
+.jk-toast {
+  pointer-events: auto;
+  display: flex;
+  max-width: 560px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  background: var(--jk-toast-bg);
+  padding: 10px 8px 10px 12px;
+  font-size: 14px;
+  color: var(--jk-toast-fg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  animation: jk-toast-enter 260ms var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) backwards;
+  touch-action: pan-y;
+}
+.jk-toast[data-closing] {
+  pointer-events: none;
+  animation: jk-toast-leave 160ms ease-in forwards;
+}
+.jk-toast-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+.jk-toast[data-tone='success'] .jk-toast-glyph {
+  color: var(--jk-toast-success);
+}
+.jk-toast[data-tone='error'] .jk-toast-glyph {
+  color: var(--jk-toast-error);
+}
+.jk-toast[data-tone='info'] .jk-toast-glyph {
+  color: var(--jk-toast-info);
+}
+.jk-toast-text {
+  min-width: 0;
+  flex: 1 1 0%;
+}
+.jk-toast-title {
+  font-weight: 600;
+}
+.jk-toast-body {
+  font-size: 12.5px;
+  line-height: 1.375;
+  color: var(--jk-toast-muted);
+}
+.jk-toast-action {
+  flex: none;
+  padding: 0 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--jk-toast-action);
+}
+.jk-toast-action:hover {
+  text-decoration: underline;
+}
+.jk-toast-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 6px;
+  padding: 4px;
+  color: var(--jk-toast-close);
+  transition: color var(--dur, 160ms);
+}
+.jk-toast-close:hover {
+  color: var(--jk-toast-fg);
+}
+.jk-toast :focus-visible {
+  outline: 2px solid var(--jk-toast-action);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-toast,
+  .jk-toast[data-closing] {
+    animation: none;
+  }
+}
+:root[data-reduced-motion='true'] .jk-toast,
+:root[data-reduced-motion='true'] .jk-toast[data-closing] {
+  animation: none;
+}

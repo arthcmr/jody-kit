@@ -1,0 +1,221 @@
+{
+  "name": "jody-kit",
+  "version": "0.1.0",
+  "description": "React components, board primitives and tokens for Jody",
+  "type": "module",
+  "license": "UNLICENSED",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "dist",
+    "tailwind-preset.cjs",
+    "tailwind-preset.d.cts"
+  ],
+  "exports": {
+    "./primitives": {
+      "types": "./dist/primitives/index.d.ts",
+      "import": "./dist/primitives/index.js"
+    },
+    "./forms": {
+      "types": "./dist/forms/index.d.ts",
+      "import": "./dist/forms/index.js"
+    },
+    "./filters": {
+      "types": "./dist/filters/index.d.ts",
+      "import": "./dist/filters/index.js"
+    },
+    "./overlays": {
+      "types": "./dist/overlays/index.d.ts",
+      "import": "./dist/overlays/index.js"
+    },
+    "./feedback": {
+      "types": "./dist/feedback/index.d.ts",
+      "import": "./dist/feedback/index.js"
+    },
+    "./shortcuts": {
+      "types": "./dist/shortcuts/index.d.ts",
+      "import": "./dist/shortcuts/index.js"
+    },
+    "./navigation": {
+      "types": "./dist/navigation/index.d.ts",
+      "import": "./dist/navigation/index.js"
+    },
+    "./icons": {
+      "types": "./dist/icons/index.d.ts",
+      "import": "./dist/icons/index.js"
+    },
+    "./charts": {
+      "types": "./dist/charts/index.d.ts",
+      "import": "./dist/charts/index.js"
+    },
+    "./table": {
+      "types": "./dist/table/index.d.ts",
+      "import": "./dist/table/index.js"
+    },
+    "./chat": {
+      "types": "./dist/chat/index.d.ts",
+      "import": "./dist/chat/index.js"
+    },
+    "./board": {
+      "types": "./dist/board/react/index.d.ts",
+      "import": "./dist/board/react/index.js"
+    },
+    "./board/core": {
+      "types": "./dist/board/core/index.d.ts",
+      "import": "./dist/board/core/index.js"
+    },
+    "./board/handles": {
+      "types": "./dist/board/handles/index.d.ts",
+      "import": "./dist/board/handles/index.js"
+    },
+    "./board/boot": {
+      "types": "./dist/board/boot/index.d.ts",
+      "import": "./dist/board/boot/index.js"
+    },
+    "./board/compat": {
+      "types": "./dist/board/compat/index.d.ts",
+      "import": "./dist/board/compat/index.js"
+    },
+    "./board/full": {
+      "types": "./dist/board/full/index.d.ts",
+      "import": "./dist/board/full/index.js"
+    },
+    "./items": {
+      "types": "./dist/items/index.d.ts",
+      "import": "./dist/items/index.js"
+    },
+    "./widgets": {
+      "types": "./dist/widgets/index.d.ts",
+      "import": "./dist/widgets/index.js"
+    },
+    "./media/model": {
+      "types": "./dist/media/model/index.d.ts",
+      "import": "./dist/media/model/index.js"
+    },
+    "./agent": {
+      "types": "./dist/agent/index.d.ts",
+      "import": "./dist/agent/index.js"
+    },
+    "./surfaces": {
+      "types": "./dist/surfaces/index.d.ts",
+      "import": "./dist/surfaces/index.js"
+    },
+    "./devtools": {
+      "types": "./dist/devtools/index.d.ts",
+      "import": "./dist/devtools/index.js"
+    },
+    "./fixtures": {
+      "types": "./dist/fixtures/index.d.ts",
+      "import": "./dist/fixtures/index.js"
+    },
+    "./tokens": {
+      "types": "./dist/tokens/index.d.ts",
+      "import": "./dist/tokens/index.js"
+    },
+    "./tokens.css": "./dist/tokens.css",
+    "./styles.css": "./dist/styles.css",
+    "./aliases.css": "./dist/aliases.css",
+    "./tailwind-preset": {
+      "types": "./tailwind-preset.d.cts",
+      "default": "./tailwind-preset.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "dev": "storybook dev -p 6206 --exact-port --no-open",
+    "build": "npm run build:lib && npm run build:types && npm run build:css",
+    "build:lib": "vite build",
+    "build:types": "tsc -p tsconfig.build.json && tsc -p tsconfig.fixtures.json && node scripts/fix-dts.mjs",
+    "build:css": "node scripts/build-css.mjs",
+    "build:storybook": "storybook build -o storybook-static --quiet",
+    "serve:storybook": "node scripts/serve.mjs storybook-static 6207",
+    "play": "vite --config playground/vite.config.ts",
+    "build:play": "vite build --config playground/vite.config.ts",
+    "serve:play": "node scripts/serve.mjs playground-dist 6211",
+    "preview": "npm run build:storybook && npm run build:play && node scripts/serve.mjs storybook-static 6207 playground-dist 6211",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "oxlint -c .oxlintrc.json src stories playground fixtures e2e scripts && node scripts/check-src.mjs && prettier --check \"src/**/*.{ts,tsx,css}\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"stories/**/*.{ts,tsx}\" \"playground/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"fixtures/**/*.ts\"",
+    "lint:pkg": "publint --strict && attw --pack . --profile esm-only --exclude-entrypoints tokens.css styles.css aliases.css",
+    "size": "size-limit",
+    "check:dist": "node scripts/check-dist.mjs",
+    "test": "vitest run --project unit",
+    "test:watch": "vitest --project unit",
+    "test:stories": "vitest run --project storybook",
+    "test:e2e": "playwright test --grep-invert \"@visual|@scenario\"",
+    "test:visual": "playwright test --grep @visual",
+    "test:scenarios": "playwright test --grep @scenario --pass-with-no-tests",
+    "test:consumers": "node scripts/test-consumers.mjs",
+    "test:all": "npm run typecheck && npm run lint && npm test && npm run test:stories && npm run build && npm run lint:pkg && npm run size && npm run check:dist && npm run check:fixtures && npm run check:alvo-swap && npm run build:storybook && npm run build:play && npm run test:e2e && npm run test:visual && npm run test:scenarios && npm run test:consumers",
+    "new:component": "node scripts/new.mjs component",
+    "new:widget": "node scripts/new.mjs widget",
+    "shot": "node scripts/shot.mjs",
+    "prepack": "npm run build",
+    "check:fixtures": "node scripts/check-fixtures.mjs",
+    "check:alvo-swap": "node scripts/check-alvo-swap.mjs"
+  },
+  "peerDependencies": {
+    "lucide-react": ">=0.460.0 <2",
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0",
+    "tailwindcss": "^3.4.0",
+    "three": ">=0.160.0"
+  },
+  "peerDependenciesMeta": {
+    "lucide-react": {
+      "optional": true
+    },
+    "tailwindcss": {
+      "optional": true
+    },
+    "three": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@fontsource/caveat": "^5.3.0",
+    "@fontsource/libre-franklin": "^5.3.0",
+    "@fontsource/nothing-you-could-do": "^5.3.0",
+    "@playwright/test": "^1.66.1",
+    "@size-limit/preset-small-lib": "^14.3.0",
+    "@storybook/addon-a11y": "^10.6.7",
+    "@storybook/addon-docs": "^10.6.7",
+    "@storybook/addon-vitest": "^10.6.7",
+    "@storybook/react-vite": "^10.6.7",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^22.19.0",
+    "@types/react": "^18.3.27",
+    "@types/react-dom": "^18.3.7",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "4.7.0",
+    "@vitest/browser": "^5.1.2",
+    "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "autoprefixer": "10.7.0",
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.3.0",
+    "lucide-react": "0.460.0",
+    "oxlint": "^1.98.0",
+    "playwright": "^1.66.1",
+    "postcss": "8.5.33",
+    "prettier": "^3.10.3",
+    "publint": "^0.3.25",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "size-limit": "^14.3.0",
+    "storybook": "^10.6.7",
+    "tailwindcss": "3.4.19",
+    "three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.6",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

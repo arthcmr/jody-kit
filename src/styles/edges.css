@@ -1,0 +1,35 @@
+/* EdgeLayer (items/media/EdgeLayer.tsx). Source: jody-app newtab/media/Edges.jsx. Drawn in world space, under the cards. */
+.jk-edges {
+  --jk-edge-arrow: #8c8c8c; /* lab arrowCol default */
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.jk-edge-hit {
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* the remove chip shows when the line is hovered, selected or focused */
+.jk-edge-del {
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.jk-edge:hover .jk-edge-del,
+.jk-edge[data-selected] .jk-edge-del,
+.jk-edge:focus-within .jk-edge-del {
+  opacity: 1;
+}
+.jk-edge-del circle {
+  fill: var(--panel);
+  stroke: var(--pline);
+}
+.jk-edge:focus-visible {
+  outline: none;
+}
+.jk-edge:focus-visible .jk-edge-line {
+  filter: drop-shadow(0 0 3px var(--jd-blue, #65adff));
+}

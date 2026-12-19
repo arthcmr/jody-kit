@@ -1,0 +1,40 @@
+/* EmptyState (primitives/EmptyState.tsx). Text-only default from jody-app widgets/renderers/parts.jsx Empty:
+   grid, min-h 80, centred, px-6, 13px ink-3. */
+.jk-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 80px;
+  padding: 0 24px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--mute);
+}
+.jk-empty[data-fill] {
+  height: 100%;
+}
+.jk-empty[data-size='md'] {
+  min-height: 160px;
+  padding-top: 16px;
+  font-size: 14px;
+}
+.jk-empty-icon {
+  display: inline-flex;
+  color: rgb(var(--ink-4));
+  font-size: 22px;
+}
+.jk-empty-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgb(var(--ink));
+}
+.jk-empty-text {
+  margin: 0;
+  max-width: 36ch;
+  text-wrap: balance;
+}
+.jk-empty-action {
+  margin-top: 4px;
+}

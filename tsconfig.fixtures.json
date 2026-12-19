@@ -1,0 +1,20 @@
+{
+  // Declarations for jody-kit/fixtures (repo-root fixtures/ folder, emitted to dist/fixtures).
+  // Fixtures import the kit only through public subpaths (jody-kit/<subpath>); here those resolve to the
+  // declarations tsconfig.build.json just emitted, so no src file enters this program.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "dist/fixtures",
+    "rootDir": "fixtures",
+    "types": [],
+    "paths": {
+      "jody-kit/board": ["./dist/board/react/index.d.ts"],
+      "jody-kit/*": ["./dist/*/index.d.ts"]
+    }
+  },
+  "include": ["fixtures"],
+  "exclude": ["fixtures/**/*.test.ts"]
+}

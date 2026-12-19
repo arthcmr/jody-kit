@@ -1,0 +1,107 @@
+/* SegmentClock, DurationField (forms/SegmentClock.tsx, DurationField.tsx). Source: focus/TimerPanel.jsx Clock and SetClock. */
+.jk-clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: rgb(var(--ink));
+}
+.jk-clock-colon {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 4px;
+}
+.jk-clock-colon > i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.jk-clock[data-size='sm'] {
+  gap: 4px;
+}
+.jk-clock[data-size='sm'] .jk-clock-colon {
+  gap: 7px;
+  margin: 0 2px;
+}
+.jk-clock[data-size='sm'] .jk-clock-colon > i {
+  width: 5px;
+  height: 5px;
+}
+.jk-clock[data-size='lg'] .jk-clock-colon {
+  gap: 16px;
+}
+.jk-clock[data-size='lg'] .jk-clock-colon > i {
+  width: 10px;
+  height: 10px;
+}
+
+.jk-duration {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  background: var(--panel2);
+  padding: 20px 12px;
+  color: inherit;
+  cursor: pointer;
+  transition: box-shadow 120ms;
+}
+.jk-duration:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1.5px var(--pline);
+}
+.jk-duration:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.jk-duration:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.jk-duration[data-size='sm'] {
+  padding: 12px;
+}
+.jk-duration-edit {
+  border-radius: 14px;
+  background: var(--panel2);
+  padding: 12px;
+  box-shadow: inset 0 0 0 1.5px var(--acc);
+}
+.jk-duration-edit[data-bad='true'] {
+  box-shadow: inset 0 0 0 1.5px rgb(var(--loss));
+}
+.jk-duration-input {
+  display: block;
+  width: 100%;
+  height: 62px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: rgb(var(--ink));
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 46px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.jk-duration-edit[data-size='sm'] .jk-duration-input {
+  height: 40px;
+  font-size: 28px;
+}
+.jk-duration-hint {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+.jk-duration-edit[data-bad='true'] .jk-duration-hint {
+  color: rgb(var(--loss));
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-duration {
+    transition: none;
+  }
+}

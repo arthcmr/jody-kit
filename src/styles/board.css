@@ -1,0 +1,573 @@
+/* Board visuals: grid dots, item wrapper states, selection band, alignment guides, join preview (slot, glow, seam, pill), dock
+   slot, drop highlights, sub-note progress and connector, parting, folded cards, item tools, Focus layer, agent cursor.
+   Ported from jody-app newtab/styles.css and from the inline styles of board/Board.jsx, lab/LabLayers.jsx, focus/DockedPanels.jsx,
+   items/Frame.jsx, items/Sticky.jsx and lib/grid.js. The card look itself (data-cards='lab') is in lab-look.css.
+   Registered into Tailwind's components layer by the preset. DOM contract: docs/fmap/dom-contract.md.
+   Original jd-*, lab-* and item-* names are in comments next to each rule.
+
+   Camera zoom: the world element sets --cam-z (the scale). Things that must stay hairline or screen-sized at any zoom divide by it. */
+
+:root {
+  /* alignment guides (lab/labState.js TUNED guideCol, guideMark; the pink classic line from board/Board.jsx) */
+  --jk-guide-line: #ffd5a1;
+  --jk-guide-mark: #65adff;
+  --jk-guide-classic: #f24e8e;
+  /* join and dock: handle blue, the soft slot colors (lab/LabLayers.jsx JoinFigma) */
+  --jk-join-blue: #65adff;
+  --jk-join-slot-stroke: rgba(57, 126, 247, 0.35);
+  --jk-join-slot-from: rgba(57, 146, 247, 0.1);
+  --jk-join-slot-to: rgba(57, 126, 247, 0.01);
+  --jk-join-slot-wash: rgba(157, 203, 255, 0.05);
+  --jk-join-glow: rgba(101, 173, 255, 0.3);
+}
+
+/* ---------- layers inside the board ----------
+   One named scale for everything stacked inside the board root. The root isolates (its own stacking context), so these
+   numbers never compete with the page: an overlays Popover or ContextMenu portalled to <body> (z from the overlay stack,
+   50 and up) always sits above the whole board, handles included. Inside, the order is:
+   items (their own z, 0 and up) < edges < handles < lifted items < selection bar < mini map, zoom < dock < menu. */
+[data-jk='board'] {
+  isolation: isolate;
+  --jk-layer-items: 0;
+  --jk-layer-edges: 0; /* the edges host sits before the cards in the world element; order does the rest */
+  --jk-layer-handles: var(--z-engine);
+  --jk-layer-lifted: var(--z-lifted);
+  --jk-layer-bar: calc(var(--z-draft) + var(--z-bar));
+  --jk-layer-minimap: calc(var(--z-draft) + var(--z-chrome));
+  --jk-layer-chrome: calc(var(--z-draft) + var(--z-chrome-panel));
+  --jk-layer-dock: calc(var(--z-draft) + var(--z-dock));
+  --jk-layer-menu: calc(var(--z-draft) + var(--z-menu));
+}
+
+/* ---------- board root states (was .board-root.*, body.dragging, body.jd-pen) ---------- */
+/* space-held, panning */
+[data-jk='board'][data-space-held],
+[data-jk='board'][data-space-held] * {
+  cursor: grab !important;
+}
+[data-jk='board'][data-panning],
+[data-jk='board'][data-panning] * {
+  cursor: grabbing !important;
+}
+/* D-79: a wheel pan in progress keeps going over web windows and video too; a drag pan likewise */
+[data-jk='board'][data-wheel-pan] iframe,
+[data-jk='board'][data-wheel-pan] video,
+[data-jk='board'][data-panning] iframe,
+[data-jk='board'][data-panning] video {
+  pointer-events: none;
+}
+/* D-85: a Global page you do not admin: look and pan, no editing (was .board-root.view-only [data-id]) */
+[data-jk='board'][data-view-only] [data-jk='board-item'] {
+  pointer-events: none;
+}
+/* body.dragging, body.dragging * */
+html.jk-dragging,
+html.jk-dragging * {
+  cursor: grabbing !important;
+}
+/* D-54: a website on the board doesn't take the pointer while something is dragged or sized over it (.jd-webframe) */
+html.jk-dragging .jk-webframe {
+  pointer-events: none;
+}
+/* D-61: with the pen (or the hand) on, websites, videos and 3D views let the board take the pointer (body.jd-pen) */
+html.jk-pen [data-jk='board'] :is(iframe, video, canvas, audio) {
+  pointer-events: none;
+}
+/* drag from anywhere on a card: links and pictures in it do not start the browser's own drag */
+[data-jk='board'] [data-jk='board-item'] :is(a, img) {
+  -webkit-user-drag: none;
+}
+
+/* ---------- grid dots (lib/grid.js gridStyle, as classes and variables) ----------
+   The board sets --jk-grid-s (screen spacing), --jk-grid-x and --jk-grid-y (the camera offset, minus half a step) as it pans and zooms.
+   data-level="near": at 100% and above, --dot-near, radius --jk-grid-r (min(0.6 * z^1.15, 4)); data-level="far" (default): below 100%,
+   --dot, a 0.55 px dot. */
+.jk-grid {
+  background-image: radial-gradient(circle, var(--dot) 0.55px, transparent 1.05px);
+  background-size: var(--jk-grid-s, 16px) var(--jk-grid-s, 16px);
+  background-position: var(--jk-grid-x, 0px) var(--jk-grid-y, 0px);
+}
+.jk-grid[data-level='near'] {
+  background-image: radial-gradient(
+    circle,
+    var(--dot-near) var(--jk-grid-r, 0.6px),
+    transparent calc(var(--jk-grid-r, 0.6px) + 0.6px)
+  );
+}
+
+/* ---------- item wrapper ---------- */
+/* item-anim: smooth when Jody moves things, instant when the user drags (data-glide) */
+[data-jk='board-item'][data-glide] {
+  transition:
+    transform 820ms var(--ease-glide),
+    opacity 400ms ease,
+    filter 400ms ease;
+}
+/* connecting and folding glide (lab-anim); a card picked up again while it is still gliding follows the pointer at once */
+.jk-glide {
+  transition:
+    transform 340ms var(--ease-out),
+    width 340ms var(--ease-out),
+    height 340ms var(--ease-out);
+}
+html.jk-dragging .jk-glide[data-lifted] {
+  transition: none;
+}
+/* a card in a row fills the row's height (lab-clip) */
+.jk-clip > :first-child {
+  min-height: 100%;
+}
+/* item-backing: a canvas-coloured box behind a faded card so the dots never show through it */
+[data-jk='board-item'] > [data-jk-part='backing'] {
+  position: absolute;
+  inset: 0;
+  background: var(--canvas);
+  pointer-events: none;
+}
+/* Focus mode (FEATURES 11): what is not in hand drops to low strength. Hovering brings it back; clicking puts it in focus.
+   item-faded, item-hid, item-arch (D-34: things in the Archive fade over a canvas-coloured backing) */
+[data-jk='board-item'][data-faded] > [data-jk-part='body'] {
+  opacity: 0.28;
+}
+[data-jk='board-item'][data-faded]:hover > [data-jk-part='body'] {
+  opacity: 1;
+}
+[data-jk='board-item'][data-hid] > [data-jk-part='body'] {
+  opacity: 0.45;
+}
+[data-jk='board-item'][data-archived] > [data-jk-part='body'] {
+  opacity: 0.55;
+}
+/* Focus goal bar: "Hide the rest" (was .jd-hide-rest on an ancestor) */
+[data-hide-rest] [data-jk='board-item'][data-faded] > [data-jk-part='body'] {
+  opacity: 0.06;
+}
+[data-hide-rest] [data-jk='board-item'][data-faded] > [data-jk-part='backing'] {
+  opacity: 0;
+}
+/* a folded card shows its title: a hairline round the body */
+[data-jk='board-item'][data-folded] > [data-jk-part='body']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid var(--pline);
+  pointer-events: none;
+}
+/* Dec 15: a hovered card (with its tools) sits above the cards around it; templates, sections and the like keep their place */
+html:not(.jk-dragging) [data-jk='board'] [data-jk='board-item'][data-hov]:not([data-zone]) {
+  z-index: var(--z-areas) !important;
+}
+/* Planning <-> Focus transitions (D-32): the board root carries data-mode="in" or "rise" for the length of the transition */
+[data-jk='board'][data-mode='in'] [data-jk='board-item']:not([data-anchor]) {
+  animation: jk-mode-item-in var(--dur-mode) var(--ease-out) both;
+  animation-delay: var(--d, 200ms);
+}
+[data-jk='board'][data-mode='rise'] {
+  animation: jk-mode-rise 440ms var(--ease-out) both;
+}
+/* Dec 15 (Figma 282:971): dropping a card between connected cards: the others slide apart (lab-part) */
+[data-jk='board'] .jk-part {
+  transition: translate 260ms var(--ease-out);
+}
+/* ...and the cards that part get a white wash (data-joinwash, was [data-joinwash] > .item-body::after) */
+[data-jk='board'] [data-joinwash] > [data-jk-part='body']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  border-radius: var(--rad-card, 28px);
+  background: rgba(255, 255, 255, var(--jd-wash, 0.88));
+  animation: jk-lab-wash-in 200ms ease both;
+}
+
+/* ---------- selection band (Board.jsx: rounded-[2px] border bg-acc 8%) ---------- */
+.jk-band {
+  position: absolute;
+  z-index: var(--z-band);
+  pointer-events: none;
+  border-radius: 2px;
+  border: 1px solid var(--acc);
+  background: color-mix(in srgb, var(--acc) 8%, transparent);
+}
+
+/* ---------- alignment guides (D-37; Board.jsx Guides). An svg in board space; strokes divide by --cam-z to stay hairline. ----------
+   <svg class="jk-guides"> with <line class="jk-guide" data-look="figma|classic" data-kind="edge|mid"> and
+   <path class="jk-guide-mark"> for the crosses, <line class="jk-guide-tick"> for the middle ticks. */
+.jk-guides {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: var(--z-guides);
+}
+.jk-guide {
+  stroke: var(--jk-guide-line);
+  stroke-width: calc(1.25px / var(--cam-z, 1));
+}
+.jk-guide[data-kind='mid'] {
+  stroke-width: calc(2px / var(--cam-z, 1));
+}
+.jk-guide[data-look='classic'] {
+  stroke: var(--jk-guide-classic);
+}
+.jk-guide-mark {
+  stroke: var(--jk-guide-mark);
+  stroke-width: calc(1.75px / var(--cam-z, 1));
+  stroke-linecap: round;
+  fill: none;
+}
+.jk-guide-tick {
+  stroke: var(--jk-guide-mark);
+  stroke-width: calc(3px / var(--cam-z, 1));
+  stroke-linecap: round;
+}
+
+/* ---------- join preview (lab/LabLayers.jsx JoinFigma, InsertSlot; Dec 15, Figma 275:369) ----------
+   Where the card will go is a soft blue area with a dashed outline, BEHIND the cards (z 0: above sections and templates, under every
+   card); the seam is a blue line with a pill handle, and the card it joins gets a blue glow along that side. Position, size and the
+   rounder far corners are set inline by the board (board units); --jk-join-dir is the gradient direction (to right, to left, to bottom, to top). */
+.jk-join-slot {
+  position: absolute;
+  z-index: var(--z-below);
+  box-sizing: border-box;
+  pointer-events: none;
+  border: calc(2px / var(--cam-z, 1)) dashed var(--jk-join-slot-stroke);
+  background:
+    linear-gradient(var(--jk-join-dir, to right), var(--jk-join-slot-from), var(--jk-join-slot-to)),
+    var(--jk-join-slot-wash);
+  animation: jk-lab-in 160ms ease-out;
+}
+/* InsertSlot: the room opened between two connected cards */
+.jk-join-slot[data-insert] {
+  border-width: calc(2.5px / var(--cam-z, 1));
+  border-color: rgba(57, 126, 247, 0.45);
+  background: linear-gradient(180deg, rgba(57, 146, 247, 0.1), rgba(57, 126, 247, 0.03)), var(--jk-join-slot-wash);
+}
+/* the glow clip sits over the card it joins, under the card you hold */
+.jk-join-glow {
+  position: absolute;
+  z-index: var(--z-join-glow);
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 24px;
+}
+.jk-join-glow > i {
+  position: absolute;
+  border-radius: 60px;
+  background: var(--jk-join-glow);
+  filter: blur(37px);
+  animation: jk-lab-in 160ms ease-out;
+}
+/* the seam they will share: 4 screen px, rounded; the pill handle across it carries the link icon (14 screen px, 2.6 stroke, white) */
+.jk-join-seam {
+  position: absolute;
+  z-index: var(--z-pill);
+  pointer-events: none;
+  border-radius: 10px;
+  background: var(--jk-join-blue);
+  animation: jk-lab-in 160ms ease-out;
+}
+.jk-join-pill {
+  position: absolute;
+  z-index: calc(var(--z-pill) + 1);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border-radius: calc(10px / var(--cam-z, 1));
+  background: var(--jk-join-blue);
+  animation: jk-lab-in 160ms ease-out;
+}
+.jk-join-pill > svg {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* the pill that sits above everything for the insert slot (link pill on top) */
+.jk-join-pill[data-top] {
+  z-index: var(--z-link-pill);
+}
+/* classic connect look (lab-ghost, lab-seam): a dashed ghost where the card lands and a seam line */
+.jk-join-ghost {
+  position: absolute;
+  z-index: 5400;
+  pointer-events: none;
+  border-style: dashed;
+  border-color: #1180ff;
+  border-radius: 20px;
+  background: rgba(17, 128, 255, 0.07);
+  animation: jk-lab-in 160ms ease-out;
+}
+.jk-join-seam[data-look='classic'] {
+  background: #1180ff;
+  border-radius: 999px;
+  box-shadow: 0 0 12px rgba(101, 173, 255, 0.9);
+}
+
+/* ---------- dock slot (focus/DockedPanels.jsx DockSlot, D-92): the same picture in screen coordinates ---------- */
+.jk-dock-slot {
+  position: fixed;
+  z-index: var(--z-dock-slot);
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 2px dashed var(--jk-join-slot-stroke);
+  background:
+    linear-gradient(var(--jk-join-dir, to right), var(--jk-join-slot-from), var(--jk-join-slot-to)),
+    var(--jk-join-slot-wash);
+}
+.jk-dock-slot-glow {
+  position: fixed;
+  z-index: var(--z-dock-slot);
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 24px;
+}
+.jk-dock-slot-glow > i {
+  position: absolute;
+  border-radius: 60px;
+  background: var(--jk-join-glow);
+  filter: blur(37px);
+}
+.jk-dock-slot-seam {
+  position: fixed;
+  z-index: var(--z-dock);
+  pointer-events: none;
+  border-radius: 10px;
+  background: var(--jk-join-blue);
+}
+.jk-dock-slot-pill {
+  position: fixed;
+  z-index: var(--z-dock);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border-radius: 10px;
+  background: var(--jk-join-blue);
+}
+.jk-dock-slot-pill > svg {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- drop highlight (items/Frame.jsx cells, the Frame-style hot target; the kit uses it for every drop target) ----------
+   Set --jk-tint on the cell. At rest: 7% tint on the panel, 28% tint border. Hot (data-hot): 16% tint, full tint border, a 4 px ring at 18%,
+   and a pill ("Drop in Done") at the bottom. */
+.jk-drop {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--jk-tint, #8a8a8a) 28%, var(--pline));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--jk-tint, #8a8a8a) 7%, var(--panel));
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+.jk-drop[data-hot] {
+  border-color: var(--jk-tint, #8a8a8a);
+  background: color-mix(in srgb, var(--jk-tint, #8a8a8a) 16%, var(--panel));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--jk-tint, #8a8a8a) 18%, transparent);
+}
+.jk-drop-pill {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--jk-tint, #8a8a8a);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+}
+/* where a sticky dragged onto a task will land (items/Sticky.jsx DropSlot) */
+.jk-drop-slot {
+  position: absolute;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border: 2px dashed var(--acc);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--acc) 10%, transparent);
+  color: var(--acc-ink, #0b6fdb);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- sub-notes (items/Sticky.jsx, D-70) ----------
+   The sticky sets --jk-ink and --jk-edge from its palette entry. Progress: "N of M done" and a 4 px bar. Connector: a 2 px line at left 9 px
+   (set top and height inline). */
+.jk-substep-progress {
+  position: absolute;
+  inset-inline: 10px;
+  bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jk-substep-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.8;
+}
+.jk-substep-bar {
+  flex: 1 1 0%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--jk-ink, currentColor) 14%, transparent);
+}
+/* set --jk-p to the percent done, e.g. 66.67% */
+.jk-substep-fill {
+  display: block;
+  width: var(--jk-p, 0%);
+  height: 100%;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--jk-ink, currentColor) 70%, transparent);
+}
+.jk-substep-connector {
+  position: absolute;
+  left: 9px;
+  width: 2px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--jk-edge, currentColor) 85%, var(--jk-ink, currentColor) 15%);
+}
+
+/* ---------- the buttons over a card: fold, Focus, disconnect (lab-tools, lab-tool) ----------
+   Screen size at any zoom; centred above the card, a little further off (Dec 15). Shown with data-on, or on hover with html.jk-hovtools. */
+[data-jk-part='tools'] {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  z-index: 30;
+  display: flex;
+  gap: 4px;
+  padding-bottom: var(--jd-tools-gap, 48px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) scale(calc(1 / var(--cam-z, 1)));
+  transform-origin: center bottom;
+  transition: opacity 140ms ease;
+}
+html.jk-hovtools [data-hov] > [data-jk-part='tools'],
+html.jk-hovtools [data-jk-part='tools']:hover,
+[data-jk-part='tools'][data-on] {
+  opacity: 1;
+  pointer-events: auto;
+}
+html.jk-dragging [data-jk-part='tools'] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* Dec 15: zoomed out past the handles' zoom: no buttons over cards, unless the card is selected */
+html.jk-far [data-jk-part='tools']:not([data-on]) {
+  display: none !important;
+}
+/* a card with tabs floats its buttons above the tabs: not ported (tabs inside cards are off in the shipped look, D-91) */
+.jk-item-tool {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: rgb(var(--ink));
+  border: 1px solid var(--pline);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.jk-item-tool:hover {
+  background: var(--acc);
+  color: #fff;
+  border-color: transparent;
+}
+
+/* ---------- Focus: one card on the whole board (lab-focus*) ---------- */
+.jk-focus {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background: color-mix(in srgb, var(--canvas) 78%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: jk-lab-in 180ms ease-out;
+}
+.jk-focus[data-zone] {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+}
+.jk-focus-stage {
+  position: absolute;
+  top: 72px;
+  bottom: 32px;
+  left: 40px;
+  right: 40px;
+  animation: jk-lab-zoom 260ms var(--ease-out);
+}
+.jk-focus-stage > [data-jk='board-item'] {
+  cursor: auto;
+}
+.jk-focus-bar {
+  position: absolute;
+  top: 22px;
+  left: 40px;
+  right: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: auto;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgb(var(--ink));
+}
+.jk-focus-bar button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 14px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--pline);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  font-weight: 500;
+}
+.jk-focus-bar kbd {
+  font: inherit;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(var(--ink) / 0.07);
+}
+
+/* ---------- the agent's cursor and click ripple (jody-cursor, jody-arrow, jody-ripple) ---------- */
+.jk-agent-cursor .jk-agent-arrow {
+  transition: transform 140ms var(--ease-cursor);
+  transform-origin: 2px 2px;
+}
+.jk-agent-cursor[data-pressed] .jk-agent-arrow {
+  transform: scale(0.84);
+}
+.jk-ripple {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  border: 2px solid rgb(var(--jody) / 0.7);
+  background: rgb(var(--jody) / 0.12);
+  pointer-events: none;
+  animation: jk-click-ripple 560ms ease-out forwards;
+}

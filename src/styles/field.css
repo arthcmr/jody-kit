@@ -1,0 +1,157 @@
+/* Field, ErrorLine, Notice, SearchField, FileDrop-free form chrome (forms/Field.tsx, forms/SearchField.tsx).
+   Sources: settings/bits.jsx Row, ErrorLine, Notice; Gallery.jsx and BoardMenu.jsx search. */
+.jk-field[data-orientation='horizontal'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 52px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgb(var(--line-2));
+}
+.jk-field[data-orientation='horizontal']:last-child {
+  border-bottom: 0;
+}
+.jk-field[data-orientation='horizontal'] > [data-jk-part='text'] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.jk-field[data-orientation='horizontal'] > [data-jk-part='control'] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.jk-field[data-orientation='horizontal'] > [data-jk-part='messages'] {
+  flex-basis: 100%;
+}
+.jk-field-label {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgb(var(--ink));
+}
+.jk-field-required {
+  margin-left: 2px;
+  color: rgb(var(--loss));
+}
+.jk-field-help {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: rgb(var(--ink-3));
+}
+.jk-field-error {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: rgb(var(--loss));
+}
+.jk-field[data-disabled='true'] .jk-field-label {
+  opacity: 0.6;
+}
+/* Search field: BoardMenu (panel2 fill, 36px) and Gallery (outlined, 44px, accent border). */
+.jk-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  color: rgb(var(--ink));
+  cursor: text;
+  transition:
+    box-shadow 120ms,
+    border-color 120ms;
+}
+.jk-search[data-variant='filled'] {
+  height: 36px;
+  border-radius: 10px;
+  background: var(--panel2);
+  border: 1px solid transparent;
+}
+.jk-search[data-variant='outlined'] {
+  height: 44px;
+  border-radius: 12px;
+  padding: 0 12px;
+  border: 2px solid var(--acc);
+  background: transparent;
+}
+.jk-search[data-variant='bordered'] {
+  height: 36px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--pline);
+}
+.jk-search[data-variant='bordered']:hover {
+  border-color: color-mix(in srgb, rgb(var(--ink)) 35%, var(--pline));
+}
+.jk-search:focus-within {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--acc);
+}
+.jk-search[data-variant='bordered']:focus-within {
+  border-color: var(--acc);
+}
+.jk-search[data-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.jk-search[aria-invalid='true'] {
+  border-color: rgb(var(--loss));
+}
+.jk-search-icon {
+  flex: none;
+  color: var(--mute);
+}
+.jk-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+.jk-search[data-variant='outlined'] .jk-search-input {
+  font-size: 14.5px;
+}
+.jk-search-input::placeholder {
+  color: var(--mute);
+}
+.jk-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+.jk-search-clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  corner-shape: round;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+.jk-search-clear:hover {
+  background: var(--panel2);
+  color: rgb(var(--ink));
+}
+.jk-search[data-variant='filled'] .jk-search-clear:hover {
+  background: var(--pline);
+}
+.jk-search-clear:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .jk-search {
+    min-height: 44px;
+  }
+  .jk-search-input {
+    font-size: 16px;
+  }
+}

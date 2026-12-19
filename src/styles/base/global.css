@@ -1,0 +1,74 @@
+/* Global rules that are safe for a library: no overflow, height or margin on html, body or #root (those are in
+   app-shell.css, opt in). Registered into Tailwind's base layer by the preset.
+   Thin scrollbars, :focus-visible, touch-action and the transition part of reduced motion are in the preset's kitBase. */
+
+/* html, body: paint and type only. Original: styles.css "html, body, #root" and "body". */
+html,
+html body {
+  background: var(--canvas);
+}
+body {
+  font-family: var(--font-sans);
+  color: rgb(var(--ink));
+  font-feature-settings: normal;
+  letter-spacing: -0.005em;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ::selection follows the accent (blue, or orange with data-accent) */
+::selection {
+  background: rgb(var(--jody) / 0.2);
+}
+
+/* D-74: 100% corner smoothing (Figma's iOS squircle) on every rounded corner. Circles and pills stay round: CSS draws the
+   squircle inside the same radius, so a 50% radius would turn them into rounded squares.
+   Original: `.rounded-full, .jody-ripple, .jd-ib, .jd-chip, .jd-range, .jd-range::-webkit-slider-thumb, .jd-round`.
+   Opt out for a whole page with <html data-corners="round">; opt out for one element with .jk-round or data-corner="round". */
+*,
+*::before,
+*::after {
+  corner-shape: squircle;
+}
+.rounded-full,
+.jk-ripple,
+.jk-ib,
+.jk-chip,
+.jk-range,
+.jk-round,
+[data-corner='round'],
+html[data-corners='round'] *,
+html[data-corners='round'] *::before,
+html[data-corners='round'] *::after {
+  corner-shape: round;
+}
+
+/* Its own rule: an engine that does not know the pseudo-element would drop the whole list above. */
+.jk-range::-webkit-slider-thumb {
+  corner-shape: round;
+}
+
+/* Reduced motion. jody-app set every duration to 1 ms; the kit also stops loops and drops delays so staged entrances
+   (mode-item-in waits up to --d) are not left invisible. 1 ms, not 0, so animationend still fires and fill modes still apply.
+   Transitions are zeroed by the preset (kitBase). The agent cursor glides by transition and stops outright. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .jk-agent-cursor {
+    transition: none !important;
+  }
+}
+/* The Storybook and playground switch mirrors the OS rule. */
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+}

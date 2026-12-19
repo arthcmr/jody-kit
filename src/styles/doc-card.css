@@ -1,0 +1,46 @@
+/* DocCard and the item badges (items/media/DocCard.tsx, ItemBadges.tsx). Source: items/DocCard.jsx, focus/ItemChrome.jsx. */
+.jk-doc {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  box-shadow: var(--sh);
+}
+.jk-doc-icon {
+  display: grid;
+  height: 36px;
+  width: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--panel2);
+  color: rgb(var(--ink-2));
+}
+/* skills wear purple (palette skill) */
+.jk-doc-icon[data-skill] {
+  background: #9747ff;
+  color: #fff;
+}
+/* round ink badge at a card's top left: shy, hidden or kept visible (focus/ItemChrome.jsx) */
+.jk-badge-ink {
+  corner-shape: round;
+  pointer-events: auto;
+  display: flex;
+  height: 28px;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid rgb(var(--ink));
+  background: rgb(var(--ink));
+  color: rgb(var(--paper));
+  box-shadow: var(--shadow-card);
+  transition: opacity 0.15s ease;
+}
+.jk-badge-ink:hover {
+  opacity: 0.85;
+}

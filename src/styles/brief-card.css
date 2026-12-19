@@ -1,0 +1,296 @@
+/* BriefCard (widgets/cards/BriefCard.tsx), the "3 things need you" card.
+   Source: the scoped CSS of cursors/TestCard.jsx (lines 9-40), values verbatim. It has no media queries; the only addition
+   is a container query for widths under 260px, where the minimum size of the board would otherwise be undercut. */
+:root {
+  --jk-brief-link: #1180ff;
+  --jk-brief-hover-line: #b9d8ff;
+}
+:root[data-theme='dark'] {
+  --jk-brief-hover-line: #1f5a8c;
+}
+
+.jk-brief {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  container-type: inline-size;
+  border-radius: var(--rad-card, 28px);
+  padding: var(--jc-pad-y, var(--card-pad, 20px)) var(--jc-pad-x, var(--card-pad, 20px));
+  background: var(--panel);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+  color: var(--inkp);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  user-select: none;
+}
+.jk-brief[data-raised='true'] {
+  box-shadow: var(--card-out, var(--sh));
+}
+/* The inner light only shows while the board marks the card hovered or held. */
+.jk-brief::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--card-in);
+  opacity: 0;
+}
+:is([data-hov], [data-held]) .jk-brief::after {
+  opacity: var(--card-in-op, 1);
+}
+
+.jk-brief-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jk-brief-head > div {
+  min-width: 0;
+}
+.jk-brief .jk-brief-orb[data-size] {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.jk-brief-author {
+  display: block;
+  font:
+    600 15px/1.2 var(--font-sans),
+    sans-serif;
+}
+.jk-brief-time {
+  display: block;
+  font:
+    400 13px/1.2 var(--font-sans),
+    sans-serif;
+  color: var(--mute);
+}
+.jk-brief-see {
+  margin-left: auto;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  font:
+    500 13px var(--font-sans),
+    sans-serif;
+  color: var(--jk-brief-link);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.jk-brief-title {
+  margin: 0;
+  font:
+    700 24px/1.15 var(--font-sans),
+    sans-serif;
+  letter-spacing: -0.3px;
+}
+.jk-brief-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.jk-brief-chips button {
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  border-radius: 999px;
+  height: 30px;
+  padding: 0 12px;
+  font:
+    500 13px var(--font-sans),
+    sans-serif;
+  color: var(--inkp);
+  cursor: pointer;
+}
+.jk-brief-chips button[aria-pressed='true'] {
+  background: var(--inkp);
+  color: var(--panel);
+  border-color: var(--inkp);
+}
+.jk-brief-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.jk-brief-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border-radius: max(6px, calc(var(--rad-card, 28px) - 12px));
+  background: var(--panel2);
+  transition: opacity 0.2s;
+}
+.jk-brief-row[data-done='true'] {
+  opacity: 0.45;
+}
+.jk-brief-row p {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font:
+    400 14px/1.3 var(--font-sans),
+    sans-serif;
+}
+.jk-brief-row p span {
+  display: block;
+  font-size: 13px;
+  color: var(--mute);
+}
+.jk-brief-act {
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  border-radius: 999px;
+  padding: 0 14px;
+  height: 34px;
+  font:
+    600 13px var(--font-sans),
+    sans-serif;
+  white-space: nowrap;
+  color: var(--inkp);
+  cursor: pointer;
+}
+.jk-brief-act:hover:not(:disabled) {
+  background: var(--acc-soft);
+  border-color: var(--jk-brief-hover-line);
+}
+.jk-brief-main {
+  border: 0;
+  background: var(--inkp);
+  color: var(--panel);
+  border-radius: 999px;
+  height: 46px;
+  font:
+    600 15px var(--font-sans),
+    sans-serif;
+  flex: none;
+  margin-top: auto;
+  cursor: pointer;
+}
+.jk-brief-main:hover {
+  background: var(--jk-brief-link);
+  color: #fff;
+}
+.jk-brief-ex {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  color: var(--inkp);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.jk-brief-head .jk-brief-ex {
+  width: 30px;
+  height: 30px;
+  margin-left: 2px;
+}
+.jk-brief-ex:hover {
+  background: var(--acc-soft);
+  border-color: var(--jk-brief-hover-line);
+}
+/* The squircle rule of the global sheet does not apply to these. */
+.jk-brief :is(.jk-brief-orb, .jk-brief-act, .jk-brief-main, .jk-brief-chips button, .jk-brief-ex) {
+  corner-shape: round;
+}
+.jk-brief :is(button, a):focus-visible {
+  outline: 2px solid var(--focus, var(--acc));
+  outline-offset: 2px;
+}
+
+/* States */
+.jk-brief-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: max(6px, calc(var(--rad-card, 28px) - 12px));
+  background: var(--panel2);
+  font:
+    400 14px/1.3 var(--font-sans),
+    sans-serif;
+  color: var(--mute);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jk-brief-note span {
+  flex: 1;
+  min-width: 0;
+}
+.jk-brief-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: max(6px, calc(var(--rad-card, 28px) - 12px));
+  background: var(--panel2);
+}
+
+/* Folded: a 72px bar, the orb, who and what, and the open button. */
+.jk-brief[data-folded='true'] {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 16px;
+}
+.jk-brief[data-folded='true'] .jk-brief-orb[data-size] {
+  width: 38px;
+  height: 38px;
+}
+.jk-brief-ft {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.jk-brief-ft b {
+  font:
+    600 13px/1.2 var(--font-sans),
+    sans-serif;
+  color: var(--mute);
+}
+.jk-brief-ft span {
+  font:
+    700 17px/1.2 var(--font-sans),
+    sans-serif;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Narrow cards (under 260px: a content width under 220px at the default padding): the original keeps one row everywhere, which squeezes the titles to
+   a few letters. Here the action drops under the title, the time and "See all" make room, and the heading shrinks. */
+@container (max-width: 219px) {
+  .jk-brief-head {
+    gap: 8px;
+  }
+  .jk-brief-time {
+    display: none;
+  }
+  .jk-brief-title {
+    font-size: 20px;
+  }
+  .jk-brief-row {
+    flex-wrap: wrap;
+  }
+  .jk-brief-row p {
+    flex-basis: 100%;
+  }
+  .jk-brief-act {
+    height: 30px;
+  }
+}

@@ -1,0 +1,88 @@
+/* The agent cursor (src/agent/AgentCursor.tsx). Arrow press and the ripple come from board.css (jk-agent-arrow, jk-ripple). */
+.jk-agent-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 55;
+  pointer-events: none;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+.jk-agent-cursor[data-visible] {
+  opacity: 1;
+}
+.jk-agent-body {
+  position: relative;
+  transform-origin: top left;
+}
+.jk-agent-cursor[data-visible] .jk-agent-body {
+  animation: jk-cursor-in 800ms ease both;
+}
+.jk-agent-hit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.jk-agent-cursor:not([data-visible]) .jk-agent-hit {
+  pointer-events: none;
+}
+.jk-agent-rot {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  display: block;
+  transform-origin: 2px 2px;
+}
+.jk-agent-arrow {
+  display: block;
+  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--jk-agent-color, rgb(84 56 214)) 35%, transparent));
+}
+.jk-agent-arrow path {
+  fill: var(--jk-agent-color, rgb(var(--jody)));
+}
+.jk-agent-pill {
+  position: absolute;
+  left: 22px;
+  top: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  border-radius: 10px;
+  background: #1c1c1c;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--canvas);
+}
+.jk-agent-status {
+  font-weight: 500;
+  color: #c9c9c9;
+}
+.jk-agent-tip {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  white-space: nowrap;
+  border-radius: 12px;
+  background: rgb(var(--ink));
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(var(--paper));
+  box-shadow: var(--shadow-pop);
+}
+.jk-agent-cursor .jk-ripple {
+  left: 0;
+  top: 0;
+  border-color: color-mix(in srgb, var(--jk-agent-color, rgb(var(--jody))) 70%, transparent);
+  background: color-mix(in srgb, var(--jk-agent-color, rgb(var(--jody))) 12%, transparent);
+}

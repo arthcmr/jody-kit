@@ -1,0 +1,162 @@
+/* Charts (src/charts). jody-app defines one chart hue: --viz-1, --viz-muted, --viz-grid (tokens.css). The kit adds a
+   categorical palette --viz-2 to --viz-6 for multi-series charts, defined here so it follows the theme.
+
+   Choice (checked with Machado CVD simulations, deuteranopia / protanopia / tritanopia, and WCAG contrast on the panel):
+     light  --viz-1 blue (app) | 2 orange #e07b00 | 3 green #0a9a74 | 4 magenta #c2478c | 5 olive #7a6a00 | 6 violet #5b3fa6
+     dark   --viz-1 blue (app) | 2 orange #f09a2a | 3 green #2fc79a | 4 pink #e06aa8    | 5 lime #d6e06a  | 6 violet #a99bf0
+   Blue, orange and green differ in hue AND lightness, the usual safe trio; the magenta, olive and violet differ from them in
+   lightness as well. Smallest simulated distance between any two (CIE76 dE): light 14, dark 13 (deutan/protan), 15+ for
+   tritan. Every colour is 3:1 or more on its panel. Colour is never the only cue: charts take `patterns` (fills, dashes and
+   markers) and label series directly (legend, end labels, value labels, data table).
+
+   Defined on :root and on .jk-chart, so charts also work when a consumer scopes tokens to a subtree. */
+:root,
+.jk-chart {
+  --viz-2: #e07b00;
+  --viz-3: #0a9a74;
+  --viz-4: #c2478c;
+  --viz-5: #7a6a00;
+  --viz-6: #5b3fa6;
+}
+:root[data-theme='dark'],
+[data-theme='dark'] .jk-chart {
+  --viz-2: #f09a2a;
+  --viz-3: #2fc79a;
+  --viz-4: #e06aa8;
+  --viz-5: #d6e06a;
+  --viz-6: #a99bf0;
+}
+
+.jk-chart {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.jk-chart svg text {
+  font-family: inherit;
+}
+.jk-chart-plot {
+  position: relative;
+}
+/* The keyboard stop of a chart: sits on top of the plot, never takes the pointer. */
+.jk-chart-focus {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 8px;
+  outline: none;
+}
+.jk-chart-focus:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.jk-chart-tip {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  z-index: 10;
+  white-space: nowrap;
+  border-radius: 8px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  padding: 4px 8px;
+  font-size: 12px;
+  box-shadow: var(--sh);
+}
+.jk-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.jk-chart-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgb(var(--ink));
+  font: inherit;
+  cursor: pointer;
+}
+.jk-chart-legend button:hover {
+  background: var(--panel2);
+}
+.jk-chart-legend button:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+.jk-chart-legend button[aria-pressed='false'] {
+  color: var(--mute);
+}
+.jk-chart-legend button[aria-pressed='false'] [data-jk-part='swatch'] {
+  opacity: 0.35;
+}
+.jk-chart-legend [data-jk-part='value'] {
+  color: var(--mute);
+}
+@media (pointer: coarse) {
+  .jk-chart-legend button {
+    min-height: 44px;
+  }
+}
+
+/* The data table: always in the page for assistive tech, visible on request. */
+.jk-chart-table:not([data-visible='true']) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.jk-chart-table[data-visible='true'] {
+  margin-top: 10px;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.jk-chart-table[data-visible='true'] caption {
+  padding-bottom: 4px;
+  text-align: left;
+  color: var(--mute);
+}
+.jk-chart-table[data-visible='true'] th,
+.jk-chart-table[data-visible='true'] td {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--pline);
+  text-align: right;
+  font-weight: 400;
+}
+.jk-chart-table[data-visible='true'] th:first-child,
+.jk-chart-table[data-visible='true'] td:first-child {
+  text-align: left;
+}
+.jk-chart-table[data-visible='true'] thead th {
+  color: var(--mute);
+}
+.jk-chart-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--mute);
+  font-size: 13px;
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jk-chart-bar {
+    transition: opacity 120ms ease;
+  }
+}

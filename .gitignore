@@ -1,0 +1,16 @@
+node_modules/
+dist/
+storybook-static/
+playground-dist/
+test-results/
+playwright-report/
+.cache/
+*.tgz
+*.log
+.DS_Store
+consumers/*/node_modules/
+consumers/*/dist/
+consumers/*/src/subpaths.gen.js
+
+# stray screenshots from local checks
+/*.png

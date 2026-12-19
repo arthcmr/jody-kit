@@ -1,0 +1,206 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { createMemoryStore, type BoardRuntime, type Item, type MemoryBoardStore } from 'jody-kit/board';
+import { FullBoard, type FullBoardProps } from 'jody-kit/board/full';
+import { dataWidgets, cardWidgets } from 'jody-kit/widgets';
+import { FIXED_NOW } from 'jody-kit/fixtures';
+import { boardOf, center, drag, itemOf } from '../board/play';
+
+const meta: Meta = {
+  title: 'Board full/FullBoard',
+  parameters: { layout: 'fullscreen' },
+};
+export default meta;
+type Story = StoryObj;
+
+const sticky = (id: string, x: number, y: number, text: string, color = 'butter'): Item => ({
+  id,
+  type: 'sticky',
+  x,
+  y,
+  w: 200,
+  h: 160,
+  by: 'you',
+  data: { text, color, colorSet: true },
+});
+const doc = (id: string, x: number, y: number, title: string): Item => ({
+  id,
+  type: 'doc',
+  x,
+  y,
+  w: 300,
+  h: 300,
+  by: 'you',
+  data: { title, kind: 'markdown', text: `# ${title}\nA short draft for the next review.` },
+});
+const widget = (type: string, id: string, x: number, y: number, extra: Partial<Item> = {}): Item => {
+  const s = dataWidgets.find((d) => d.type === type)!.sample(id, FIXED_NOW);
+  return { id, type, x, y, w: s.w, h: s.h, by: 'jody', data: s.data, ...extra };
+};
+const slack = (id: string, extra: Partial<Item> = {}): Item => ({
+  id,
+  type: 'slack',
+  x: 0,
+  y: 0,
+  w: 380,
+  h: 420,
+  by: 'jody',
+  data: cardWidgets.find((d) => d.type === 'slack')!.sample(id, FIXED_NOW),
+  ...extra,
+});
+
+const items = (): Item[] => [
+  sticky('s1', 40, 40, 'Try the shorter onboarding on Monday'),
+  sticky('s2', 280, 40, 'Follow up on the venue quote', 'pink'),
+  widget('widget-kpi', 'kpi', 40, 260),
+  doc('doc-a', 300, 380, 'Roadmap'),
+  doc('doc-b', 640, 60, 'Survey'),
+  { id: 'line', type: 'edge', x: 0, y: 0, w: 0, h: 0, data: { from: 'doc-a', to: 'doc-b' } },
+  widget('widget-links', 'docked-links', 0, 0, { dock: { side: 'left', col: 0, row: 0, w: 340 } }),
+  slack('docked-slack', { dock: { side: 'right', col: 0, row: 0, w: 360 } }),
+];
+
+// the play tests read the runtime and the store of the story on screen
+let rt: BoardRuntime | null = null;
+let store: MemoryBoardStore | null = null;
+
+function Demo(props: Partial<FullBoardProps> & { make?: () => Item[] }) {
+  const { make = items, ...rest } = props;
+  store = createMemoryStore(make());
+  return (
+    <div style={{ position: 'relative', height: '100vh' }}>
+      <FullBoard
+        store={store}
+        now={() => FIXED_NOW}
+        timeZone="UTC"
+        defaultCamera={{ x: 380, y: 80, z: 0.8 }}
+        style={{ position: 'absolute', inset: 0 }}
+        aria-label="Full board"
+        onReady={(r) => (rt = r)}
+        {...rest}
+      />
+    </div>
+  );
+}
+
+const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
+
+/**
+ * The whole board from the kit: every widget, the handles, the right-click menu (the overlays ContextMenu), the
+ * selection bar (the sticky bar for stickies), lines and arrows, the mini map, zoom, and docked windows in the dock
+ * sidebars. Drag a card to the left or right edge to dock it; drag a docked window's header into the board to float it.
+ */
+export const Default: Story = {
+  render: () => <Demo dock={{ mode: 'sidebars' }} />,
+  play: async ({ canvasElement, step }) => {
+    const root = boardOf(canvasElement);
+    const body = within(document.body);
+    await waitFor(() => expect(root.querySelectorAll('[data-jk="docked"]').length).toBe(2));
+
+    await step('right-click menu: Duplicate runs', async () => {
+      const n = store!.getOrder().length;
+      const c = center(itemOf(root, 's2'));
+      itemOf(root, 's2').dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: c.x, clientY: c.y, button: 2 }),
+      );
+      const menu = await body.findByRole('menu');
+      await userEvent.click(within(menu).getByRole('menuitem', { name: /Duplicate/ }));
+      await waitFor(() => expect(store!.getOrder().length).toBe(n + 1));
+    });
+
+    await step('selection bar: change a sticky colour', async () => {
+      rt!.select(['s1']);
+      const bar = await waitFor(() => {
+        const b = canvasElement.querySelector('[data-jk="sticky-bar"]') as HTMLElement | null;
+        expect(b).not.toBeNull();
+        return b!;
+      });
+      await userEvent.click(within(bar).getByRole('button', { name: 'Colour' }));
+      const swatch = await waitFor(() => {
+        const b = [...bar.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === 'Green');
+        expect(b).toBeTruthy();
+        return b!;
+      });
+      await userEvent.click(swatch);
+      await waitFor(() => expect((store!.getItem('s1')!.data as { color: string }).color).not.toBe('butter'));
+    });
+
+    await step('the line follows a drag', async () => {
+      const line = () =>
+        [...root.querySelectorAll('[data-jk="edge-layer"] .jk-edge-line')].map((p) => p.getAttribute('d')).join('|');
+      const d0 = line();
+      await expect(d0).not.toBe('');
+      const b = itemOf(root, 'doc-b').getBoundingClientRect();
+      const from = { x: b.left + 40, y: b.top + 14 };
+      await drag(root, from, { x: from.x - 120, y: from.y + 40 });
+      await expect(store!.getItem('doc-b')!.dock).toBeUndefined();
+      await waitFor(() => expect(line()).not.toBe(d0));
+    });
+
+    await step('dock a card by dragging it to the left edge', async () => {
+      const r = root.getBoundingClientRect();
+      const kpi = itemOf(root, 'kpi');
+      const c = center(kpi.querySelector('[data-jk-part="header"]') ?? kpi);
+      await drag(root, c, { x: r.left + 8, y: r.top + r.height / 2 }, 'mouse', 16);
+      await waitFor(() => expect(store!.getItem('kpi')!.dock?.side).toBe('left'));
+      await waitFor(() => expect(root.querySelector('[data-jk="docked"][data-id="kpi"]')).not.toBeNull());
+    });
+
+    await step('float it back by dragging its header into the board', async () => {
+      const win = root.querySelector('[data-jk="docked"][data-id="kpi"]') as HTMLElement;
+      const head = win.querySelector('[data-jk-part="header"]') as HTMLElement;
+      const from = center(head);
+      const r = root.getBoundingClientRect();
+      const to = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      const fire = (type: string, p: { x: number; y: number }, target: Element) =>
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            clientX: p.x,
+            clientY: p.y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+            button: 0,
+            buttons: type === 'pointerup' ? 0 : 1,
+          }),
+        );
+      fire('pointerdown', { x: from.x - 60, y: from.y }, head);
+      for (let i = 1; i <= 8; i++) {
+        fire(
+          'pointermove',
+          { x: from.x - 60 + ((to.x - from.x + 60) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 },
+          window.document.body,
+        );
+        await frame();
+      }
+      fire('pointerup', to, window.document.body);
+      await waitFor(() => expect(store!.getItem('kpi')!.dock).toBeUndefined());
+      await waitFor(() => expect(itemOf(root, 'kpi')).not.toBeNull());
+    });
+  },
+};
+
+/** On a narrow board the dock sidebars become a button per side that opens a bottom sheet. */
+export const NarrowSheets: Story = {
+  parameters: { viewport: { defaultViewport: 'mobile1' } },
+  render: () => <Demo dock={{ mode: 'sheets' }} minimap={false} />,
+  play: async ({ canvasElement }) => {
+    const root = boardOf(canvasElement);
+    const open = await within(root).findByRole('button', { name: 'Left dock, 1 docked' });
+    await userEvent.click(open);
+    const sheet = await within(document.body).findByRole('dialog');
+    await waitFor(() => expect(sheet.querySelector('[data-jk="docked"][data-id="docked-links"]')).not.toBeNull());
+  },
+};
+
+/** Every piece can be switched off: here only the board, the handles and the menu. */
+export const Lean: Story = {
+  render: () => <Demo selectionBar={false} edges={false} minimap={false} zoom={false} dock={false} />,
+  play: async ({ canvasElement }) => {
+    const root = boardOf(canvasElement);
+    await expect(
+      root.querySelector('[data-jk="minimap"], [data-jk="zoom-controls"], [data-jk="dock-layer"]'),
+    ).toBeNull();
+  },
+};

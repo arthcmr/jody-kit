@@ -1,0 +1,60 @@
+/* PlayerCard (items/media/PlayerCard.tsx). Source: jody-app newtab/media/PlayerCard.jsx. The shell is always black. */
+.jk-player {
+  position: relative;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--pline);
+  background: #121212;
+  box-shadow: var(--sh);
+}
+.jk-player-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.9);
+}
+/* the Spotify mark: a green disc with three arcs */
+.jk-player-mark {
+  corner-shape: round;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 9999px;
+  background: #1db954;
+  color: #121212;
+}
+/* the YouTube chip (palette.youtube) */
+.jk-player-mark[data-kind='youtube'] {
+  border-radius: 4px;
+  background: #ff0033;
+  color: #fff;
+  font-size: 9px;
+}
+.jk-player-body {
+  position: relative;
+  min-height: 0;
+  flex: 1 1 0%;
+}
+.jk-player-body iframe,
+.jk-player-body [data-jk-part='frame'] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  border: 0;
+}
+.jk-player-note {
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.7);
+}

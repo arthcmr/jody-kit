@@ -1,0 +1,124 @@
+/* Chat (src/chat). Sources: jody-app newtab/chat/ChatPanel.jsx and styles.css (.jd-btn, .jd-mini). The panel, rows and
+   composer are Tailwind utilities in the components; this file holds what utilities cannot express. */
+
+/* Message actions: dimmed at rest, full on hover and keyboard focus (the app only had hover). */
+.jk-msg-actions {
+  opacity: 0.6;
+  transition: opacity 120ms;
+}
+.jk-msg:hover .jk-msg-actions,
+.jk-msg:focus-within .jk-msg-actions {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .jk-msg-actions {
+    opacity: 1;
+  }
+}
+
+/* SendRow buttons: jd-btn (38px, 10px radius) and jd-mini (30px, 8px radius). */
+.jk-chat-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  color: rgb(var(--ink));
+}
+.jk-chat-btn[data-pri] {
+  background: var(--inkp);
+  color: var(--panel);
+  border-color: var(--inkp);
+}
+.jk-chat-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: rgb(var(--ink));
+}
+.jk-chat-btn:hover,
+.jk-chat-mini:hover {
+  border-color: color-mix(in srgb, rgb(var(--ink)) 35%, var(--pline));
+}
+.jk-chat-btn:disabled,
+.jk-chat-mini:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+@media (pointer: coarse) {
+  .jk-chat-btn,
+  .jk-chat-mini {
+    min-height: 44px;
+  }
+}
+
+/* Typing indicator: three dots pulsing in turn. */
+@keyframes jk-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+.jk-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 1.65em;
+}
+.jk-typing > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mute);
+  animation: jk-typing 1.2s ease-in-out infinite;
+}
+.jk-typing > i:nth-of-type(2) {
+  animation-delay: 0.15s;
+}
+.jk-typing > i:nth-of-type(3) {
+  animation-delay: 0.3s;
+}
+
+/* Phone: the history drawer slides in from the left. */
+@keyframes jk-chat-drawer {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.jk-chat-drawer {
+  animation: jk-chat-drawer 220ms var(--ease-out, ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-typing > i {
+    animation: none;
+    opacity: 0.6;
+  }
+  .jk-chat-drawer {
+    animation: none;
+  }
+}
+:root[data-reduced-motion='true'] .jk-typing > i,
+:root[data-reduced-motion='true'] .jk-chat-drawer {
+  animation: none;
+}

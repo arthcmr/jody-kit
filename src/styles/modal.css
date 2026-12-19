@@ -1,0 +1,24 @@
+/* Modal and Confirm (overlays/Modal.tsx, Confirm.tsx). The panel uses the board's panel colors and the pop radius;
+   the rest is Tailwind in the component, matching the dialogs jody-app shows today. */
+.jk-modal {
+  background: var(--panel);
+  border: 1px solid var(--pline);
+  border-radius: var(--rad-pop, 16px);
+  box-shadow: var(--shadow-pop);
+  color: rgb(var(--ink));
+}
+.jk-modal > footer {
+  border-bottom-left-radius: var(--rad-pop, 16px);
+  border-bottom-right-radius: var(--rad-pop, 16px);
+}
+@media screen and (max-width: 639px) {
+  .jk-modal {
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: var(--rad-pop, 16px) var(--rad-pop, 16px) 0 0;
+  }
+  .jk-modal > footer {
+    border-radius: 0;
+  }
+}

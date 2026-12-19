@@ -1,0 +1,112 @@
+/* VoiceRecorder (widgets/cards/VoiceRecorder.tsx). Source: tasks/VoiceRec.jsx, where it is a modal; here it is the dialog
+   body, so the host decides whether it floats. Recording red is the app's #E5484D. */
+:root {
+  --jk-rec: #e5484d;
+}
+
+.jk-voice {
+  display: flex;
+  width: min(400px, calc(100% - 32px));
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  border-radius: 20px;
+  background: var(--panel);
+  padding: 24px;
+  text-align: center;
+  color: rgb(var(--ink));
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.25);
+}
+.jk-voice[data-inline='true'] {
+  width: 100%;
+  box-shadow: var(--sh);
+  border: 1px solid var(--pline);
+}
+.jk-voice-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.jk-voice-dot[data-live='true'] {
+  background: var(--jk-rec);
+  animation: jk-voice-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes jk-voice-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.jk-voice-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.jk-voice-meter {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  gap: 3px;
+}
+.jk-voice-meter > i {
+  display: block;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--acc);
+  transition: height 0.3s;
+}
+.jk-voice-time {
+  font-variant-numeric: tabular-nums;
+}
+.jk-voice-said {
+  margin: 0;
+  max-height: 120px;
+  min-height: 22px;
+  width: 100%;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 1.375;
+  color: rgb(var(--ink-2));
+}
+.jk-voice-said span {
+  color: var(--mute);
+}
+.jk-voice-actions {
+  display: flex;
+  gap: 8px;
+}
+.jk-voice-play {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--inkp);
+  color: var(--panel);
+  cursor: pointer;
+}
+.jk-voice-play:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jk-voice-bar {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--pline);
+}
+.jk-voice-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--acc);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-voice-dot[data-live='true'] {
+    animation: none;
+  }
+  .jk-voice-meter > i {
+    transition: none;
+  }
+}

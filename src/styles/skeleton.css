@@ -1,0 +1,61 @@
+/* Skeleton and StreamingCaret (primitives/Skeleton.tsx, StreamingCaret.tsx). From jody-app styles.css .skeleton and .caret. */
+@keyframes jk-shimmer {
+  0% {
+    background-position: -300px 0;
+  }
+  100% {
+    background-position: 300px 0;
+  }
+}
+.jk-skeleton {
+  display: block;
+  background: linear-gradient(90deg, rgb(var(--ink) / 0.05) 0%, rgb(var(--ink) / 0.1) 50%, rgb(var(--ink) / 0.05) 100%);
+  background-size: 600px 100%;
+  animation: jk-shimmer 1.2s linear infinite;
+}
+.jk-skeleton[data-shape='text'] {
+  height: 14px;
+  border-radius: 6px;
+}
+.jk-skeleton[data-shape='block'] {
+  height: 84px;
+  border-radius: 10px;
+}
+.jk-skeleton[data-shape='circle'] {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  corner-shape: round;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-skeleton {
+    animation: none;
+  }
+}
+html[data-reduced-motion='true'] .jk-skeleton {
+  animation: none;
+}
+
+@keyframes jk-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.jk-caret {
+  display: inline-block;
+  width: 7px;
+  height: 1rem;
+  margin-left: 2px;
+  vertical-align: middle;
+  border-radius: 2px;
+  background: var(--acc);
+  animation: jk-caret 1s step-end infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-caret {
+    animation: none;
+  }
+}
+html[data-reduced-motion='true'] .jk-caret {
+  animation: none;
+}

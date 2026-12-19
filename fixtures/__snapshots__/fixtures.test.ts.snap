@@ -1,0 +1,1493 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`determinism > briefItems(3) is stable 1`] = `
+[
+  {
+    "action": "Approve",
+    "from": "Stefan",
+    "id": "brief-1",
+    "kind": "doc",
+    "meta": "From Stefan · Design",
+    "source": "Design",
+    "title": "Contract renewal",
+    "url": "https://mail.example.org/doc/contract-renewal",
+  },
+  {
+    "action": "Open",
+    "from": "Odalys",
+    "id": "brief-2",
+    "kind": "doc",
+    "meta": "From Odalys · Finance",
+    "source": "Finance",
+    "title": "Partner call notes",
+    "url": "https://mail.example.org/doc/partner-call-notes",
+  },
+  {
+    "action": "Review",
+    "from": "Thandi",
+    "id": "brief-3",
+    "kind": "email",
+    "meta": "From Thandi · Design",
+    "source": "Design",
+    "title": "Support backlog",
+    "url": "https://mail.example.org/email/support-backlog",
+  },
+]
+`;
+
+exports[`determinism > calendarEvents(12) is stable 1`] = `
+[
+  {
+    "allDay": false,
+    "date": "2026-01-05",
+    "end": 1767645000000,
+    "id": "cal-1",
+    "start": 1767643200000,
+    "title": "Invoice batch",
+    "tone": "blue",
+  },
+  {
+    "allDay": true,
+    "date": "2026-01-07",
+    "end": 1767859200000,
+    "id": "cal-2",
+    "start": 1767772800000,
+    "title": "Release notes",
+    "tone": "rose",
+  },
+  {
+    "allDay": true,
+    "date": "2026-01-14",
+    "end": 1768464000000,
+    "id": "cal-3",
+    "start": 1768377600000,
+    "title": "Launch readiness",
+    "tone": "green",
+  },
+  {
+    "allDay": false,
+    "date": "2026-01-15",
+    "end": 1768526100000,
+    "id": "cal-4",
+    "start": 1768523400000,
+    "title": "Weekly metrics",
+    "tone": "rose",
+  },
+  {
+    "allDay": false,
+    "date": "2026-01-16",
+    "end": 1768590000000,
+    "id": "cal-5",
+    "start": 1768588200000,
+    "title": "Support triage",
+    "tone": "green",
+  },
+  {
+    "allDay": false,
+    "date": "2026-01-19",
+    "end": 1768856400000,
+    "id": "cal-6",
+    "start": 1768852800000,
+    "title": "Launch checklist",
+    "tone": "rose",
+  },
+  {
+    "allDay": false,
+    "date": "2026-01-19",
+    "end": 1768864500000,
+    "id": "cal-7",
+    "start": 1768861800000,
+    "title": "Roadmap sync",
+    "tone": "violet",
+  },
+  {
+    "allDay": true,
+    "date": "2026-01-20",
+    "end": 1768982400000,
+    "id": "cal-8",
+    "start": 1768896000000,
+    "title": "Security review",
+    "tone": "blue",
+  },
+  {
+    "allDay": false,
+    "date": "2026-01-20",
+    "end": 1768935600000,
+    "id": "cal-9",
+    "start": 1768932000000,
+    "title": "Quarterly goals",
+    "tone": "green",
+  },
+  {
+    "allDay": false,
+    "date": "2026-01-20",
+    "end": 1768943700000,
+    "id": "cal-10",
+    "start": 1768941000000,
+    "title": "Retro",
+    "tone": "green",
+  },
+  {
+    "allDay": true,
+    "date": "2026-01-23",
+    "end": 1769241600000,
+    "id": "cal-11",
+    "start": 1769155200000,
+    "title": "Hiring plan",
+    "tone": "rose",
+  },
+  {
+    "allDay": false,
+    "date": "2026-01-23",
+    "end": 1769208300000,
+    "id": "cal-12",
+    "start": 1769205600000,
+    "title": "Hiring debrief",
+    "tone": "amber",
+  },
+]
+`;
+
+exports[`determinism > changelog(3) is stable 1`] = `
+[
+  {
+    "date": "2026-01-10",
+    "id": "rel-1",
+    "notes": [
+      "Faded items stay readable",
+      "The timer remembers its last length",
+    ],
+    "tag": "improved",
+    "title": "Focus mode polish",
+    "version": "1.12.0",
+  },
+  {
+    "date": "2026-01-01",
+    "id": "rel-2",
+    "notes": [
+      "Colors now match in dark mode",
+    ],
+    "tag": "fixed",
+    "title": "Sticky note colors",
+    "version": "1.11.3",
+  },
+  {
+    "date": "2025-12-26",
+    "id": "rel-3",
+    "notes": [
+      "Press question mark to see every shortcut",
+    ],
+    "tag": "new",
+    "title": "Keyboard shortcuts panel",
+    "version": "1.10.0",
+  },
+]
+`;
+
+exports[`determinism > chatMessages(4) is stable 1`] = `
+[
+  {
+    "at": 1768498380000,
+    "id": "msg-1",
+    "role": "user",
+    "text": "Can you make a table of next week's deadlines?",
+  },
+  {
+    "at": 1768498500000,
+    "id": "msg-2",
+    "role": "assistant",
+    "text": "Here is what I found:
+
+| Item | Owner | Due |
+| --- | --- | --- |
+| Pricing proposal | Maya | Mon |
+| Launch email | Tomas | Wed |
+| Security review | Noor | Fri |
+
+The launch email depends on the pricing decision.",
+  },
+  {
+    "at": 1768498620000,
+    "id": "msg-3",
+    "role": "user",
+    "text": "What changed since yesterday?",
+  },
+  {
+    "at": 1768498740000,
+    "id": "msg-4",
+    "role": "assistant",
+    "text": "Since yesterday:
+
+- Three new emails, one marked important
+- The **Design critique** moved to 2:00 PM
+- Two tasks were completed by the team
+
+Nothing needs action right away.",
+  },
+]
+`;
+
+exports[`determinism > chatThreads(3) is stable 1`] = `
+[
+  {
+    "id": "thread-1",
+    "pinned": true,
+    "preview": "Here is a short list based on your calendar and open items:",
+    "title": "Interview prep",
+    "updated": 1768498500000,
+  },
+  {
+    "id": "thread-2",
+    "pinned": false,
+    "preview": "Here is a short list based on your calendar and open items:",
+    "title": "Pricing page copy",
+    "updated": 1768455300000,
+  },
+  {
+    "id": "thread-3",
+    "pinned": false,
+    "preview": "Here is a draft:",
+    "title": "Draft reply to vendor",
+    "updated": 1768386900000,
+  },
+]
+`;
+
+exports[`determinism > checklist(4) is stable 1`] = `
+[
+  {
+    "done": false,
+    "id": "chk-1",
+    "label": "Prepare slides for Monday review",
+  },
+  {
+    "done": true,
+    "id": "chk-2",
+    "label": "Check the analytics export",
+  },
+  {
+    "done": false,
+    "id": "chk-3",
+    "label": "Reply to the partnership inquiry",
+  },
+  {
+    "done": true,
+    "id": "chk-4",
+    "label": "Pay the freelancer invoice",
+  },
+]
+`;
+
+exports[`determinism > commands(8) is stable 1`] = `
+[
+  {
+    "group": "View",
+    "id": "cmd-1",
+    "keywords": [
+      "show",
+      "minimap",
+    ],
+    "label": "Show minimap",
+    "shortcut": "M",
+  },
+  {
+    "group": "Go to",
+    "id": "cmd-2",
+    "keywords": [
+      "open",
+      "inbox",
+    ],
+    "label": "Open inbox",
+    "shortcut": "G I",
+  },
+  {
+    "group": "Create",
+    "id": "cmd-3",
+    "keywords": [
+      "add",
+      "a",
+      "link",
+    ],
+    "label": "Add a link",
+    "shortcut": "L",
+  },
+  {
+    "group": "Go to",
+    "id": "cmd-4",
+    "keywords": [
+      "go",
+      "to",
+      "planning",
+    ],
+    "label": "Go to planning",
+    "shortcut": "G P",
+  },
+  {
+    "group": "Create",
+    "id": "cmd-5",
+    "keywords": [
+      "new",
+      "sticky",
+      "note",
+    ],
+    "label": "New sticky note",
+    "shortcut": "N",
+  },
+  {
+    "group": "Assistant",
+    "id": "cmd-6",
+    "keywords": [
+      "plan",
+      "my",
+      "week",
+    ],
+    "label": "Plan my week",
+    "shortcut": "",
+  },
+  {
+    "group": "Assistant",
+    "id": "cmd-7",
+    "keywords": [
+      "ask",
+      "jody",
+    ],
+    "label": "Ask Jody",
+    "shortcut": "Cmd K",
+  },
+  {
+    "group": "View",
+    "id": "cmd-8",
+    "keywords": [
+      "zoom",
+      "to",
+      "fit",
+    ],
+    "label": "Zoom to fit",
+    "shortcut": "Shift 1",
+  },
+]
+`;
+
+exports[`determinism > companyNames(4) is stable 1`] = `
+[
+  "Orchard Row",
+  "Vantablue",
+  "Halcyon Press",
+  "Birchwood Mutual",
+]
+`;
+
+exports[`determinism > connectorItems(gdocs, 3) is stable 1`] = `
+[
+  {
+    "at": 1768065360000,
+    "id": "gdocs-1",
+    "important": false,
+    "key": "",
+    "meta": "Edited by Yara",
+    "source": "gdocs",
+    "state": "Doc",
+    "title": "Q1 planning notes",
+    "url": "https://docs.example.org/d/q1-planning-notes",
+    "who": "Yara Sandoval",
+  },
+  {
+    "at": 1768018080000,
+    "id": "gdocs-2",
+    "important": false,
+    "key": "",
+    "meta": "Edited by Leila",
+    "source": "gdocs",
+    "state": "Doc",
+    "title": "Retro: December release",
+    "url": "https://docs.example.org/d/retro-december-release",
+    "who": "Leila Ferreira",
+  },
+  {
+    "at": 1768384140000,
+    "id": "gdocs-3",
+    "important": false,
+    "key": "",
+    "meta": "Edited by Hana",
+    "source": "gdocs",
+    "state": "Doc",
+    "title": "Vendor comparison",
+    "url": "https://docs.example.org/d/vendor-comparison",
+    "who": "Hana Abara",
+  },
+]
+`;
+
+exports[`determinism > connectorItems(github, 3) is stable 1`] = `
+[
+  {
+    "at": 1768476240000,
+    "id": "github-1",
+    "important": true,
+    "key": "orchard/web#244",
+    "meta": "Review requested · Thandi",
+    "source": "github",
+    "state": "Review requested",
+    "title": "Add retry to the nightly sync",
+    "url": "https://code.example.org/orchard/web/pull/244",
+    "who": "Thandi Adeyemi",
+  },
+  {
+    "at": 1768452000000,
+    "id": "github-2",
+    "important": false,
+    "key": "orchard/web#333",
+    "meta": "Open · Hana",
+    "source": "github",
+    "state": "Open",
+    "title": "Cache the member list for five minutes",
+    "url": "https://code.example.org/orchard/web/pull/333",
+    "who": "Hana Abara",
+  },
+  {
+    "at": 1768099080000,
+    "id": "github-3",
+    "important": false,
+    "key": "orchard/web#850",
+    "meta": "Approved · Chiara",
+    "source": "github",
+    "state": "Approved",
+    "title": "Fix off-by-one in the calendar grid",
+    "url": "https://code.example.org/orchard/web/pull/850",
+    "who": "Chiara Lindqvist",
+  },
+]
+`;
+
+exports[`determinism > connectorItems(gsheets, 3) is stable 1`] = `
+[
+  {
+    "at": 1768067460000,
+    "id": "gsheets-1",
+    "important": false,
+    "key": "",
+    "meta": "Edited by Leila",
+    "source": "gsheets",
+    "state": "Sheet",
+    "title": "Survey responses",
+    "url": "https://docs.example.org/s/survey-responses",
+    "who": "Leila Ferreira",
+  },
+  {
+    "at": 1768205820000,
+    "id": "gsheets-2",
+    "important": false,
+    "key": "",
+    "meta": "Edited by Lucia",
+    "source": "gsheets",
+    "state": "Sheet",
+    "title": "Budget 2026",
+    "url": "https://docs.example.org/s/budget-2026",
+    "who": "Lucia Lazarus",
+  },
+  {
+    "at": 1768100400000,
+    "id": "gsheets-3",
+    "important": false,
+    "key": "",
+    "meta": "Edited by Aiko",
+    "source": "gsheets",
+    "state": "Sheet",
+    "title": "Inventory count",
+    "url": "https://docs.example.org/s/inventory-count",
+    "who": "Aiko Paik",
+  },
+]
+`;
+
+exports[`determinism > connectorItems(linear, 3) is stable 1`] = `
+[
+  {
+    "at": 1768308780000,
+    "id": "linear-1",
+    "important": false,
+    "key": "PLT-715",
+    "meta": "Todo · P4",
+    "source": "linear",
+    "state": "Todo",
+    "title": "Remove unused feature flag",
+    "url": "https://tracker.example.org/issue/PLT-715",
+    "who": "Lucia Lazarus",
+  },
+  {
+    "at": 1768108440000,
+    "id": "linear-2",
+    "important": false,
+    "key": "PLT-842",
+    "meta": "Todo · P1",
+    "source": "linear",
+    "state": "Todo",
+    "title": "Fix focus order in the settings dialog",
+    "url": "https://tracker.example.org/issue/PLT-842",
+    "who": "Nia Mbeki",
+  },
+  {
+    "at": 1768401300000,
+    "id": "linear-3",
+    "important": false,
+    "key": "PLT-171",
+    "meta": "In progress · P2",
+    "source": "linear",
+    "state": "In progress",
+    "title": "Document the webhook payloads",
+    "url": "https://tracker.example.org/issue/PLT-171",
+    "who": "Pavel Okoye",
+  },
+]
+`;
+
+exports[`determinism > connectorItems(notion, 3) is stable 1`] = `
+[
+  {
+    "at": 1768372680000,
+    "id": "notion-1",
+    "important": false,
+    "key": "",
+    "meta": "Edited by Ravi",
+    "source": "notion",
+    "state": "Page",
+    "title": "Engineering playbook",
+    "url": "https://notes.example.org/engineering-playbook",
+    "who": "Ravi Zielinski",
+  },
+  {
+    "at": 1768266840000,
+    "id": "notion-2",
+    "important": false,
+    "key": "",
+    "meta": "Edited by Stefan",
+    "source": "notion",
+    "state": "Page",
+    "title": "Decision log",
+    "url": "https://notes.example.org/decision-log",
+    "who": "Stefan Eriksen",
+  },
+  {
+    "at": 1768436040000,
+    "id": "notion-3",
+    "important": false,
+    "key": "",
+    "meta": "Edited by Leila",
+    "source": "notion",
+    "state": "Page",
+    "title": "Team handbook",
+    "url": "https://notes.example.org/team-handbook",
+    "who": "Leila Ferreira",
+  },
+]
+`;
+
+exports[`determinism > connectorItems(teams, 3) is stable 1`] = `
+[
+  {
+    "at": 1768308780000,
+    "id": "teams-1",
+    "important": true,
+    "key": "",
+    "meta": "Lucia Lazarus · Mention",
+    "source": "teams",
+    "state": "Mention",
+    "title": "the dashboard numbers look right now, thanks for the quick fix",
+    "url": "https://chat.example.org/thread/715",
+    "who": "Lucia Lazarus",
+  },
+  {
+    "at": 1768230420000,
+    "id": "teams-2",
+    "important": false,
+    "key": "",
+    "meta": "Ada Bellamy · Chat",
+    "source": "teams",
+    "state": "Chat",
+    "title": "reminder that timesheets close tomorrow noon",
+    "url": "https://chat.example.org/thread/703",
+    "who": "Ada Bellamy",
+  },
+  {
+    "at": 1768404780000,
+    "id": "teams-3",
+    "important": true,
+    "key": "",
+    "meta": "Dmitri Szabo · Mention",
+    "source": "teams",
+    "state": "Mention",
+    "title": "I will be offline after 3 but reachable on my phone for anything urgent",
+    "url": "https://chat.example.org/thread/276",
+    "who": "Dmitri Szabo",
+  },
+]
+`;
+
+exports[`determinism > donutSlices(4) is stable 1`] = `
+[
+  {
+    "id": "slice-1",
+    "label": "Direct",
+    "value": 9,
+  },
+  {
+    "id": "slice-2",
+    "label": "Referral",
+    "value": 31,
+  },
+  {
+    "id": "slice-3",
+    "label": "Search",
+    "value": 8,
+  },
+  {
+    "id": "slice-4",
+    "label": "Email",
+    "value": 36,
+  },
+]
+`;
+
+exports[`determinism > files(4) is stable 1`] = `
+[
+  {
+    "id": "file-1",
+    "kind": "doc",
+    "name": "Q1 planning notes.docx",
+    "size": 3890176,
+    "sizeLabel": "3.7 MB",
+    "updated": 1768388940000,
+    "url": "https://files.example.org/q1-planning-notes",
+  },
+  {
+    "id": "file-2",
+    "kind": "sheet",
+    "name": "Pipeline tracker.xlsx",
+    "size": 4795392,
+    "sizeLabel": "4.6 MB",
+    "updated": 1768422960000,
+    "url": "https://files.example.org/pipeline-tracker",
+  },
+  {
+    "id": "file-3",
+    "kind": "folder",
+    "name": "Offsite photos",
+    "size": 0,
+    "sizeLabel": "27 items",
+    "updated": 1767467940000,
+    "url": "https://files.example.org/offsite-photos",
+  },
+  {
+    "id": "file-4",
+    "kind": "doc",
+    "name": "Pilot interview notes.docx",
+    "size": 4505600,
+    "sizeLabel": "4.3 MB",
+    "updated": 1768311240000,
+    "url": "https://files.example.org/pilot-interview-notes",
+  },
+]
+`;
+
+exports[`determinism > inbox(3) is stable 1`] = `
+[
+  {
+    "at": 1768497780000,
+    "from": "Cyrus Montague",
+    "fromEmail": "cyrus.montague@example.com",
+    "id": "thread-1",
+    "initials": "CM",
+    "snippet": "Following up on my note from last week about the schedule.",
+    "subject": "Intro: two people you should meet",
+    "unread": true,
+    "url": "https://mail.example.org/thread/1",
+  },
+  {
+    "at": 1768489680000,
+    "from": "Kofi Chowdhury",
+    "fromEmail": "kofi.chowdhury@example.com",
+    "id": "thread-2",
+    "initials": "KC",
+    "snippet": "No rush, but could you take a look when you have a minute?",
+    "subject": "Re: Contract renewal terms",
+    "unread": false,
+    "url": "https://mail.example.org/thread/2",
+  },
+  {
+    "at": 1768487520000,
+    "from": "Pavel Okoye",
+    "fromEmail": "pavel.okoye@example.com",
+    "id": "thread-3",
+    "initials": "PO",
+    "snippet": "Wanted to flag that the renewal date is coming up and the price has moved.",
+    "subject": "Welcome to the pilot",
+    "unread": true,
+    "url": "https://mail.example.org/thread/3",
+  },
+]
+`;
+
+exports[`determinism > kanbanCards(5) is stable 1`] = `
+[
+  "Translate landing page",
+  "Set up weekly report",
+  "Audit old redirects",
+  "Record product walkthrough",
+  "Fix mobile nav bug",
+]
+`;
+
+exports[`determinism > kpis(4) is stable 1`] = `
+[
+  {
+    "delta": "-4.7%",
+    "display": "36h",
+    "id": "kpi-1",
+    "label": "Avg. turnaround",
+    "spark": [
+      28.8,
+      32.56,
+      30.35,
+      33.32,
+      31.21,
+      31.74,
+      31.83,
+      31.58,
+      35.88,
+      33.34,
+      37.15,
+      37.51,
+    ],
+    "unit": "hours",
+    "value": 36,
+  },
+  {
+    "delta": "+5.6%",
+    "display": "19",
+    "id": "kpi-2",
+    "label": "Active clients",
+    "spark": [
+      15.2,
+      17.06,
+      15.56,
+      14.65,
+      16.5,
+      17.01,
+      17.63,
+      17.34,
+      15.82,
+      14.86,
+      14.67,
+      16.65,
+    ],
+    "unit": "count",
+    "value": 19,
+  },
+  {
+    "delta": "+1.5%",
+    "display": "66%",
+    "id": "kpi-3",
+    "label": "Response rate",
+    "spark": [
+      52.8,
+      52.61,
+      53.93,
+      61.3,
+      57.67,
+      52.29,
+      54.39,
+      53.41,
+      54.57,
+      57.06,
+      55.72,
+      53.31,
+    ],
+    "unit": "percent",
+    "value": 66,
+  },
+  {
+    "delta": "+1.2%",
+    "display": "8",
+    "id": "kpi-4",
+    "label": "Open proposals",
+    "spark": [
+      6.4,
+      7,
+      6.65,
+      7.17,
+      6.81,
+      6.48,
+      6.3,
+      6.26,
+      7.08,
+      7.38,
+      7.24,
+      7.02,
+    ],
+    "unit": "count",
+    "value": 8,
+  },
+]
+`;
+
+exports[`determinism > links(3) is stable 1`] = `
+[
+  {
+    "desc": "Short routines that keep a small team aligned without extra meetings.",
+    "iconTone": "jody",
+    "site": "field-notes.example.org",
+    "title": "A practical guide to weekly planning",
+    "url": "https://field-notes.example.org/planning/a-practical-guide-to-weekly-planning",
+  },
+  {
+    "desc": "Patterns from ten small software companies.",
+    "iconTone": "blue",
+    "site": "workbench.example.net",
+    "title": "Pricing pages that explain themselves",
+    "url": "https://workbench.example.net/pricing/pricing-pages-that-explain-themselves",
+  },
+  {
+    "desc": "Keep them short, concrete and honest.",
+    "iconTone": "green",
+    "site": "quarterly.example.org",
+    "title": "Release notes that people read",
+    "url": "https://quarterly.example.org/writing/release-notes-that-people-read",
+  },
+]
+`;
+
+exports[`determinism > listItems(3) is stable 1`] = `
+[
+  {
+    "id": "li-1",
+    "meta": "Waiting on Jonas · 6d",
+    "title": "Vendor comparison",
+    "url": "https://docs.example.org/vendor-comparison",
+  },
+  {
+    "id": "li-2",
+    "meta": "Waiting on Jonas · 5d",
+    "title": "Research summary: pilot users",
+    "url": "https://docs.example.org/research-summary-pilot-users",
+  },
+  {
+    "id": "li-3",
+    "meta": "Waiting on Jonas · 2d",
+    "title": "Brand voice guide",
+    "url": "https://docs.example.org/brand-voice-guide",
+  },
+]
+`;
+
+exports[`determinism > meetings(4) is stable 1`] = `
+[
+  {
+    "attendees": [
+      "Kofi Chowdhury",
+      "Bashir Wojcik",
+      "Noor Oyelaran",
+      "Joaquin Larsen",
+    ],
+    "docs": [
+      "Pricing proposal v3",
+    ],
+    "end": 1768496400000,
+    "id": "mtg-1",
+    "join": "https://meet.example.org/customer-call-onboarding",
+    "kind": "call",
+    "label": "8:30 AM",
+    "start": 1768494600000,
+    "title": "Customer call: onboarding",
+  },
+  {
+    "attendees": [
+      "Thandi Adeyemi",
+      "Nia Mbeki",
+      "Kofi Chowdhury",
+      "Dmitri Szabo",
+    ],
+    "docs": [
+      "Hiring scorecard",
+    ],
+    "end": 1768500900000,
+    "id": "mtg-2",
+    "join": "https://meet.example.org/roadmap-sync",
+    "kind": "meeting",
+    "label": "9:45 AM",
+    "start": 1768499100000,
+    "title": "Roadmap sync",
+  },
+  {
+    "attendees": [
+      "Nia Mbeki",
+      "Odalys Lemaire",
+      "Pavel Okoye",
+      "Joaquin Larsen",
+    ],
+    "docs": [
+      "Onboarding checklist",
+    ],
+    "end": 1768506300000,
+    "id": "mtg-3",
+    "join": null,
+    "kind": "focus",
+    "label": "11:00 AM",
+    "start": 1768503600000,
+    "title": "Launch readiness",
+  },
+  {
+    "attendees": [
+      "Pavel Okoye",
+      "Aiko Paik",
+      "Nia Mbeki",
+      "Odalys Lemaire",
+    ],
+    "docs": [],
+    "end": 1768510800000,
+    "id": "mtg-4",
+    "join": "https://meet.example.org/vendor-demo",
+    "kind": "meeting",
+    "label": "12:30 PM",
+    "start": 1768509000000,
+    "title": "Vendor demo",
+  },
+]
+`;
+
+exports[`determinism > notes(2) is stable 1`] = `
+[
+  {
+    "id": "note-1",
+    "text": "Next week looks lighter than this one. Two reviews move out, one planning session stays, and there is room for a focused block on the pricing proposal. If anything slips, the proposal is the first thing to protect.",
+    "title": "Roadmap review",
+  },
+  {
+    "id": "note-2",
+    "text": "The customer interviews surfaced a clear pattern: people trust the summary but still open the source before acting on it. That suggests the summary should link straight to the original message, and that we should stop trying to replace the source.",
+    "title": "Release notes",
+  },
+]
+`;
+
+exports[`determinism > onboardingRoles(6) is stable 1`] = `
+[
+  {
+    "desc": "Running the whole thing and wearing every hat",
+    "id": "founder-or-owner",
+    "label": "Founder or owner",
+  },
+  {
+    "desc": "Making interfaces, brands and visual systems",
+    "id": "designer",
+    "label": "Designer",
+  },
+  {
+    "desc": "Building and shipping software",
+    "id": "engineer",
+    "label": "Engineer",
+  },
+  {
+    "desc": "Keeping projects, people and money on track",
+    "id": "operations",
+    "label": "Operations",
+  },
+  {
+    "desc": "Working with customers every day",
+    "id": "sales-or-success",
+    "label": "Sales or success",
+  },
+  {
+    "desc": "Reading, thinking and putting it into words",
+    "id": "researcher-or-writer",
+    "label": "Researcher or writer",
+  },
+]
+`;
+
+exports[`determinism > orgMembers(5) is stable 1`] = `
+[
+  {
+    "avatarTone": "rose",
+    "email": "jonas.whitcombe@example.com",
+    "id": "person-jonas-whitcombe",
+    "initials": "JW",
+    "joined": "2025-12-12",
+    "name": "Jonas Whitcombe",
+    "role": "owner",
+    "status": "active",
+    "title": "Product designer",
+  },
+  {
+    "avatarTone": "blue",
+    "email": "dmitri.szabo@example.com",
+    "id": "person-dmitri-szabo",
+    "initials": "DS",
+    "joined": "2025-09-21",
+    "name": "Dmitri Szabo",
+    "role": "admin",
+    "status": "active",
+    "title": "Legal counsel",
+  },
+  {
+    "avatarTone": "violet",
+    "email": "nia.mbeki@example.com",
+    "id": "person-nia-mbeki",
+    "initials": "NM",
+    "joined": "2025-10-21",
+    "name": "Nia Mbeki",
+    "role": "admin",
+    "status": "active",
+    "title": "Customer success lead",
+  },
+  {
+    "avatarTone": "green",
+    "email": "joaquin.larsen@example.com",
+    "id": "person-joaquin-larsen",
+    "initials": "JL",
+    "joined": "2025-12-05",
+    "name": "Joaquin Larsen",
+    "role": "member",
+    "status": "active",
+    "title": "Account executive",
+  },
+  {
+    "avatarTone": "violet",
+    "email": "ravi.zielinski@example.com",
+    "id": "person-ravi-zielinski",
+    "initials": "RZ",
+    "joined": "2025-08-22",
+    "name": "Ravi Zielinski",
+    "role": "member",
+    "status": "invited",
+    "title": "Finance lead",
+  },
+]
+`;
+
+exports[`determinism > people(3) is stable 1`] = `
+[
+  {
+    "avatarTone": "slate",
+    "email": "elias.brennan@example.com",
+    "firstName": "Elias",
+    "id": "person-elias-brennan",
+    "initials": "EB",
+    "lastName": "Brennan",
+    "name": "Elias Brennan",
+    "role": "Customer success lead",
+    "team": "Marketing",
+  },
+  {
+    "avatarTone": "blue",
+    "email": "freya.soto@example.com",
+    "firstName": "Freya",
+    "id": "person-freya-soto",
+    "initials": "FS",
+    "lastName": "Soto",
+    "name": "Freya Soto",
+    "role": "Legal counsel",
+    "team": "Marketing",
+  },
+  {
+    "avatarTone": "jody",
+    "email": "nia.bianchi@example.com",
+    "firstName": "Nia",
+    "id": "person-nia-bianchi",
+    "initials": "NB",
+    "lastName": "Bianchi",
+    "name": "Nia Bianchi",
+    "role": "Customer success lead",
+    "team": "Sales",
+  },
+]
+`;
+
+exports[`determinism > person() is stable 1`] = `
+{
+  "avatarTone": "green",
+  "email": "thandi.lindqvist@example.com",
+  "firstName": "Thandi",
+  "id": "person-thandi-lindqvist",
+  "initials": "TL",
+  "lastName": "Lindqvist",
+  "name": "Thandi Lindqvist",
+  "role": "Account executive",
+  "team": "Engineering",
+}
+`;
+
+exports[`determinism > planSteps(5) is stable 1`] = `
+[
+  {
+    "detail": "I moved the review to the afternoon so everyone has time to read the summary first.",
+    "id": "step-1",
+    "label": "Gather the latest numbers",
+    "state": "done",
+  },
+  {
+    "detail": "The latest numbers look steady, with a small dip on Tuesday that lines up with the outage.",
+    "id": "step-2",
+    "label": "Draft the summary",
+    "state": "active",
+  },
+  {
+    "detail": "We agreed to keep the scope small and ship the simple version before the end of the month.",
+    "id": "step-3",
+    "label": "Check the figures against the ledger",
+    "state": "todo",
+  },
+  {
+    "detail": "The draft is ready for a first read, and I flagged two places where the numbers still need a second source.",
+    "id": "step-4",
+    "label": "Share with the team for comments",
+    "state": "todo",
+  },
+  {
+    "detail": "We should decide this week whether the pilot continues or gets folded into the main plan.",
+    "id": "step-5",
+    "label": "Fold in feedback",
+    "state": "todo",
+  },
+]
+`;
+
+exports[`determinism > progressItems(3) is stable 1`] = `
+[
+  {
+    "id": "prog-1",
+    "label": "Close five pilot customers",
+    "pct": 27,
+    "target": 30,
+    "value": 8,
+  },
+  {
+    "id": "prog-2",
+    "label": "Finish the pricing study",
+    "pct": 80,
+    "target": 30,
+    "value": 24,
+  },
+  {
+    "id": "prog-3",
+    "label": "Hire a second designer",
+    "pct": 3,
+    "target": 40,
+    "value": 1,
+  },
+]
+`;
+
+exports[`determinism > series(2, 10) is stable 1`] = `
+[
+  {
+    "dates": [
+      "2026-01-06",
+      "2026-01-07",
+      "2026-01-08",
+      "2026-01-09",
+      "2026-01-10",
+      "2026-01-11",
+      "2026-01-12",
+      "2026-01-13",
+      "2026-01-14",
+      "2026-01-15",
+    ],
+    "id": "series-1",
+    "label": "Revenue",
+    "labels": [
+      "Jan 6",
+      "Jan 7",
+      "Jan 8",
+      "Jan 9",
+      "Jan 10",
+      "Jan 11",
+      "Jan 12",
+      "Jan 13",
+      "Jan 14",
+      "Jan 15",
+    ],
+    "values": [
+      169,
+      188,
+      214,
+      229,
+      212,
+      204,
+      189,
+      214,
+      242,
+      245,
+    ],
+  },
+  {
+    "dates": [
+      "2026-01-06",
+      "2026-01-07",
+      "2026-01-08",
+      "2026-01-09",
+      "2026-01-10",
+      "2026-01-11",
+      "2026-01-12",
+      "2026-01-13",
+      "2026-01-14",
+      "2026-01-15",
+    ],
+    "id": "series-2",
+    "label": "Signups",
+    "labels": [
+      "Jan 6",
+      "Jan 7",
+      "Jan 8",
+      "Jan 9",
+      "Jan 10",
+      "Jan 11",
+      "Jan 12",
+      "Jan 13",
+      "Jan 14",
+      "Jan 15",
+    ],
+    "values": [
+      141,
+      146,
+      170,
+      189,
+      214,
+      208,
+      198,
+      206,
+      217,
+      200,
+    ],
+  },
+]
+`;
+
+exports[`determinism > slackMessages(4) is stable 1`] = `
+[
+  {
+    "at": 1768498620000,
+    "author": "Elias Tanaka",
+    "channel": "#customer-notes",
+    "id": "slack-1",
+    "important": false,
+    "initials": "ET",
+    "replies": 0,
+    "text": "the dashboard numbers look right now, thanks for the quick fix",
+    "unread": true,
+  },
+  {
+    "at": 1768493160000,
+    "author": "Elias Tanaka",
+    "channel": "#launch",
+    "id": "slack-2",
+    "important": true,
+    "initials": "ET",
+    "replies": 1,
+    "text": "I will be offline after 3 but reachable on my phone for anything urgent",
+    "unread": false,
+  },
+  {
+    "at": 1768488360000,
+    "author": "Kofi Chowdhury",
+    "channel": "#finance-ops",
+    "id": "slack-3",
+    "important": true,
+    "initials": "KC",
+    "replies": 2,
+    "text": "quick poll, lunch spot for the team day",
+    "unread": true,
+  },
+  {
+    "at": 1768483740000,
+    "author": "Thandi Adeyemi",
+    "channel": "#random",
+    "id": "slack-4",
+    "important": true,
+    "initials": "TA",
+    "replies": 8,
+    "text": "can we get a second pair of eyes on the contract language",
+    "unread": false,
+  },
+]
+`;
+
+exports[`determinism > stickyTexts(4) is stable 1`] = `
+[
+  "Follow up on the venue quote",
+  "Renew passport",
+  "Questions for the vendor call",
+  "Idea: weekly digest instead of daily",
+]
+`;
+
+exports[`determinism > tableData(5, 6) is stable 1`] = `
+{
+  "columns": [
+    {
+      "id": "item",
+      "kind": "text",
+      "name": "Item",
+      "w": 200,
+    },
+    {
+      "id": "units",
+      "kind": "number",
+      "name": "Units",
+      "w": 100,
+    },
+    {
+      "id": "price",
+      "kind": "currency",
+      "name": "Unit price",
+      "w": 120,
+    },
+    {
+      "id": "total",
+      "kind": "currency",
+      "name": "Total",
+      "w": 120,
+    },
+    {
+      "id": "due",
+      "kind": "date",
+      "name": "Due",
+      "w": 130,
+    },
+    {
+      "id": "margin",
+      "kind": "percent",
+      "name": "Margin",
+      "w": 100,
+    },
+  ],
+  "rows": [
+    {
+      "cells": {
+        "due": "2026-01-15",
+        "item": "Data export",
+        "margin": "23%",
+        "price": "108.42",
+        "total": "=B1*C1",
+        "units": "17",
+      },
+      "id": "row-1",
+    },
+    {
+      "cells": {
+        "due": "2026-02-13",
+        "item": "Team license",
+        "margin": "9%",
+        "price": "474.02",
+        "total": "=B2*C2",
+        "units": "37",
+      },
+      "id": "row-2",
+    },
+    {
+      "cells": {
+        "due": "2026-02-25",
+        "item": "Design audit",
+        "margin": "37%",
+        "price": "398.94",
+        "total": "=B3*C3",
+        "units": "26",
+      },
+      "id": "row-3",
+    },
+    {
+      "cells": {
+        "due": "2026-02-28",
+        "item": "Brand sprint",
+        "margin": "18%",
+        "price": "874.91",
+        "total": "=B4*C4",
+        "units": "9",
+      },
+      "id": "row-4",
+    },
+    {
+      "cells": {
+        "due": "2026-02-10",
+        "item": "Workshop seat",
+        "margin": "46%",
+        "price": "132.95",
+        "total": "=B5*C5",
+        "units": "18",
+      },
+      "id": "row-5",
+    },
+  ],
+  "title": "Orders",
+}
+`;
+
+exports[`determinism > timeline(5) is stable 1`] = `
+[
+  {
+    "end": 1768494600000,
+    "id": "tl-1",
+    "kind": "deadline",
+    "label": "8:00 AM",
+    "start": 1768492800000,
+    "title": "Send proposal",
+  },
+  {
+    "end": 1768500900000,
+    "id": "tl-2",
+    "kind": "deadline",
+    "label": "9:30 AM",
+    "start": 1768498200000,
+    "title": "Send proposal",
+  },
+  {
+    "end": 1768507200000,
+    "id": "tl-3",
+    "kind": "break",
+    "label": "11:00 AM",
+    "start": 1768503600000,
+    "title": "Lunch",
+  },
+  {
+    "end": 1768510800000,
+    "id": "tl-4",
+    "kind": "meeting",
+    "label": "12:30 PM",
+    "start": 1768509000000,
+    "title": "Weekly metrics",
+  },
+  {
+    "end": 1768518000000,
+    "id": "tl-5",
+    "kind": "meeting",
+    "label": "1:30 PM",
+    "start": 1768512600000,
+    "title": "Design critique",
+  },
+]
+`;
+
+exports[`determinism > updates(3) is stable 1`] = `
+[
+  {
+    "at": 1768412460000,
+    "body": "Faded items stay readable. The timer remembers its last length.",
+    "id": "upd-1",
+    "read": false,
+    "title": "Focus mode polish",
+  },
+  {
+    "at": 1768153260000,
+    "body": "Press question mark to see every shortcut.",
+    "id": "upd-2",
+    "read": true,
+    "title": "Keyboard shortcuts panel",
+  },
+  {
+    "at": 1767894060000,
+    "body": "Pasted links show a title and a short description.",
+    "id": "upd-3",
+    "read": true,
+    "title": "Link previews",
+  },
+]
+`;

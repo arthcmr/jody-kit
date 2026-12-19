@@ -1,0 +1,107 @@
+/* MediaCard, AudioBody, ModelView chrome, file tile (items/media/MediaCard.tsx, media/model/ModelView.tsx).
+   Source: jody-app newtab/media/MediaCard.jsx. Layout utilities stay in the components; this file holds what needs
+   state, the connector port and hex colors. */
+
+/* the connector on the right edge (MediaCard.jsx:181-192): a fifth of the way down, hidden until hover or selected */
+.jk-media-port {
+  corner-shape: round;
+  position: absolute;
+  right: -9px;
+  top: max(20px, 20%);
+  z-index: 60;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  place-items: center;
+  border-radius: 9999px;
+  border: 2px solid var(--jd-blue, #65adff);
+  background: var(--panel);
+  cursor: crosshair;
+  outline: 8px solid transparent; /* wide grab area */
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.jk-media-port > i {
+  corner-shape: round;
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--jd-blue, #65adff);
+}
+[data-jk='media-card'][data-selected] .jk-media-port,
+[data-jk='media-card']:hover .jk-media-port,
+[data-jk='board-item']:hover .jk-media-port,
+.jk-media-port:focus-visible {
+  opacity: 1;
+}
+
+/* waveform bars (AudioBody): played part in the accent, the rest a quiet tint of the text color */
+.jk-wave-bar {
+  corner-shape: round;
+  display: block;
+  flex: 1 1 0%;
+  border-radius: 9999px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.jk-wave-bar[data-played] {
+  background: var(--acc);
+}
+
+/* file tile: the icon takes the kind's tint (--jk-tint, set inline from tokens fileTints) */
+.jk-file-tile {
+  display: grid;
+  height: 100%;
+  width: 100%;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--panel2);
+  color: var(--mute);
+}
+.jk-file-tile[data-tinted] {
+  color: var(--jk-tint);
+  background: color-mix(in srgb, var(--jk-tint) 10%, var(--panel2));
+}
+
+/* 3D model backdrop (ModelView.jsx:132) and the hint chip */
+.jk-model {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 40%, var(--panel) 0%, var(--panel2) 75%);
+}
+.jk-model canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+}
+.jk-model-hint {
+  pointer-events: none;
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--mute);
+}
+
+/* the mini button on a recording card (jd-mini) */
+.jk-media-mini {
+  flex-shrink: 0;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--pline);
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(var(--ink-2));
+}
+.jk-media-mini:hover {
+  background: var(--panel2);
+}

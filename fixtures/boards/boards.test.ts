@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { fromLegacyBoard } from 'jody-kit/board/compat';
+import { masterBoard, registeredTypes, MASTER_REGION_IDS } from './master';
+import {
+  denseBoard,
+  dockingBoard,
+  dropInBoard,
+  emptyBoard,
+  legacyRecords,
+  linkingBoard,
+  notesBoard,
+} from './scenarios';
+
+describe('master board', () => {
+  const board = masterBoard();
+
+  it('has every registered item and widget type at least once', () => {
+    const present = new Set(board.items.map((i) => i.type));
+    const missing = registeredTypes().filter((t) => !present.has(t));
+    expect(missing).toEqual([]);
+  });
+
+  it('is deterministic', () => {
+    expect(JSON.stringify(masterBoard())).toBe(JSON.stringify(board));
+  });
+
+  it('has unique ids and every relation points at an item on the board', () => {
+    const ids = board.items.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const have = new Set(ids);
+    for (const it of board.items) {
+      if (it.parent) expect(have.has(it.parent.id), `${it.id} parent`).toBe(true);
+      if (it.tab) expect(have.has(it.tab.host), `${it.id} tab host`).toBe(true);
+      const d = it.data as { from?: string; to?: string };
+      if (it.type === 'edge') expect(have.has(d.from!) && have.has(d.to!), `${it.id} ends`).toBe(true);
+    }
+  });
+
+  it('has the labelled regions, and three or four docked items', () => {
+    expect(board.regions.map((r) => r.id)).toEqual([...MASTER_REGION_IDS]);
+    for (const r of board.regions) expect(board.items.find((i) => i.id === r.id)?.type).toBe('area');
+    const docked = board.items.filter((i) => i.dock);
+    expect(docked.length).toBeGreaterThanOrEqual(3);
+    expect(docked.length).toBeLessThanOrEqual(4);
+    expect(new Set(docked.map((i) => i.dock!.side))).toEqual(new Set(['left', 'right']));
+  });
+
+  it('shows the states it promises', () => {
+    const its = board.items;
+    expect(its.some((i) => i.type === 'sticky' && its.some((k) => k.parent?.id === i.id && k.type === 'sticky'))).toBe(
+      true,
+    );
+    expect(its.some((i) => i.type === 'frame' && its.filter((k) => k.parent?.id === i.id).length >= 3)).toBe(true);
+    for (const view of ['gallery', 'summary', 'compact'])
+      expect(
+        its.some(
+          (i) =>
+            i.type === 'linkset' &&
+            (i.data as { view?: string }).view === view &&
+            its.some((k) => k.parent?.id === i.id),
+        ),
+      ).toBe(true);
+    expect(its.some((i) => i.fold)).toBe(true);
+    expect(its.some((i) => i.locked)).toBe(true);
+    expect(its.some((i) => i.rot)).toBe(true);
+    expect(its.filter((i) => i.glue?.g === 'g-kpis')).toHaveLength(3);
+    expect(its.filter((i) => i.tab?.host === 'w-tabs-a').length).toBeGreaterThanOrEqual(2);
+    expect(its.some((i) => i.born !== 0)).toBe(false);
+  });
+
+  it('keeps synthetic data only (no real-looking hosts)', () => {
+    const json = JSON.stringify(board);
+    const hosts = [...json.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]!.toLowerCase());
+    expect(hosts.filter((h) => !/(^|\.)example\.(org|com|net)$/.test(h))).toEqual([]);
+  });
+});
+
+describe('scenario boards', () => {
+  const all = [emptyBoard, notesBoard, dropInBoard, linkingBoard, dockingBoard, denseBoard];
+
+  it('are deterministic, with unique ids and only registered types', () => {
+    const types = new Set(registeredTypes());
+    for (const make of all) {
+      const b = make();
+      expect(JSON.stringify(make()), b.id).toBe(JSON.stringify(b));
+      const ids = b.items.map((i) => i.id);
+      expect(new Set(ids).size, b.id).toBe(ids.length);
+      expect(
+        b.items.filter((i) => !types.has(i.type)).map((i) => i.type),
+        b.id,
+      ).toEqual([]);
+    }
+  });
+
+  it('dense has about 300 items', () => {
+    const n = denseBoard().items.length;
+    expect(n).toBeGreaterThanOrEqual(300);
+    expect(n).toBeLessThan(320);
+  });
+
+  it('the legacy board decodes through the compat codec', () => {
+    const items = fromLegacyBoard(legacyRecords());
+    const by = Object.fromEntries(items.map((i) => [i.id, i]));
+    expect(by['lg-k1']!.parent).toMatchObject({ id: 'lg-frame', slot: 0 });
+    expect(by['lg-k2']!.parent).toMatchObject({ id: 'lg-frame', slot: 1 });
+    expect(by['lg-s2']!.parent).toEqual({ id: 'lg-s1', order: 0 });
+    expect(by['lg-l1']!.parent).toEqual({ id: 'lg-ls', order: 1 });
+    expect(by['lg-n1']!.glue).toMatchObject({ g: 'lg-g', ax: 'row' });
+  });
+});
+
+import {
+  errorsBoard,
+  focusBoard,
+  heavyBoard,
+  mediaWebBoard,
+  planningBoard,
+  tablesChartsBoard,
+  templatesBoard,
+  workingBoard,
+} from './screens';
+
+describe('screen scenario boards', () => {
+  const makers = {
+    workingBoard,
+    planningBoard,
+    focusBoard,
+    templatesBoard,
+    tablesChartsBoard,
+    mediaWebBoard,
+    errorsBoard,
+    heavyBoard,
+  };
+  for (const [name, make] of Object.entries(makers)) {
+    describe(name, () => {
+      const board = make();
+      it('is deterministic and has unique ids', () => {
+        expect(JSON.stringify(make())).toBe(JSON.stringify(board));
+        const ids = board.items.map((i) => i.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(ids.length).toBeGreaterThan(0);
+      });
+      it('has no born stamps, and every parent and glue relation resolves', () => {
+        expect(board.items.some((i) => i.born !== 0)).toBe(false);
+        const have = new Set(board.items.map((i) => i.id));
+        for (const it of board.items) if (it.parent) expect(have.has(it.parent.id), `${it.id} parent`).toBe(true);
+      });
+      it('uses synthetic hosts only', () => {
+        const hosts = [...JSON.stringify(board).matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]!.toLowerCase());
+        expect(hosts.filter((h) => !/(^|\.)example\.(org|com|net)$/.test(h))).toEqual([]);
+      });
+    });
+  }
+  it('the heavy board has 500 or more items, the templates board one frame per template', () => {
+    expect(heavyBoard().items.length).toBeGreaterThanOrEqual(500);
+    expect(templatesBoard().items.length).toBeGreaterThanOrEqual(8);
+  });
+  it('calendars show the fixed clock month', () => {
+    for (const b of [workingBoard(), planningBoard(), templatesBoard()])
+      for (const it of b.items)
+        if (it.type === 'calendar') expect((it.data as { month: string }).month).toBe('2026-01');
+  });
+});

@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "allowJs": false,
+    "allowImportingTsExtensions": false,
+    "types": ["vite/client", "node", "@testing-library/jest-dom"],
+    "paths": {
+      "jody-kit/board": ["./src/board/react/index.ts"],
+      "jody-kit/fixtures": ["./fixtures/index.ts"],
+      "jody-kit/*": ["./src/*/index.ts"]
+    }
+  },
+  "include": [
+    "src",
+    "stories",
+    "fixtures",
+    "playground",
+    "e2e",
+    ".storybook",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "vitest.setup.ts",
+    "playwright.config.ts"
+  ]
+}

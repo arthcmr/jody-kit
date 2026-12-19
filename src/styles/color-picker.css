@@ -1,0 +1,192 @@
+/* ColorSwatches, ColorGrid, CustomColor (forms/ColorSwatches.tsx, ColorPicker.tsx). Source: overlays/ColorPicker.jsx
+   (28px swatches, 10px gaps, ring-2 accent with a 2px offset, hover scale 1.1; the custom panel is a dark 236px card). */
+.jk-swatches {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(var(--jk-cols, 6), max-content);
+}
+.jk-swatches[data-flow='wrap'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.jk-swatch {
+  --jk-swatch-size: 28px;
+  --jk-swatch-offset: var(--panel);
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--jk-swatch-size);
+  height: var(--jk-swatch-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--jk-swatch-bg);
+  box-shadow: inset 0 0 0 1px var(--jk-swatch-edge, color-mix(in srgb, rgb(var(--ink)) 14%, transparent));
+  cursor: pointer;
+  transition: transform 120ms;
+}
+.jk-swatch[data-size='sm'] {
+  --jk-swatch-size: 24px;
+}
+.jk-swatch[data-size='lg'] {
+  --jk-swatch-size: 36px;
+}
+.jk-swatch[data-shape='rounded'] {
+  border-radius: 8px;
+  corner-shape: squircle;
+}
+.jk-swatch:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+.jk-swatch[aria-checked='true'],
+.jk-swatch[aria-selected='true'],
+.jk-swatch[data-on='true'] {
+  box-shadow:
+    inset 0 0 0 1px var(--jk-swatch-edge, color-mix(in srgb, rgb(var(--ink)) 14%, transparent)),
+    0 0 0 2px var(--jk-swatch-offset),
+    0 0 0 4px var(--acc);
+}
+.jk-swatch:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+}
+.jk-swatch:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.jk-swatch-check {
+  color: var(--jk-swatch-ink, #fff);
+}
+.jk-swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+}
+.jk-colorgrid {
+  position: relative;
+}
+.jk-colorgrid-inline {
+  margin-top: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-swatch {
+    transition: none;
+  }
+  .jk-swatch:hover:not(:disabled) {
+    transform: none;
+  }
+}
+html[data-reduced-motion='true'] .jk-swatch {
+  transition: none;
+}
+html[data-reduced-motion='true'] .jk-swatch:hover:not(:disabled) {
+  transform: none;
+}
+
+.jk-cc {
+  width: 236px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #1e1e1e;
+  color: #fff;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.35);
+}
+.jk-cc-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px 0;
+}
+.jk-cc-tool {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.85);
+  cursor: pointer;
+}
+.jk-cc-tool:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.jk-cc-tool:focus-visible,
+.jk-cc-hue:focus-visible,
+.jk-cc-sq:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.jk-cc-preview {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+.jk-cc-hex {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  background: rgb(255 255 255 / 0.05);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  outline: none;
+}
+.jk-cc-hex:focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 35%, transparent);
+}
+.jk-cc-hex[aria-invalid='true'] {
+  border-color: #ff6b6b;
+}
+.jk-cc-hue {
+  position: relative;
+  height: 16px;
+  margin: 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: none;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.jk-cc-sq {
+  position: relative;
+  height: 180px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.jk-cc-hue-thumb {
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+.jk-cc-sq-thumb {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+.jk-cc-sq[data-hue] {
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--jk-hue));
+}

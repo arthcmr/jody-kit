@@ -1,0 +1,5 @@
+/* Tailwind entry for the prebuilt dist/styles.css (consumers without Tailwind). Not registered by the preset.
+   The preset adds kitBase, the jk-* component files in this folder and base/*.css. Tokens ship separately (tokens.css). */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

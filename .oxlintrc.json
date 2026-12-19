@@ -1,0 +1,48 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "jsx-a11y", "import"],
+  "rules": {
+    "no-eval": "error",
+    "no-new-func": "error",
+    "react/no-danger": "error",
+    "react/jsx-key": "error",
+    "react-hooks/rules-of-hooks": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          { "name": "fetch", "message": "No network in the kit: data arrives through props (docs/02 section 6)." },
+          { "name": "XMLHttpRequest", "message": "No network in the kit." },
+          { "name": "WebSocket", "message": "No network in the kit." },
+          { "name": "EventSource", "message": "No network in the kit." },
+          { "name": "chrome", "message": "No extension APIs in the kit: use callback props." },
+          { "name": "browser", "message": "No extension APIs in the kit: use callback props." },
+          { "name": "indexedDB", "message": "No IndexedDB in the kit: the app implements the store interface." },
+          { "name": "BroadcastChannel", "message": "No BroadcastChannel in the kit." },
+          { "name": "localStorage", "message": "Use the storage adapter prop (src/internal/storage.ts)." },
+          { "name": "sessionStorage", "message": "Use the storage adapter prop (src/internal/storage.ts)." }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react-router", "message": "The kit has no router: take onNavigate, href or renderLink." },
+              { "name": "react-router-dom", "message": "The kit has no router." },
+              { "name": "wouter", "message": "The kit has no router." },
+              { "name": "@tanstack/react-router", "message": "The kit has no router." },
+              { "name": "@tanstack/router", "message": "The kit has no router." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": { "no-restricted-globals": "off" }
+    }
+  ],
+  "ignorePatterns": ["dist", "storybook-static", "playground-dist", "node_modules", "consumers", ".cache"]
+}

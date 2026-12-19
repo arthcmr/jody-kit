@@ -1,0 +1,37 @@
+@import 'jody-kit/tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+html,
+body {
+  background: var(--canvas);
+  font-family: var(--font-sans);
+  color: rgb(var(--ink));
+}
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] ::before,
+html[data-reduced-motion='true'] ::after {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+/* master board: the mini map sits right of the left dock sidebar and above the tool dock row */
+.pg-minimap {
+  left: var(--pg-map-left, 16px) !important;
+  bottom: 72px !important;
+}
+/* on a phone the tool bar fills the bottom edge; the mini map would sit under it */
+@media (max-width: 600px) {
+  .pg-minimap {
+    display: none !important;
+  }
+}

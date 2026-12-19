@@ -1,0 +1,23 @@
+/* Section (items/containers/Section.tsx; jody-app items/Area.jsx) and its selection bar (SectionBar.tsx;
+   overlays/OnDemand.jsx). The box and chips are styled inline (they follow --cam-z); these are the swatch looks. */
+.jk-swatch-fill {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+button > .jk-swatch-fill {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.jk-swatch-ring {
+  background: rgb(var(--paper));
+  box-shadow: inset 0 0 0 4px var(--jk-swatch, #b3b3b3);
+}
+.jk-swatch-ring-sm {
+  box-shadow: inset 0 0 0 3px var(--jk-swatch, #b3b3b3);
+}
+.jk-swatch-dot {
+  border-color: #fff;
+}
+/* The chips never take the board's text selection while dragged. */
+.jk-section-chips {
+  user-select: none;
+  -webkit-user-select: none;
+}

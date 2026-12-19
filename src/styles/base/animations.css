@@ -1,0 +1,64 @@
+/* anim-* classes: one-shot entrance and exit animations and a few loops. jody-app newtab/styles.css "motion".
+   Entrances use `both` so the first frame is the from-state. Reduced motion is handled in global.css (durations drop to 1 ms,
+   loops stop), so animationend still fires. */
+.anim-pop {
+  animation: jk-pop-in 420ms var(--ease-pop) both;
+}
+.anim-sticker {
+  animation: jk-sticker-in 520ms var(--ease-sticker) both;
+}
+.anim-fade-up {
+  animation: jk-fade-up 260ms var(--ease-out) both;
+}
+.anim-fade-down {
+  animation: jk-fade-down 320ms var(--ease-out) both;
+}
+.anim-slide-in {
+  animation: jk-slide-in 220ms var(--ease-out) both;
+}
+.anim-row-in {
+  animation: jk-row-in 520ms var(--ease-out) both;
+  overflow: hidden;
+}
+.anim-grow-x {
+  transform-origin: left center;
+  animation: jk-grow-x 900ms var(--ease-out) both;
+}
+.anim-poof {
+  animation: jk-poof 240ms ease-out forwards;
+}
+.anim-fade-out {
+  animation: jk-fade-out 280ms ease-out forwards;
+}
+/* anim-fade-in: new in the kit (jody-app had no plain fade; fade-up is the closest). Opacity only, 160 ms. */
+.anim-fade-in {
+  animation: jk-fade-in var(--dur) ease-out both;
+}
+/* pulse-jody, pulse-warn, mic-live: loops */
+.anim-pulse {
+  animation: jk-pulse-ring 1.8s ease-out infinite;
+}
+.anim-pulse-warn {
+  animation: jk-pulse-ring-warn 1.8s ease-out infinite;
+}
+.anim-mic-live {
+  animation: jk-mic-live 1.4s ease-out infinite;
+}
+/* jd-shake */
+.anim-shake {
+  animation: jk-shake 0.22s ease-in-out 2;
+}
+/* jd-dockin */
+.anim-dockin {
+  animation: jk-dockin 0.26s var(--ease-settle);
+  transform-origin: center;
+}
+/* q-attn .q-glyph: an open question sticker breathes */
+.jk-q-attn .jk-q-glyph {
+  animation: jk-q-color 1.8s ease-in-out infinite;
+}
+/* wave and eq bars: set the delay per bar inline */
+.anim-wave {
+  transform-origin: center;
+  animation: jk-wave 1s ease-in-out infinite;
+}

@@ -1,0 +1,138 @@
+/* Task cards (widgets/cards: NoteCard, ResultCard, LinkCard, ImageCard, VoiceCard, PageThumbCard).
+   Source: tasks/Cards.jsx. `box` is: w-full rounded-[20px] border pline bg panel px-[18px] py-4 text-ink shadow-[var(--sh)]. */
+.jk-task {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 20px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  padding: 16px 18px;
+  color: rgb(var(--ink));
+  box-shadow: var(--sh);
+}
+.jk-task[data-pad='image'] {
+  padding: 8px;
+}
+.jk-task[data-layout='col'] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.jk-task[data-layout='row'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.jk-task[data-state='skeleton'] {
+  min-height: 0;
+}
+
+/* Secondary controls show on hover of the card (or of the board item around it) or on keyboard focus. */
+.jk-task-hover {
+  opacity: 0;
+  transition: opacity 150ms;
+}
+.jk-task:hover .jk-task-hover,
+[data-jk='board-item']:hover .jk-task-hover,
+.jk-task-hover:focus-within,
+.jk-task-hover:focus-visible {
+  opacity: 1;
+}
+
+/* Note: six lines, the whole text on hover. */
+.jk-note-text {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.625;
+}
+.jk-task:hover .jk-note-text,
+[data-jk='board-item']:hover .jk-note-text {
+  -webkit-line-clamp: unset;
+  display: block;
+}
+
+/* The pill link: a 40px radius pill with a blue URL badge. */
+.jk-task-pill {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 12px;
+  border-radius: 40px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  padding: 12px 22px 12px 12px;
+  box-shadow: var(--sh);
+}
+.jk-task-badge {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 50px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--acc);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+/* Waveform bars (VoiceCard, VoiceRecorder). */
+.jk-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.jk-wave > i {
+  display: block;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--acc);
+}
+
+/* Jody's question bubble. */
+.jk-task-bubble {
+  align-self: flex-start;
+  border-radius: 18px 18px 18px 5px;
+  background: var(--jk-bubble, #0b6fdb);
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #fff;
+}
+
+/* Page thumbnail. */
+.jk-thumb {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid var(--pline);
+  background: var(--panel);
+  color: rgb(var(--ink));
+  box-shadow: var(--sh);
+}
+.jk-thumb-pic {
+  position: relative;
+  margin: 0 8px 8px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--panel2);
+}
+.jk-thumb-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 24px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--mute);
+}

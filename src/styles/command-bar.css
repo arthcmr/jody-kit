@@ -1,0 +1,40 @@
+/* CommandBar (shortcuts/CommandBar.tsx). Layout is Tailwind in the component; this holds the panel surface, the
+   active row and the key hints. */
+@keyframes jk-cmd-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+}
+.jk-cmdk {
+  background: var(--panel);
+  border: 1px solid var(--pline);
+  border-radius: var(--rad-pop, 16px);
+  box-shadow: var(--shadow-pop);
+  color: rgb(var(--ink));
+  animation: jk-cmd-in 140ms ease-out;
+}
+.jk-cmdk-item[aria-selected='true'] {
+  background: var(--panel2);
+}
+.jk-cmdk-group {
+  color: var(--mute);
+}
+.jk-keys .kbd {
+  text-transform: none;
+}
+@media screen and (max-width: 639px) {
+  .jk-cmdk {
+    border: 0;
+    border-radius: 0;
+    animation: jk-ov-in-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-cmdk {
+    animation: none;
+  }
+}
+:root[data-reduced-motion='true'] .jk-cmdk {
+  animation: none;
+}

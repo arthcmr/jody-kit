@@ -1,0 +1,128 @@
+/* IconButton and CloseButton (primitives/IconButton.tsx, CloseButton.tsx). Source: .jd-ib in jody-app newtab/styles.css.
+   Round and squircle shapes, sizes 28 / 32 / 40 / 44, variants ghost / outline / solid. */
+.jk-ib {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgb(var(--ink));
+  cursor: pointer;
+  transition:
+    background-color 120ms,
+    border-color 120ms,
+    color 120ms;
+}
+.jk-ib[data-shape='round'] {
+  border-radius: 50%;
+  corner-shape: round;
+}
+.jk-ib[data-shape='squircle'] {
+  corner-shape: squircle;
+}
+.jk-ib[data-size='28'] {
+  width: 28px;
+  height: 28px;
+}
+.jk-ib[data-size='32'] {
+  width: 32px;
+  height: 32px;
+}
+.jk-ib[data-size='40'] {
+  width: 40px;
+  height: 40px;
+}
+.jk-ib[data-size='44'] {
+  width: 44px;
+  height: 44px;
+}
+.jk-ib[data-shape='squircle'][data-size='28'] {
+  border-radius: 8px;
+}
+.jk-ib[data-shape='squircle'][data-size='32'] {
+  border-radius: 9px;
+}
+.jk-ib[data-shape='squircle'][data-size='40'] {
+  border-radius: 12px;
+}
+.jk-ib[data-shape='squircle'][data-size='44'] {
+  border-radius: 14px;
+}
+
+.jk-ib[data-variant='ghost'] {
+  color: var(--mute);
+}
+.jk-ib[data-variant='ghost']:hover {
+  background: rgb(var(--paper-3));
+  color: rgb(var(--ink));
+}
+.jk-ib[data-variant='outline'] {
+  background: var(--panel);
+  border-color: var(--pline);
+  box-shadow: var(--sh);
+}
+.jk-ib[data-variant='outline']:hover {
+  border-color: color-mix(in srgb, rgb(var(--ink)) 35%, var(--pline));
+}
+.jk-ib[data-variant='solid'],
+.jk-ib[data-on='true'] {
+  background: var(--inkp);
+  color: var(--panel);
+  border-color: var(--inkp);
+}
+.jk-ib[data-variant='solid']:hover {
+  filter: brightness(1.15);
+}
+.jk-ib:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.jk-ib > svg {
+  flex: none;
+}
+/* The count bubble hangs off the top right corner. */
+.jk-ib > .jk-count[data-floating='true'] {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+}
+
+.jk-btn-group {
+  display: inline-flex;
+}
+.jk-btn-group[data-orientation='vertical'] {
+  flex-direction: column;
+}
+.jk-btn-group[data-attached='true'] > * + * {
+  margin-inline-start: -1px;
+}
+.jk-btn-group[data-attached='true'][data-orientation='vertical'] > * + * {
+  margin-inline-start: 0;
+  margin-top: -1px;
+}
+.jk-btn-group[data-attached='true'] > :not(:first-child):not(:last-child) {
+  border-radius: 0;
+}
+.jk-btn-group[data-attached='true']:not([data-orientation='vertical']) > :first-child:not(:last-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.jk-btn-group[data-attached='true']:not([data-orientation='vertical']) > :last-child:not(:first-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.jk-btn-group[data-attached='true'][data-orientation='vertical'] > :first-child:not(:last-child) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.jk-btn-group[data-attached='true'][data-orientation='vertical'] > :last-child:not(:first-child) {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.jk-btn-group[data-attached='true'] > :hover,
+.jk-btn-group[data-attached='true'] > :focus-visible {
+  z-index: 1;
+}

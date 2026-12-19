@@ -55,3 +55,5 @@ export type { Bezier, TimedEase } from './motion';
 
 export { TYPE_SCALE, FONT_FAMILIES, roleOf, scaledSize } from './typeScale';
 export type { TextRole, TextStyle, TextStyleName, TextScales } from './typeScale';
+
+export { BUILD_VERSION } from './version';

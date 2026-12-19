@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
 /**
@@ -37,6 +38,13 @@ export const ENTRIES: Record<string, string> = {
 };
 
 const root = import.meta.dirname;
+const gitCommit = (() => {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+})();
 // Output names mirror the source path (board -> board/react/index.js), so dist matches src one to one.
 const input = Object.fromEntries(
   Object.values(ENTRIES).map((file) => [file.replace(/^src\//, '').replace(/\.ts$/, ''), resolve(root, file)]),
@@ -47,6 +55,7 @@ const EXTERNAL = /^(react|react-dom|react\/jsx-runtime|react\/jsx-dev-runtime|lu
 // Library build: ESM only, one output file per source module (tree-shakable), peers external. CSS is built separately.
 export default defineConfig({
   plugins: [react({ jsxRuntime: 'automatic' })],
+  define: { __JODY_KIT_COMMIT__: JSON.stringify(gitCommit) },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

@@ -38,11 +38,16 @@ ${B}[data-jk-far] [data-jk='board-item'] :is(a,button,[role=button],input,textar
 ${B}[data-jk-cursor='force'],${B}[data-jk-cursor='force'] *{cursor:var(--jk-cursor)!important}
 `;
 
-/** Layout and motion of the overlay's own layers (engine #jc-ov, .hl, #jc-harcs). */
+/**
+ * Layout and motion of the overlay's own layers (engine #jc-ov, .hl, #jc-harcs). The SVG sits over the cards and under
+ * the bars, sidebars and panels (--z-handles, D-107); on a docked window's own handles it rises just over the sidebars
+ * (--z-handles-dock, `data-raised`), and otherwise the overlay clips it round every docked window (D-103).
+ */
 export const LAYER_CSS = `
 [data-jk='handles'],[data-jk='handles-under']{position:absolute;inset:0;pointer-events:none;overflow:visible;--cam-z:1}
 [data-jk='handles-under']{z-index:var(--z-below,0)}
-.jk-handles-svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:var(--jk-layer-handles,var(--z-engine,5600))}
+.jk-handles-svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:var(--z-handles,54)}
+.jk-handles-svg[data-raised]{z-index:var(--z-handles-dock,59)}
 .jk-handles-hl{opacity:0;transform:scale(.4);transform-box:fill-box;transform-origin:center;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .12s}
 .jk-handles-hl.jk-on{opacity:1;transform:none}
 .jk-handles-corners{opacity:0;transition:none}

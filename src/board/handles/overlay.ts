@@ -15,6 +15,7 @@ import {
   NO_ROOM,
   bezierAt,
   cornerArc,
+  handleTarget,
   cornerOn,
   figCorner,
   figLook,
@@ -44,7 +45,8 @@ import {
 import { createCursorCache } from './core/cursor';
 import { pickCursor, type CursorInput } from './core/cursorPick';
 import { htmlEl, reconcile, setAttr, setStyle, svgEl, type ElSpec } from './dom';
-import { LINK_D, LINK_OFF_D, LOCK_D } from './icons';
+import { LINK_D, LINK_OFF_D, LOCK_OPEN_D } from './icons';
+import { dockBelow, dockSideZone, zoomAtLeast, type DockHitWindow } from '../core/hit/hitTest';
 import { CURSOR_KINDS, HANDLES_CSS, type CursorKind } from './css';
 import type { GlyphSpec } from './core/cursor';
 
@@ -93,13 +95,51 @@ const isCorner = (z: string | null | undefined): z is Corner => z === 'nw' || z 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const f2 = (v: number) => +v.toFixed(2);
 
-/** Whether `zone` is one the item's resize capability allows. */
-function zoneAllowed(runtime: BoardRuntime, it: Item, zone: Side | Corner): boolean {
+/**
+ * Whether `zone` is one the item's capabilities allow at camera scale `zoom`: its resize sides, not an edge listed in
+ * `caps.resize.noEdges` (D-96; that edge's corners still resize, D-122), and not below `caps.handles.minZoom` (D-100).
+ * A docked window offers only its side towards the board (D-97). The same rules as the hit test (core/hit).
+ */
+export function zoneAllowed(runtime: BoardRuntime, it: Item, zone: Side | Corner, zoom = 1): boolean {
+  if (it.dock) return zone === dockSideZone(it.dock.side);
   const caps = runtime.capsOf(it);
   if (!caps.resize) return false;
+  if (!zoomAtLeast(zoom, caps.handles?.minZoom)) return false;
+  if (zone.length === 1 && caps.resize.noEdges?.includes(zone as Side)) return false;
   const sides = caps.resize.sides ?? 'all';
   if (sides === 'all') return true;
   return zone.split('').every((s) => (sides as string[]).includes(s));
+}
+
+/** The accent colour a board root resolves (`--acc`, set per theme and `data-accent`), or null without a DOM. */
+export function accentOf(el: Element | null): string | null {
+  const win = el?.ownerDocument?.defaultView;
+  if (!el || !win?.getComputedStyle) return null;
+  const v = win.getComputedStyle(el).getPropertyValue('--acc').trim();
+  return v && !v.startsWith('var(') ? v : null;
+}
+
+/**
+ * The handles layer's clip (D-103): the whole layer minus one rounded rectangle per docked window (radius
+ * min(24, w / 2, h / 2)), for `clip-path: path(evenodd, ...)`. Empty when there is nothing to cut out.
+ */
+export function dockClipPath(
+  rects: ReadonlyArray<{ l: number; t: number; r: number; b: number }>,
+  w: number,
+  h: number,
+) {
+  const holes = rects.filter((r) => r.r - r.l > 0 && r.b - r.t > 0);
+  if (!holes.length) return '';
+  let d = `M-20000 -20000H${Math.round(w) + 20000}V${Math.round(h) + 20000}H-20000Z`;
+  for (const g of holes) {
+    const x = Math.round(g.l);
+    const y = Math.round(g.t);
+    const W = Math.round(g.r - g.l);
+    const H = Math.round(g.b - g.t);
+    const k = Math.min(24, W / 2, H / 2);
+    d += ` M${x + k} ${y}H${x + W - k}A${k} ${k} 0 0 1 ${x + W} ${y + k}V${y + H - k}A${k} ${k} 0 0 1 ${x + W - k} ${y + H}H${x + k}A${k} ${k} 0 0 1 ${x} ${y + H - k}V${y + k}A${k} ${k} 0 0 1 ${x + k} ${y}Z`;
+  }
+  return d;
 }
 
 /** The glyph behind each page cursor variable (engine BASE; text follows the look's text glyph). */
@@ -206,7 +246,12 @@ export function createOverlay(
   let lastGrey: { id: string; g: string | null } | null = null;
   const QUIET = { id: null as string | null, g: null as string | null, prev: null as string | null };
   let hlKey: string | null = null;
+  /** Where the edge handle (or a dock seam's handle) sits along its line, eased toward the pointer (engine H.off). */
   let lineOff = 0;
+  let clipSig = '';
+  /** The accent the arrow cursor reads (C5), resolved from the board root; re-read on a theme or accent change. */
+  let accent: string | null = null;
+  let accentDirty = true;
   let raf = 0;
   let last = 0;
   let disposed = false;
@@ -246,7 +291,9 @@ export function createOverlay(
     const gap = ctx.kv('gap');
     const handlesOn = z * 100 >= num(look, 'minz', 35) - 0.01;
     const far = z * 100 < num(look, 'minzc', 35) - 0.01;
-    const boardReady = handlesOn && !st.touch && st.tool === 'select' && st.phase !== 'pan' && !st.modifiers.space;
+    // docked windows are not zoomed: their handles show at any zoom (engine.js findDockHover has no handlesOn gate)
+    const dockReady = !st.touch && st.tool === 'select' && st.phase !== 'pan' && !st.modifiers.space;
+    const boardReady = handlesOn && dockReady;
 
     // groups (linked cards) and dock stacks
     const order = runtime.canvasOrder();
@@ -337,6 +384,7 @@ export function createOverlay(
             tilt,
             z,
             collapsed: !!it.fold,
+            set: runtime.capsOf(it).handles?.set,
           });
         }
       }
@@ -373,6 +421,16 @@ export function createOverlay(
       const gs = ids.map(geo).filter((g): g is Geo => !!g);
       return gs.length ? unionGeo(gs[0]!, gs) : null;
     };
+    let dockWinsMemo: DockHitWindow[] | null = null;
+    /** The docked windows in screen px (for the seams between stacked windows and the clip round them). */
+    const dockWins = (): DockHitWindow[] =>
+      (dockWinsMemo ??= runtime.dockedIds().flatMap((id) => {
+        const d = store.getItem(id)?.dock;
+        const g = d ? geo(id) : null;
+        return d && g
+          ? [{ id, side: d.side, col: d.col, row: d.row, box: { x: g.l, y: g.t, w: g.r - g.l, h: g.b - g.t } }]
+          : [];
+      }));
     const roomFor = (g: Geo): Room => {
       if (!look.handleRoom || g.tilt || g.dock) return NO_ROOM;
       const gid = groupOf(g.id);
@@ -395,12 +453,19 @@ export function createOverlay(
     let hg: Geo | null = null;
     let zone: Side | Corner | null = null;
     let seam: Extract<Hit, { kind: 'seam' }> | null = null;
+    /** The seam between two stacked docked windows (a dock hit on the upper window's 's'), D-92 / D-97. */
+    let dockSeam: { a: Geo; b: Geo } | null = null;
     const hit = st.hover;
     const src = pressing ? st.pressed : st.phase === 'drag' || st.phase === 'band' || st.phase === 'pan' ? null : hit;
-    if (src && (boardReady || pressing)) {
+    if (src && ((src.kind === 'dock' ? dockReady : boardReady) || pressing)) {
       if ((src.kind === 'item' || src.kind === 'dock') && (isSide(src.zone) || isCorner(src.zone))) {
         const it = store.getItem(src.id);
-        if (it && zoneAllowed(runtime, it, src.zone)) {
+        const w = it?.dock && src.zone === 's' ? dockWins().find((x) => x.id === src.id) : undefined;
+        const below = w ? dockBelow(dockWins(), w) : null;
+        const ga = below ? geo(src.id) : null;
+        const gb = below ? geo(below.id) : null;
+        if (ga && gb) dockSeam = { a: ga, b: gb };
+        else if (it && zoneAllowed(runtime, it, src.zone, z)) {
           hg = geo(src.id);
           zone = hg ? src.zone : null;
         }
@@ -408,16 +473,51 @@ export function createOverlay(
     }
     const hovId = hit && (hit.kind === 'item' || hit.kind === 'dock') ? hit.id : null;
     const hovG = hg ?? (hovId && !st.touch && st.tool === 'select' ? geo(hovId) : null);
-    const onHandle = !!(hg || seam);
+    const onHandle = !!(hg || seam || dockSeam);
+
+    // ---- the layer's place (D-103, D-107): over the cards (--z-handles), clipped round every docked window; on a
+    // docked window's own handles, or while sizing one, unclipped and just over the sidebars (--z-handles-dock)
+    const raised = !!dockSeam || !!hg?.dock;
+    setAttr(svg, 'data-raised', raised ? '' : null);
+    const vp = runtime.camera.viewport();
+    const clip = raised
+      ? ''
+      : dockClipPath(
+          dockWins().map((w) => geo(w.id)!),
+          vp.w,
+          vp.h,
+        );
+    if (clip !== clipSig) {
+      clipSig = clip;
+      if (clip) svg.style.setProperty('clip-path', `path(evenodd, "${clip}")`);
+      else svg.style.removeProperty('clip-path');
+    }
 
     // ---- edge handle (a blue line) and hovered corner (a blue curve)
-    const key = zone && hg ? hg.id + zone : seam ? `seam:${seam.a}:${seam.b}` : null;
+    const ptr = st.pointer;
+    const mode = String(look.mode ?? 'static');
+    const key =
+      zone && hg
+        ? hg.id + zone
+        : seam
+          ? `seam:${seam.a}:${seam.b}`
+          : dockSeam
+            ? `dseam:${dockSeam.a.id}:${dockSeam.b.id}`
+            : null;
     if (key !== hlKey) {
       hlKey = key;
-      lineOff = 0;
-      replay(pLine, !!(key && (isSide(zone) || seam)));
+      lineOff = hg && isSide(zone) && mode !== 'magnet' ? handleTarget(hg, zone, LINE, ptr.x, ptr.y, ctx) : 0;
+      replay(pLine, !!(key && (isSide(zone) || seam || dockSeam)));
       replay(pArc, !!(key && isCorner(zone)));
     }
+    /** Eases lineOff toward `tg` (rate k: 1 - exp(-k dt)); reduced motion jumps. True while still moving. */
+    const ease = (tg: number, k: number): boolean => {
+      const prev = lineOff;
+      lineOff = red ? tg : lineOff + (tg - lineOff) * (1 - Math.exp(-k * dt));
+      const moving = Math.abs(lineOff - tg) > 0.3;
+      if (!moving && Math.abs(prev - lineOff) < 0.01) lineOff = tg;
+      return moving;
+    };
     setAttr(gHandles, 'transform', hg && hg.tilt ? `rotate(${hg.tilt} ${hg.cx} ${hg.cy})` : null);
     let lineD = '';
     if (seam) {
@@ -431,7 +531,22 @@ export function createOverlay(
       const len = Math.min(LINE, Math.max(12, b - a - 8));
       lineD = v ? linePath(at, (a + b) / 2, len, T, true, look) : linePath((a + b) / 2, at, len, T, false, look);
       setAttr(gHandles, 'transform', null);
+    } else if (dockSeam) {
+      // D-97: one blue handle on the line between stacked docked windows, following the pointer along it
+      const { a: A, b: B } = dockSeam;
+      const at = (A.b + B.t) / 2;
+      const a = Math.max(A.l, B.l);
+      const b = Math.min(A.r, B.r);
+      const len = Math.min(LINE, Math.max(12, b - a - 8));
+      const lim = Math.max(0, (b - a) / 2 - len / 2 - 10);
+      const mid0 = (a + b) / 2;
+      if (ease(Math.max(-lim, Math.min(lim, ptr.x - mid0)), 30)) again = true;
+      lineD = linePath(mid0 + lineOff, at, len, T, false, look);
+      setAttr(gHandles, 'transform', null);
     } else if (hg && isSide(zone)) {
+      // the handle slides along its side toward the pointer (look.mode: follow, magnet or static)
+      if (mode === 'static') lineOff = 0;
+      else if (ease(handleTarget(hg, zone, LINE, ptr.x, ptr.y, ctx), mode === 'follow' ? 30 : 12)) again = true;
       const v = zone === 'e' || zone === 'w';
       const ge = gapAt(hg, zone, gap, roomFor(hg), ctx);
       const Lf = Math.min(LINE * fitK(hg, ctx), Math.max(10, (v ? hg.b - hg.t : hg.r - hg.l) - 2 * ARf(hg, ctx)));
@@ -511,11 +626,11 @@ export function createOverlay(
     if (prNow) QUIET.g = groupOf(prNow);
     const quiet = (gg: Geo) => !!(QUIET.id && (gg.id === QUIET.id || (QUIET.g && groupOf(gg.id) === QUIET.g)));
 
-    // ---- grey corners: zoomed out to greyBelow, on linked groups and dock stacks, and the held card's blue ones
+    // ---- grey corners: the board lab's rules only (D-91, D-94): zoomed out to greyBelow (60%), on linked groups, or
+    // with greyHover on; and the held card's blue ones. No hover tilt (D-94), no `hovArcs` switch (A6).
     const greyLow = runtime.camera.label() <= numQ(look, 'greyBelow', 68);
     const hovIsGroup = !!(hovG && groupOf(hovG.id));
     const greyGrp = look.greyGroup !== false && hovIsGroup && !pressing;
-    // A6: the grey hover arcs always show (the app's `hovArcs` switch was never read by its engine)
     let arcsG: Geo | null =
       (handlesOn || greyLow || greyGrp) && !st.touch
         ? pressing
@@ -524,10 +639,10 @@ export function createOverlay(
             ? hovG
             : null
         : null;
-    if (!arcsG && !pressing && !seam && hovG?.dock && look.greyGroup !== false && dockStack(hovG.id)) arcsG = hovG;
     if (seam) arcsG = null;
     if (arcsG && !pressing && quiet(arcsG)) arcsG = null;
     if (HOLD.g && HOLD.t > 0 && !pressing && !quiet(HOLD.g)) arcsG = HOLD.g;
+    if (arcsG?.dock) arcsG = null; // D-97, D-99: no corner arcs on docked windows, grey or blue, at any zoom
     let cornersD = '';
     if (arcsG) {
       const held = arcsG === HOLD.g ? HOLD.k : 0;
@@ -542,7 +657,6 @@ export function createOverlay(
           if (!held) corners = corners.filter((k) => !(k.split('') as Side[]).some((sd) => neighbour(arcsG!.id, sd)));
         } else ring = groupRing(arcsG, membersGeo(gid)) || arcsG;
       }
-      if (arcsG.dock) ring = dockStack(arcsG.id) || arcsG;
       if (ring !== arcsG)
         setAttr(gHandles, 'transform', ring.turn ? `rotate(${ring.turn} ${ring.px} ${ring.py})` : null);
       const trim = arcsG === HOLD.g && HOLD.mode === 'draw' ? HOLD.f : 1;
@@ -574,7 +688,8 @@ export function createOverlay(
     setAttr(pCorners, 'data-on', arcsG ? '' : null);
     lastGrey = arcsG && !(arcsG === HOLD.g && HOLD.t > 0) ? { id: arcsG.id, g: groupOf(arcsG.id) } : null;
 
-    // ---- Cmd over linked cards: the seams show as a blue line with a broken-link pill; Cmd on a seam: the lock line
+    // ---- Cmd over linked cards: the seams show as a blue line with a broken-link pill. On a seam the second card keeps
+    // its size by default and nothing extra shows (D-123); with Cmd it gives way: the line along it with an OPEN lock
     const seamSpecs: ElSpec[] = [];
     const pill = (key: string, x: number, y: number, v: boolean, d: string): ElSpec[] => {
       const pw = v ? 30 : 22;
@@ -628,7 +743,7 @@ export function createOverlay(
             : { x: x - 2, y: b.t + R, width: 4, height: Math.max(0, b.b - b.t - 2 * R), rx: 2, 'data-jk-part': 'seam' },
           style: { fill: BLUE },
         });
-        seamSpecs.push(...pill('lock', x, y, row, LOCK_D));
+        seamSpecs.push(...pill('lock', x, y, row, LOCK_OPEN_D));
       }
     } else if (
       st.modifiers.meta &&
@@ -788,7 +903,7 @@ export function createOverlay(
         const children: ElSpec[] = [];
         const tw = Math.max(5, figStroke(g, 1, ctx) * 1.2);
         for (const k of CORNERS) {
-          if (!zoneAllowed(runtime, it, k)) continue;
+          if (!zoneAllowed(runtime, it, k, z)) continue;
           children.push({
             key: k,
             tag: 'path',
@@ -806,7 +921,7 @@ export function createOverlay(
           });
         }
         for (const s of ['n', 'e', 's', 'w'] as Side[]) {
-          if (!zoneAllowed(runtime, it, s)) continue;
+          if (!zoneAllowed(runtime, it, s, z)) continue;
           const v = s === 'e' || s === 'w';
           const len = Math.min(LINE, Math.max(10, (v ? g.b - g.t : g.r - g.l) - 2 * ARf(g, ctx) - 24));
           const ge = gap * 0.6;
@@ -1228,19 +1343,30 @@ export function createOverlay(
       },
       ctx,
     );
+    if (cursorRoot !== root) accentDirty = true;
     if (cursorRoot && cursorRoot !== root) clearCursor();
     cursorRoot = root;
     // the page cursors (engine applyVars): written once per look, read by the overlay's cursor rules
+    // the accent the blue arrow reads (C5): resolved once, again after a theme or accent change
+    if (accentDirty) {
+      accentDirty = false;
+      const a = accentOf(root);
+      if (a !== accent) {
+        accent = a;
+        pageFor = null;
+      }
+    }
     if (pageFor !== ctx.look) {
       pageFor = ctx.look;
-      for (const k of CURSOR_KINDS) root.style.setProperty('--jk-c-' + k, cache.css(pageSpec(k, ctx), ctx.look));
+      for (const k of CURSOR_KINDS)
+        root.style.setProperty('--jk-c-' + k, cache.css(pageSpec(k, ctx), ctx.look, accent));
     }
     setAttr(root, 'data-jk-far', far ? '' : null);
     if (!choice) {
       clearCursor();
       return;
     }
-    const v = choice.kind === 'glyph' ? cache.css(choice.spec, ctx.look) : choice.value;
+    const v = choice.kind === 'glyph' ? cache.css(choice.spec, ctx.look, accent) : choice.value;
     if (v !== cursorVal) {
       root.style.setProperty('--jk-cursor', v);
       cursorVal = v;
@@ -1282,10 +1408,16 @@ export function createOverlay(
     });
   }
   const offs: Array<() => void> = [runtime.subscribe(kick), runtime.camera.subscribe(kick), store.subscribe(kick)];
-  const mo = win && 'MutationObserver' in win ? new win.MutationObserver(kick) : null;
+  const mo =
+    win && 'MutationObserver' in win
+      ? new win.MutationObserver(() => {
+          accentDirty = true;
+          kick();
+        })
+      : null;
   mo?.observe(doc.documentElement, {
     attributes: true,
-    attributeFilter: ['data-theme', 'data-reduced-motion', 'data-corners'],
+    attributeFilter: ['data-theme', 'data-accent', 'data-reduced-motion', 'data-corners'],
   });
   const reg = runtime.registerOverlay?.();
   draw(win?.performance?.now() ?? Date.now());

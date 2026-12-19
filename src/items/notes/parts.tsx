@@ -1,5 +1,4 @@
-// Small internal parts of the sticky (Sticky.jsx FoldButton, LinkOut, Face). Not exported from the barrel.
-import type { ReactNode } from 'react';
+// Small internal parts of the sticky (Sticky.jsx FoldButton, LinkOut). Not exported from the barrel.
 import { cx } from '../../internal/cx';
 
 /** The fold chevron of the steps footer (Sticky.jsx FoldButton). */
@@ -77,20 +76,6 @@ export function LinkOut({ href, small, label }: { href: string; small?: boolean;
         <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
       </svg>
     </a>
-  );
-}
-
-/** The sticky's face at its standard size, scaled up to the card (D-36). At k = 1 it is the card itself. */
-export function Face({ k, w, h, children }: { k: number; w: number; h: number; children: ReactNode }) {
-  if (k === 1) return <>{children}</>;
-  return (
-    <div
-      data-jk-part="face"
-      className="absolute left-0 top-0"
-      style={{ width: w / k, height: h / k, transform: `scale(${k})`, transformOrigin: '0 0' }}
-    >
-      {children}
-    </div>
   );
 }
 

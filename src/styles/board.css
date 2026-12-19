@@ -291,6 +291,21 @@ html:not(.jk-dragging) [data-jk='board'] [data-jk='board-item'][data-hov]:not([d
 .jk-join-pill[data-top] {
   z-index: var(--z-link-pill);
 }
+/* D-95, D-97: where a sticky dropped on a task lands as a step (items/notes/DropSlot.tsx) is the same picture in board units,
+   inside the board's item layer: the slot is lighter at its far end and rounder at the bottom, the seam and pill sit in the gap above it */
+.jk-join-slot[data-step] {
+  z-index: 10;
+  --jk-join-dir: to bottom;
+  border: 2px dashed var(--jk-join-slot-stroke);
+  border-radius: 6px 6px 12px 12px;
+}
+.jk-join-seam[data-step] {
+  z-index: 10;
+}
+.jk-join-pill[data-step] {
+  z-index: 10;
+  border-radius: 8px;
+}
 /* classic connect look (lab-ghost, lab-seam): a dashed ghost where the card lands and a seam line */
 .jk-join-ghost {
   position: absolute;
@@ -388,20 +403,6 @@ html:not(.jk-dragging) [data-jk='board'] [data-jk='board-item'][data-hov]:not([d
   white-space: nowrap;
   box-shadow: var(--shadow-card);
   pointer-events: none;
-}
-/* where a sticky dragged onto a task will land (items/Sticky.jsx DropSlot) */
-.jk-drop-slot {
-  position: absolute;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  border: 2px dashed var(--acc);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--acc) 10%, transparent);
-  color: var(--acc-ink, #0b6fdb);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 /* ---------- sub-notes (items/Sticky.jsx, D-70) ----------

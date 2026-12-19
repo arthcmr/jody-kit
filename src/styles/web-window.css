@@ -118,3 +118,35 @@ html.jk-dragging .jk-web-frame {
     animation-duration: 3s;
   }
 }
+/* D-113: until you click it once, the page ignores the pointer. This layer sits over it and takes that click; the hint
+   pill shows while the window is hovered. It is gone while the page is live. */
+.jk-web-use {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: pointer;
+}
+.jk-web-use-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgba(30, 30, 30, 0.78);
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms;
+}
+.jk-web-body:hover .jk-web-use-hint {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-web-use-hint {
+    transition: none;
+  }
+}

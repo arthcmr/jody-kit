@@ -47,6 +47,8 @@ export interface MiniBoardProps {
   /** Padding around the content, px. */
   pad?: number;
   intent?: Intent | null;
+  /** The board's look settings (the `grip*` keys). */
+  look?: Readonly<Record<string, number | string | boolean>>;
   services?: LinkSetServices;
   selected?: string[];
   /** Called with every transaction. */
@@ -63,6 +65,7 @@ export function MiniBoard({
   zoom = 1,
   pad = 48,
   intent = null,
+  look,
   services,
   selected = [],
   onOps,
@@ -97,7 +100,8 @@ export function MiniBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
   const zones = list.filter((o) => DEFS[o.type] && !o.dock);
-  const rest = list.filter((o) => !DEFS[o.type]);
+  // a calendar note waiting off the board (the Year view, another month) is not drawn, like on the board
+  const rest = list.filter((o) => !DEFS[o.type] && !(o.data as { calAway?: boolean } | undefined)?.calAway);
   const draw = (o: Item) => {
     const def = DEFS[o.type];
     const kids = list.filter((k) => k.parent?.id === o.id).sort(byOrder);
@@ -133,7 +137,7 @@ export function MiniBoard({
     ['--cam-z' as string]: zoom,
   };
   return (
-    <ContainerViewProvider value={{ intent, zoom, today: '2026-01-14' }}>
+    <ContainerViewProvider value={{ intent, zoom, look, selection: selected, today: '2026-01-14' }}>
       <LinkSetProvider services={services ?? {}}>
         <div
           data-jk="board"

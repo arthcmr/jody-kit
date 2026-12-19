@@ -124,7 +124,12 @@ const FIXTURES: Record<string, LegacyItem[]> = {
   viz: [
     base('vz1', 'viz', { src: 'tb1', spec: { kind: 'bar', title: 'Budget' }, key: 'k1', picking: false, by: 'jody' }),
   ],
-  calendar: [base('cl1', 'calendar', { title: 'Calendar', month: '2026-12', w: 840, h: 620, calAway: false })],
+  calendar: [
+    base('cl1', 'calendar', { title: 'Calendar', month: '2026-12', w: 840, h: 620, calAway: false }),
+    // D-118: the view and the date it is on
+    base('cl2', 'calendar', { title: 'Calendar', view: 'week', day: '2026-12-18', month: '2026-12' }),
+    base('cl3', 'calendar', { title: 'Calendar', view: 'year', day: '2027-01-05', month: '2027-01' }),
+  ],
   doc: [
     base('dc1', 'doc', {
       kind: 'md',
@@ -263,6 +268,22 @@ describe('legacy codec round trip', () => {
       const { rot: _drop, ...rest } = x;
       expect(back).toStrictEqual(rest);
     }
+  });
+
+  it('a calendar keeps its view and day in data, and a note keeps its date, through the codec (D-118)', () => {
+    const cal = fromLegacyItem(clean(base('cl2', 'calendar', { view: 'day', day: '2026-12-18', month: '2026-12' })));
+    expect(cal.data).toMatchObject({ view: 'day', day: '2026-12-18', month: '2026-12' });
+    expect(
+      toLegacyItem({ ...cal, data: { ...cal.data, view: 'year', day: '2027-02-03', month: '2027-02' } }),
+    ).toMatchObject({
+      view: 'year',
+      day: '2027-02-03',
+      month: '2027-02',
+    });
+    const note = clean(
+      base('cn1', 'sticky', { text: 'On a day', cal: { id: 'cl2', date: '2026-12-18', dx: 8, dy: 30 }, calAway: true }),
+    );
+    expect(toLegacyItem(fromLegacyItem(note))).toStrictEqual(note);
   });
 
   it('a whole board round trips too', () => {

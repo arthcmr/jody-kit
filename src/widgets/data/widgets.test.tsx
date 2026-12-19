@@ -204,7 +204,7 @@ describe('Inbox', () => {
         />,
       );
       expect(screen.getAllByRole('tab', { name: /maya@example/ })).toHaveLength(2);
-      expect(screen.getByRole('tab', { name: /omar$/ })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /^omar/ })).toBeInTheDocument();
     });
     it('shows the reconnect state, flags the account and calls the handlers', async () => {
       const onReconnect = vi.fn();

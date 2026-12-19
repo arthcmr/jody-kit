@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bullets, faceScale, safeHref, sizeName, stickyAutoSize, stickyTag, textStyle } from './stickyText';
+import { bullets, safeHref, sizeName, stickyAutoSize, stickyTag, textStyle } from './stickyText';
 
 const s = (n: number) => 'x'.repeat(n);
 
@@ -20,24 +20,25 @@ describe('stickyAutoSize (Sticky.jsx:83-86)', () => {
     expect(stickyAutoSize(140, 112, 0)).toBe(15.5);
     expect(stickyAutoSize(139, 112, 0)).toBe(14);
   });
-  it('a sized-up card keeps its face: width is read at the standard height', () => {
-    expect(faceScale(224)).toBe(2);
-    expect(faceScale(50)).toBe(0.75);
-    expect(stickyAutoSize(320, 224, 0)).toBe(15.5); // 320 / 2 = 160, wide
-    expect(stickyAutoSize(224, 224, 0)).toBe(14); // 224 / 2 = 112, square
+  it('D-95: sizing a sticky up does not change its text size (the height is ignored)', () => {
+    expect(stickyAutoSize(112, 224, 0)).toBe(stickyAutoSize(112, 112, 0));
+    expect(stickyAutoSize(320, 224, 0)).toBe(15.5); // wide by its own width
+    expect(stickyAutoSize(224, 224, 0)).toBe(15.5); // 224 is wide, not halved to a square
+    expect(stickyAutoSize(112, 50, 0)).toBe(14);
   });
 });
 
 describe('stickyTag', () => {
   it('source, then a colleague on a shared page, then the author', () => {
-    expect(stickyTag('you', {})).toBe('You');
-    expect(stickyTag('user', {})).toBe('You');
-    expect(stickyTag(undefined, {})).toBe('You');
+    // D-95: no tag on the owner's own notes
+    expect(stickyTag('you', {})).toBe('');
+    expect(stickyTag('user', {})).toBe('');
+    expect(stickyTag(undefined, {})).toBe('');
     expect(stickyTag('jody', {})).toBe('Jody');
     expect(stickyTag('Mira Okafor', {})).toBe('Mira Okafor');
     expect(stickyTag('jody', { src: 'Slack' })).toBe('Slack');
     expect(stickyTag('you', { remote: true, who: { id: 'p2', name: 'Lena Park' } }, { meId: 'p1' })).toBe('Lena Park');
-    expect(stickyTag('you', { remote: true, who: { id: 'p1', name: 'Me' } }, { meId: 'p1' })).toBe('You');
+    expect(stickyTag('you', { remote: true, who: { id: 'p1', name: 'Me' } }, { meId: 'p1' })).toBe('');
     expect(stickyTag('you', { remote: true, who: { id: 'p2' } }, { meId: 'p1' })).toBe('Someone');
     expect(stickyTag('jody', {}, { labels: { jody: 'Agent' } })).toBe('Agent');
   });

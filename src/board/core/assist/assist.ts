@@ -20,6 +20,10 @@
 // - `getCam().z`: `zoom` in each step input.
 // - `lab('safe' | 'friction' | 'connect' | 'joinReach' | 'joinCard*' | 'joinZoom*' | 'joinMid' | 'tabsOn' | 'snap')`:
 //   `settings` plus the explicit options below.
+// - D-105 `SOLID` (frame, linkset, calendar by type) and `solidAt`: the `solid` predicate (caps.solid). Moving a solid
+//   zone runs the assist in zone mode: the zone keeps the safe distance from cards and other solid zones like a card
+//   does, never links, never makes tabs and never breaks through; the cards on it move with it and take no part; a
+//   card sitting on another (unmoved) solid zone is covered by that zone's room.
 // - `joinPreview.set` (a store the overlay read) and `showAreas` (DOM): the step returns the preview instead.
 // - `makeTabs` on drop: `assistCommit` reports a tab target; the intent layer commits it.
 // - the settle animation (`settleFrom`, getComputedStyle): React layer, using SETTLE_MS.
@@ -84,8 +88,13 @@ export interface AssistSetup extends JoinOpts {
   safeArea?: boolean;
   /** Linking on (TUNED true; settings `enable.link`). */
   connect?: boolean;
-  /** Containers (caps.zone): never obstacles; carrying one turns the assist off. */
+  /** Containers (caps.zone): never obstacles; carrying one turns the assist off unless it is `solid`. */
   isZone?: (it: Item) => boolean;
+  /**
+   * D-105: zones that keep the safe area like cards (caps.solid: templates, Links, the calendar). Carrying one turns
+   * on zone mode (see the file header); other solid zones are then obstacles. Default: none.
+   */
+  solid?: (it: Item) => boolean;
   /** Extra obstacle rule (same board and page, not a sticker, line or section). */
   isObstacle?: (it: Item) => boolean;
   /** Items that are carried but take no part (stickers, lines). */
@@ -115,6 +124,8 @@ export interface AssistState {
   obstacles: Obstacle[];
   through: { id: string } | null;
   cand: Cand | null;
+  /** D-105: a solid zone is being moved (no links, no tabs, no break-through). */
+  zoneMode: boolean;
 }
 
 /** One pointer move. */
@@ -154,26 +165,50 @@ export interface AssistResult {
   state: AssistState;
 }
 
-/** Set up one drag. Null when the assist has nothing to do (carrying a zone, or grid and safe area both off). */
+/**
+ * Set up one drag. Null when the assist has nothing to do (carrying a zone that is not `solid`, or grid and safe area
+ * both off).
+ */
 export function createAssist(setup: AssistSetup): AssistState | null {
   const { items, carry } = setup;
   const isZone = setup.isZone ?? (() => false);
+  const solid = setup.solid ?? (() => false);
   const lead = items.find((o) => o.id === setup.leadId);
   if (!lead) return null;
-  const movers = carry
+  const all = carry
     .map((id) => items.find((o) => o.id === id))
     .filter((o): o is Item => !!o && !(setup.ignore && setup.ignore(o)));
-  if (!movers.length || movers.some(isZone)) return null;
+  // a section, the matrix or the Archive carries its own cards: no assist
+  if (!all.length || all.some((o) => isZone(o) && !solid(o))) return null;
+  const solids = all.filter(solid);
+  const zoneMode = solids.length > 0;
+  // D-105: the cards a moving solid zone carries move with it and are not what keeps the distance
+  const movers = zoneMode
+    ? [...solids, ...all.filter((o) => !solid(o) && !solids.some((z) => insideBox(midOf(boxOf(o)), boxOf(z))))]
+    : all;
   const safeOn = setup.safeArea ?? true;
   if (!setup.gridSnap && !safeOn) return null;
   const skip = new Set(carry);
   const start = unionBox(movers.map((o) => boxOf(o, setup)));
   const R = ASSIST_REACH;
+  const inPlace = (o: Item) => !(setup.isObstacle && !setup.isObstacle(o));
+  // D-105 `solidAt`: solid zones that stay put; a card on one is covered by that zone's own room
+  const still = zoneMode ? items.filter((z) => !skip.has(z.id) && solid(z) && isSolid(z) && inPlace(z)) : [];
+  const onStill = (o: Item) =>
+    (!!o.parent && still.some((z) => z.id === o.parent!.id)) ||
+    still.some((z) => z.id !== o.id && insideBox(midOf(boxOf(o)), boxOf(z)));
   const obstacles: Obstacle[] = safeOn
     ? items
-        .filter((o) => !skip.has(o.id) && isSolid(o) && !isZone(o) && !(setup.ignore && setup.ignore(o)))
-        .filter((o) => (setup.isObstacle ? setup.isObstacle(o) : true))
+        .filter(
+          (o) =>
+            !skip.has(o.id) &&
+            isSolid(o) &&
+            (zoneMode ? !isZone(o) || solid(o) : !isZone(o)) &&
+            !(setup.ignore && setup.ignore(o)),
+        )
+        .filter(inPlace)
         .filter((o) => !(o.parent && skip.has(o.parent.id)))
+        .filter((o) => !zoneMode || solid(o) || !onStill(o))
         .map((o) => ({ id: o.id, ...boxOf(o, setup) }))
         .filter(
           (b) =>
@@ -186,7 +221,7 @@ export function createAssist(setup: AssistSetup): AssistState | null {
         .filter((b) => !hits(start, b, 0))
         .map((b) => ({ ...b, gap0: gapBetween(start, b) }))
     : [];
-  return { setup, lead, movers, start, obstacles, through: null, cand: null };
+  return { setup, lead, movers, start, obstacles, through: null, cand: null, zoneMode };
 }
 
 /** The smallest move that puts `m` back at `gap` from `o`, along the side it came from, and how deep it was. */
@@ -211,7 +246,8 @@ export function assistStep(state: AssistState, input: AssistInput): AssistResult
   const st: AssistState = { ...state };
   const { setup, lead, movers, start, obstacles } = st;
   const { items, carry } = setup;
-  const connect = setup.connect ?? true;
+  // D-105: a moving zone has nothing to connect to
+  const connect = (setup.connect ?? true) && !st.zoneMode;
   const safeOn = setup.safeArea ?? true;
   const tabsOk = (tid: string) => connect && !!setup.tabsOk && setup.tabsOk(carry, tid);
   const mid = setup.joinMid ?? JOIN_MID;
@@ -250,7 +286,7 @@ export function assistStep(state: AssistState, input: AssistInput): AssistResult
   const SAFE = Math.max(0, setup.settings.safeGap);
   const FR = Math.max(0, setup.settings.friction) / z;
   const M: Box = { x: start.x + off.x, y: start.y + off.y, w: start.w, h: start.h };
-  if ((setup.standBack ?? []).some((f) => insideBox(midOf(M), f))) return finish(off, null);
+  if (!st.zoneMode && (setup.standBack ?? []).some((f) => insideBox(midOf(M), f))) return finish(off, null);
 
   const r = setup.reach;
   const REACH = connect && r ? Math.max(0, r.size) : 0;
@@ -299,7 +335,7 @@ export function assistStep(state: AssistState, input: AssistInput): AssistResult
       }
       if (!moved) break;
     }
-    if (push && push.depth > FR && round === 0) {
+    if (push && push.depth > FR && round === 0 && !st.zoneMode) {
       st.through = { id: push.id };
       M.x = start.x + off.x;
       M.y = start.y + off.y;

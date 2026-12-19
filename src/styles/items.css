@@ -1,0 +1,14 @@
+/* Item-side looks that the board switches on with a data attribute or a class on the root.
+   Step drop (items/notes/DropSlot.tsx, D-95, D-97): the steps from the open slot down move one place lower, then slide back. */
+[data-jk='board-item'][data-step-shift] {
+  translate: 0 0;
+  transition: translate var(--jk-step-dur, 180ms) var(--ease-out);
+}
+[data-jk='board-item'][data-step-shift='open'] {
+  translate: 0 calc(var(--jk-step-h, 44px) + var(--jk-step-gap, 6px));
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-jk='board-item'][data-step-shift] {
+    transition: none;
+  }
+}

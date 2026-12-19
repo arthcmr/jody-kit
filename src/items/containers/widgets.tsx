@@ -23,7 +23,7 @@ import {
   freeDropTarget,
   freeNest,
 } from '../../board/core/layout/free';
-import { CAL, CAL_MIN, calRelayoutOps, calendarDropTarget, ymOf } from '../../board/core/layout/calendar';
+import { CAL, CAL_MIN, calRelayoutOps, calendarDropTarget, ymOf, ymd } from '../../board/core/layout/calendar';
 import { matrix as M } from '../../board/core/layout';
 import { TEMPLATES, frameDataFor, templateById } from '../../board/core/layout/templates';
 import { IconArchive, IconSection } from '../../icons/board';
@@ -52,7 +52,7 @@ const withSample = <T extends Item>(
     sample(seed: number | string = 1, at: Point = { x: 0, y: 0 }, id = `${def.type}-1`): Item[] {
       const made = tpl ? templateItem(tpl, at) : { type: def.type, ...(def.create?.(at) as object) };
       const base = { ...(made as object), id, type: def.type, born: 0 } as Item;
-      if (def.type === 'calendar') base.data = { ...base.data, month: '2026-01' };
+      if (def.type === 'calendar') base.data = { ...base.data, view: 'month', day: '2026-01-14', month: '2026-01' };
       return fill(base, seed);
     },
   });
@@ -88,7 +88,7 @@ export function templateItem(id: string, at: Point = { x: 0, y: 0 }): Omit<Item,
       type: 'calendar',
       w: t.w ?? CAL.w,
       h: t.h ?? CAL.h,
-      data: { title: t.name, month: ymOf(new Date()) },
+      data: { title: t.name, view: 'month', day: ymd(new Date()), month: ymOf(new Date()) },
     };
   if (t.kind === 'matrix') return { ...base, type: 'matrix', ...MATRIX_DEFAULT, data: {} };
   return { ...base, type: 'frame', w: t.w!, h: t.h!, data: frameDataFor(t)! };
@@ -252,7 +252,7 @@ const calendarCarry: NestSpec = {
 };
 const matrixCarry: NestSpec = { ...freeNest, fold: false };
 
-/** The calendar template (month view). */
+/** The calendar template: Year, Month, Week and Day views (D-118). */
 export const calendarWidget: ContainerWidgetDef<CalendarItem> = withSample(
   defineWidget<CalendarItem>({
     type: 'calendar',

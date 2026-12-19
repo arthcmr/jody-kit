@@ -13,7 +13,11 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const items = (): Item[] => [cardItem('a', 0, 20, 'One'), cardItem('b', 360, 20, 'Two'), cardItem('c', 0, 260, 'Dock me')];
+const items = (): Item[] => [
+  cardItem('a', 0, 20, 'One'),
+  cardItem('b', 360, 20, 'Two'),
+  cardItem('c', 0, 260, 'Dock me'),
+];
 
 function Demo() {
   const store = useMemo(() => storeOf(items()), []);

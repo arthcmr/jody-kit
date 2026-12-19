@@ -241,7 +241,7 @@ export const Colored: Story = {
 };
 export const Selected: Story = { render: () => <LocalBoard items={world(1)} selectedId="p" /> };
 
-/** The parent while a sticky is dragged onto it: accent ring and the dashed slot. */
+/** The parent while a sticky is dragged onto it (D-95): no ring on the task; the slot is drawn like connecting, with the seam line and the link pill above it, no text, and the steps from the slot down one place lower. */
 export const DropTarget: Story = {
   render: () => {
     const p = parentAt(40, 40, 'Note Master');
@@ -257,9 +257,84 @@ export const DropTarget: Story = {
             <Sticky item={k} api={mockApi(k)} />
           </div>
         ))}
-        <DropSlot rect={stackSlot(p, 1)} label="Drop to add a step" />
+        <DropSlot rect={stackSlot(p, 1)} index={1} />
       </div>
     );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-jk-part="drop-seam"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-jk-part="drop-pill"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-jk="sticky"] [data-drop]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-jk="drop-slot"]')?.textContent).toBe('');
+  },
+};
+
+/** The first step: the slot sits right under the task, with the wider gap above it. */
+export const DropTargetFirstStep: Story = {
+  render: () => {
+    const p = parentAt(40, 40, 'Note Master');
+    return (
+      <div className="relative h-[240px] w-[400px] rounded-xl bg-canvas">
+        <div className="absolute" style={{ left: p.x, top: p.y, width: p.w, height: p.h }}>
+          <Sticky item={p} api={mockApi(p)} dropping />
+        </div>
+        <DropSlot rect={stackSlot(p, 0)} index={0} />
+      </div>
+    );
+  },
+};
+
+/** The steps from the slot down shift one place (180 ms, off under reduced motion): the board marks them `data-step-shift="open"`. */
+export const DropTargetShiftsSteps: Story = {
+  render: () => {
+    const p = parentAt(40, 40, 'Note Master');
+    const kids = steps(p, 0, ['one', 'two', 'three']);
+    return (
+      <div className="relative h-[360px] w-[400px] rounded-xl bg-canvas">
+        <StepConnector parent={p} children={kids} />
+        <div className="absolute" style={{ left: p.x, top: p.y, width: p.w, height: p.h }}>
+          <Sticky item={p} api={mockApi(p, { children: kids })} dropping />
+        </div>
+        {kids.map((k, i) => (
+          <div
+            key={k.id}
+            data-jk="board-item"
+            data-step-shift={i >= 1 ? 'open' : undefined}
+            className="absolute"
+            style={{ left: k.x, top: k.y, width: k.w, height: k.h }}
+          >
+            <Sticky item={k} api={mockApi(k)} />
+          </div>
+        ))}
+        <DropSlot rect={stackSlot(p, 1)} index={1} />
+      </div>
+    );
+  },
+};
+
+/** D-97: moving a subnote inside its own thread shows only an empty box: no line, no pill. */
+export const ReorderInsideThread: Story = {
+  render: () => {
+    const p = parentAt(40, 40, 'Note Master');
+    const kids = steps(p, 0, ['one', 'two']);
+    return (
+      <div className="relative h-[300px] w-[400px] rounded-xl bg-canvas">
+        <StepConnector parent={p} children={kids} />
+        <div className="absolute" style={{ left: p.x, top: p.y, width: p.w, height: p.h }}>
+          <Sticky item={p} api={mockApi(p, { children: kids })} dropping />
+        </div>
+        {kids.map((k) => (
+          <div key={k.id} className="absolute" style={{ left: k.x, top: k.y, width: k.w, height: k.h }}>
+            <Sticky item={k} api={mockApi(k)} />
+          </div>
+        ))}
+        <DropSlot rect={stackSlot(p, 1)} index={1} reorder />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-reorder]')).not.toBeNull();
+    await expect(canvasElement.querySelector('.jk-join-seam, .jk-join-pill, .jk-join-slot')).toBeNull();
   },
 };
 

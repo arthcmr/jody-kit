@@ -44,14 +44,50 @@ describe('AgentCursor', () => {
     expect(root().querySelector('[data-jk-part="arrow"]')).not.toBeNull();
   });
 
-  it('shows the pill with name and status, and hides it on null', () => {
+  it('shows the label with the status, named for assistive tech, and hides it on null', () => {
     const ref = createRef<AgentCursorHandle>();
     render(<AgentCursor ref={ref} name="Ada" />);
     act(() => ref.current!.setStatus('Adding notes'));
-    expect(screen.getByRole('status')).toHaveTextContent('Ada');
-    expect(screen.getByRole('status')).toHaveTextContent('Adding notes');
+    expect(screen.getByRole('status', { name: 'Ada' })).toHaveTextContent('Adding notes');
     act(() => ref.current!.setStatus(null));
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('an empty status shows the default "Thinking…", and labels.thinking renames it', () => {
+    const { rerender } = render(<AgentCursor status="" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Thinking…');
+    rerender(<AgentCursor status="" labels={{ thinking: 'Pensando…' }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Pensando…');
+  });
+
+  it('the label carries the dots mark and the turning rainbow ring and glow', () => {
+    render(<AgentCursor status="Reading" />);
+    const pill = root().querySelector('[data-jk-part="pill"]')!;
+    expect(pill.querySelector('.jk-agent-dots')).not.toBeNull();
+    expect(pill.querySelectorAll('.jk-agent-rainbow').length).toBe(2);
+    expect(pill.querySelector('.jk-agent-glow .jk-agent-rainbow')).not.toBeNull();
+    expect(pill.querySelector('.jk-agent-ring')).not.toBeNull();
+  });
+
+  it('the icon prop replaces the dots mark', () => {
+    render(<AgentCursor status="Reading" icon={<i data-testid="mine" />} />);
+    expect(screen.getByTestId('mine')).toBeInTheDocument();
+    expect(root().querySelector('.jk-agent-dots')).toBeNull();
+  });
+
+  it('the arrow face is a gradient fed by the arrow tokens, and each cursor gets its own gradient id', () => {
+    render(
+      <>
+        <AgentCursor />
+        <AgentCursor />
+      </>,
+    );
+    const faces = document.querySelectorAll('.jk-agent-face');
+    expect(faces.length).toBe(2);
+    const ids = Array.from(faces).map((f) => /url\(#(.+)\)/.exec(f.getAttribute('fill') ?? '')?.[1]);
+    expect(ids[0]).toBeTruthy();
+    expect(ids[0]).not.toBe(ids[1]);
+    expect(document.getElementById(ids[0]!)?.tagName.toLowerCase()).toBe('lineargradient');
   });
 
   it('moveTo resolves and the cursor ends on the target; the loop stops when idle', async () => {
@@ -190,8 +226,14 @@ describe('AgentCursor', () => {
     expect(onActivate).toHaveBeenCalledOnce();
   });
 
-  it('color sets the cursor color variable', () => {
+  it('color sets the cursor color variable and flattens the arrow face', () => {
     render(<AgentCursor color="#0b99ff" />);
     expect(root().style.getPropertyValue('--jk-agent-color')).toBe('#0b99ff');
+    expect(root()).toHaveAttribute('data-color');
+  });
+
+  it('without a color the arrow keeps its gradient', () => {
+    render(<AgentCursor />);
+    expect(root()).not.toHaveAttribute('data-color');
   });
 });

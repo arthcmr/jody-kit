@@ -4,7 +4,7 @@
  * positions and move with the section. Calendar and Matrix live in calendar.ts and matrix.ts.
  */
 import type { Box, DropCtx, DropPreview, DropTarget, Item, NestSpec, Op, Point } from '../types';
-import { TIDY, pack, shelf, type PackResult, type TidyBox } from '../place/pack';
+import { TIDY, pack, placeIn, shelf, type PackResult, type TidyBox } from '../place/pack';
 import { OpList, boxOf, byOrder, cleanRef, insideStrict, midOf, writeRef } from './rect';
 
 /** areas.js:12: padding around wrapped content, default size. */
@@ -168,6 +168,111 @@ export function tidyAreaOps(area: Item, members: Item[]): Op[] {
     h: Math.max(AREA_WRAP_MIN.h, Math.round(r.h + 2 * P)),
   });
   return list.ops();
+}
+
+// ---------------------------------------------------------------- Organize on drop (areas.js `organizeArea`, D-96, D-99, D-100)
+
+/** Options for `organizeOps`. */
+export interface OrganizeOpts {
+  /** Room kept inside the section's edges (AREA.pad, 48). */
+  pad?: number;
+  /** Room kept between things (TIDY.gap, 24). */
+  gap?: number;
+  /**
+   * Things that carry what sits on them (pass `(o) => !!caps(o).solid`: templates, Links, the calendar). What sits on
+   * one is not placed on its own; it moves with it. Default: nothing carries.
+   */
+  holds?: (o: Item) => boolean;
+}
+
+/**
+ * Organize on drop (D-96, D-99, D-100): what was dropped into `section` from outside it (`newItems`) takes the first
+ * free place that lines up with what is there (`placeIn`), `pad` in from its edges and `gap` clear of everything.
+ * `existing` is what the section already holds (geometric membership, JK-16: `freeMembers`), steps and things on
+ * holders included; none of it moves. Linked cards (same `glue.g`) are placed as one block; a card's stored children
+ * (steps under a task, members of a set) and what sits on a holder move with it, and an open task's steps count in
+ * its height. The section grows when the new things need room and never shrinks. A locked section is left alone.
+ */
+export function organizeOps(section: Item, newItems: Item[], existing: Item[], opts: OrganizeOpts = {}): Op[] {
+  if (section.locked || !newItems.length) return [];
+  const P = opts.pad ?? AREA.pad;
+  const G = opts.gap ?? TIDY.gap;
+  const holds = opts.holds ?? (() => false);
+  const fresh = new Set(newItems.map((o) => o.id));
+  const pool = new Map<string, Item>();
+  for (const o of [...existing, ...newItems]) if (o.id !== section.id) pool.set(o.id, o);
+  const all = [...pool.values()];
+  const holders = all.filter(holds);
+  const isChild = (o: Item) => !!o.parent && o.parent.id !== section.id && pool.has(o.parent.id);
+  const onHolder = (o: Item) => holders.some((h) => h !== o && insideStrict(midOf(o), boxOf(h)));
+  const top = all.filter((o) => !isChild(o) && !onHolder(o));
+  // what moves with `o`: its stored children (recursively) and, for a holder, what sits on it
+  const carried = (o: Item, seen = new Set<string>([o.id])): Item[] => {
+    const out: Item[] = [];
+    for (const c of all) {
+      if (seen.has(c.id)) continue;
+      if (c.parent?.id === o.id || (holds(o) && !isChild(c) && insideStrict(midOf(c), boxOf(o)))) {
+        seen.add(c.id);
+        out.push(c, ...carried(c, seen));
+      }
+    }
+    return out;
+  };
+  // a block's box: its cards, and the open steps hanging under them
+  const extent = (list: Item[]) => {
+    const boxes = list.flatMap((o) => [o, ...(o.fold ? [] : all.filter((c) => c.parent?.id === o.id && !c.fold))]);
+    const l = Math.min(...boxes.map((o) => o.x));
+    const t = Math.min(...boxes.map((o) => o.y));
+    return {
+      x: l,
+      y: t,
+      w: Math.max(...boxes.map((o) => o.x + (o.w || 0))) - l,
+      h: Math.max(...boxes.map((o) => o.y + (o.h || 0))) - t,
+    };
+  };
+  const units: Item[][] = [];
+  const byGroup = new Map<string, Item[]>();
+  for (const o of top) {
+    if (!fresh.has(o.id)) continue;
+    const g = o.glue?.g;
+    if (!g) {
+      units.push([o]);
+      continue;
+    }
+    if (!byGroup.has(g)) {
+      const u: Item[] = [];
+      byGroup.set(g, u);
+      units.push(u);
+    }
+    byGroup.get(g)!.push(o);
+  }
+  if (!units.length) return [];
+  const blocks = units.map((list) => ({ ...extent(list), list })).sort((p, q) => p.y - q.y || p.x - q.x);
+  const placed = top.filter((o) => !fresh.has(o.id)).map((o) => extent([o]));
+  const ops = new OpList();
+  let right = section.x + section.w;
+  let bottom = section.y + section.h;
+  for (const b of blocks) {
+    const spot = placeIn(section, placed, b.w, b.h, { pad: P, gap: G });
+    const dx = Math.round(spot.x - b.x);
+    const dy = Math.round(spot.y - b.y);
+    if (dx || dy) {
+      const moved = new Set<string>();
+      for (const o of b.list)
+        for (const m of [o, ...carried(o)])
+          if (!moved.has(m.id)) {
+            moved.add(m.id);
+            ops.patch(m.id, { x: m.x + dx, y: m.y + dy });
+          }
+    }
+    placed.push({ x: spot.x, y: spot.y, w: b.w, h: b.h });
+    right = Math.max(right, spot.x + b.w + P);
+    bottom = Math.max(bottom, spot.y + b.h + P);
+  }
+  const w = Math.round(right - section.x);
+  const h = Math.round(bottom - section.y);
+  if (w > section.w || h > section.h) ops.patch(section.id, { w: Math.max(w, section.w), h: Math.max(h, section.h) });
+  return ops.ops();
 }
 
 export interface FreeSpec {

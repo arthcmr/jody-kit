@@ -48,6 +48,33 @@ describe('<HandlesOverlay />', () => {
     unmount();
     expect(rt.overlays).toBe(0);
   });
+  it('clips its layer round docked windows (D-103) and draws no corner arcs on them (D-99)', () => {
+    const rt = createFakeRuntime({
+      items: [
+        ...items,
+        {
+          id: 'k',
+          type: 'card',
+          x: 12,
+          y: 12,
+          w: 360,
+          h: 400,
+          data: {},
+          dock: { side: 'left', col: 0, row: 0, w: 360 },
+        },
+      ],
+      state: { hover: { kind: 'dock', id: 'k', zone: 'body' }, phase: 'hover' },
+    });
+    const { container } = render(
+      <div data-jk="board">
+        <HandlesOverlay runtime={rt} reducedMotion />
+      </div>,
+    );
+    const svg = container.querySelector<SVGSVGElement>('[data-jk-part="svg"]')!;
+    expect(svg.style.getPropertyValue('clip-path')).toMatch(/^path\(evenodd/);
+    expect(svg.hasAttribute('data-raised')).toBe(false);
+    expect(container.querySelector('[data-jk-part="corners"]')!.getAttribute('d') ?? '').toBe('');
+  });
   it('finds the runtime from HandlesRuntimeProvider', () => {
     const rt = createFakeRuntime({ items, state: { selection: ['a'] } });
     const { container } = render(

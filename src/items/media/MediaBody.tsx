@@ -16,7 +16,7 @@ export interface MediaCardLabels {
   modelUnavailable?: string;
   /** Accessible title of the PDF frame (default `PDF`). */
   pdf?: string;
-  /** Hint on an idle PDF (default `Double-click to open it`). */
+  /** Hint on a PDF that is not selected on its own (default `Select it to scroll inside; double-click to open it big`). */
   pdfHint?: string;
   /** Audio play button (default `Play`). */
   play?: string;
@@ -40,7 +40,7 @@ export const MEDIA_LABELS: Required<MediaCardLabels> = {
   modelLoading: 'Loading the model…',
   modelUnavailable: '3D preview is not available here.',
   pdf: 'PDF',
-  pdfHint: 'Double-click to open it',
+  pdfHint: 'Select it to scroll inside; double-click to open it big',
   play: 'Play',
   pause: 'Pause',
   connect: 'Connect to a sticky',
@@ -69,7 +69,7 @@ function Missing({ thumb, text }: { thumb?: string; text: string }) {
 export interface MediaBodyProps {
   /** The card's data. */
   data: MediaData;
-  /** True after a double-click on a model or PDF: the pointer goes to the content. */
+  /** True after a double-click on a model, or while a PDF is the only selected item: the pointer goes to the content. */
   active: boolean;
   /** Draws a 3D model; without it a model card shows a note. Lazy components are wrapped in Suspense here. */
   renderModel?: (p: ModelRenderProps) => ReactNode;
@@ -129,7 +129,7 @@ export function MediaBody({ data, active, renderModel, labels }: MediaBodyProps)
     case 'audio':
       return <AudioBody url={url} dur={data.dur} peaks={data.peaks} playLabel={L.play} pauseLabel={L.pause} />;
     case 'pdf':
-      // the PDF viewer takes the pointer only once you double-click into it, so the card still drags and selects
+      // D-115: the PDF viewer takes the pointer only while the card is the only selected item (the card passes `active`), so otherwise the board pans and drags over it
       return (
         <div className="relative h-full w-full overflow-hidden rounded-[14px] bg-white">
           {url && (

@@ -9,6 +9,7 @@ import {
 import { Download } from 'lucide-react';
 import { cx } from '../../internal/cx';
 import type { ItemApi } from '../../board/core/types';
+import { useSoleSelected } from '../containers/context';
 import { MEDIA_LABELS, MediaBody, type MediaCardLabels } from './MediaBody';
 import { MediaLightbox } from './MediaLightbox';
 import { KIND_ICON } from './kindIcons';
@@ -62,6 +63,9 @@ export const MediaCard = forwardRef<HTMLDivElement, MediaCardProps>(function Med
   useEffect(() => {
     if (!api.selected) setActive(false);
   }, [api.selected]);
+  // D-115: a selected PDF scrolls and works inside; not selected, the board pans and drags over it
+  const sole = useSoleSelected(item.id, !!api.selected);
+  const pdfLive = d.kind === 'pdf' && sole;
   const Icon = KIND_ICON[d.kind] ?? KIND_ICON.file;
   return (
     <div
@@ -87,7 +91,7 @@ export const MediaCard = forwardRef<HTMLDivElement, MediaCardProps>(function Med
       }}
     >
       <div data-jk-part="body" className={d.voice ? 'h-[76px] shrink-0' : 'min-h-0 flex-1'}>
-        <MediaBody data={d} active={active} renderModel={renderModel} labels={labels} />
+        <MediaBody data={d} active={active || pdfLive} renderModel={renderModel} labels={labels} />
       </div>
       {/* a voice note shows what you said, which is what the assistant works from */}
       {d.voice && (

@@ -1,5 +1,5 @@
 // Public entry for jody-kit/board/full: the whole board experience from the kit. FullBoard is <Board> with every kit
-// widget, the handles overlay and all chrome (context menu, selection bar, edges, mini map, zoom, dock sidebars), and
+// widget, the handles overlay and its chrome (context menu, selection bar, edges, zoom, dock sidebars; the mini map on request), and
 // the providers the widgets read. Sits above jody-kit/board, which stays lean: nothing there imports this module.
 export {
   FullBoard,

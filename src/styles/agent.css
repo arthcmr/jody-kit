@@ -33,39 +33,119 @@
 .jk-agent-cursor:not([data-visible]) .jk-agent-hit {
   pointer-events: none;
 }
+@property --jk-agent-ang {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
 .jk-agent-rot {
   position: absolute;
-  left: -2px;
-  top: -2px;
+  left: -3px;
+  top: -3px;
   display: block;
-  transform-origin: 2px 2px;
+  transform-origin: 3px 3px;
 }
-.jk-agent-arrow {
+.jk-agent-cursor .jk-agent-rot .jk-agent-arrow {
   display: block;
-  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--jk-agent-color, rgb(84 56 214)) 35%, transparent));
+  transform-origin: 3px 3px;
 }
-.jk-agent-arrow path {
-  fill: var(--jk-agent-color, rgb(var(--jody)));
+.jk-agent-ink {
+  fill: #000;
 }
-.jk-agent-pill {
+.jk-agent-rim {
+  fill: #fff;
+}
+.jk-agent-stop-a {
+  stop-color: var(--jody-arrow-a);
+}
+.jk-agent-stop-b {
+  stop-color: var(--jody-arrow-b);
+}
+/* another presence passes a colour: the face is flat in it */
+.jk-agent-cursor[data-color] .jk-agent-face {
+  fill: var(--jk-agent-color);
+}
+/* the label: black, a thin rainbow ring that turns, and a soft glow of the same light */
+.jk-agent-think {
   position: absolute;
-  left: 22px;
-  top: 26px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  border-radius: 10px;
-  background: #1c1c1c;
-  padding: 6px 12px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  box-shadow: 0 0 0 2px var(--canvas);
+  left: 23.5px;
+  top: 30.5px;
+  display: block;
+  border-radius: 1.5px 6px 6px 6px;
+  --jk-agent-ang: 0deg;
+  animation: jk-agent-rainbow-turn 7s linear infinite;
 }
-.jk-agent-status {
-  font-weight: 500;
-  color: #c9c9c9;
+.jk-agent-rainbow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: conic-gradient(
+    from calc(90deg + var(--jk-agent-ang)),
+    var(--jody-rainbow-1) 0%,
+    var(--jody-rainbow-2) 12.4%,
+    var(--jody-rainbow-3) 35%,
+    var(--jody-rainbow-4) 50%,
+    var(--jody-rainbow-5) 63.5%,
+    var(--jody-rainbow-6) 84.1%,
+    var(--jody-rainbow-1) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.jk-agent-ring {
+  inset: -0.5px;
+  border-radius: 2px 6.5px 6.5px 6.5px;
+}
+.jk-agent-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  filter: blur(8.7px);
+  pointer-events: none;
+}
+.jk-agent-glow > .jk-agent-rainbow {
+  padding: 2px;
+  inset: -1px;
+  border-radius: 6px;
+}
+.jk-agent-label {
+  position: relative;
+  display: flex;
+  height: 29.5px;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  border-radius: 1.5px 6px 6px 6px;
+  background: #000;
+  padding: 0 7px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+}
+.jk-agent-dots {
+  flex: none;
+}
+.jk-agent-dots circle {
+  fill: #fff;
+}
+@keyframes jk-agent-rainbow-turn {
+  to {
+    --jk-agent-ang: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-agent-think {
+    animation: none;
+  }
+}
+:root[data-reduced-motion='true'] .jk-agent-think {
+  animation: none;
 }
 .jk-agent-tip {
   position: absolute;

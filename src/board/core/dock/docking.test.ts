@@ -18,7 +18,7 @@ import {
   undock,
   type DockWindows,
 } from './docking';
-import { DOCK_W, asDockable, commitDock, dockItems, trackDock } from './dockOps';
+import { asDockable, commitDock, dockItems, floatOps, trackDock } from './dockOps';
 
 const W = (id: string, w = 320, dock?: Omit<DockRef, 'w'> & { w?: number }): Item => ({
   id,
@@ -82,7 +82,16 @@ describe('docking (ported from lib/docking.test.js)', () => {
     expect(Math.round(L.b!.y + L.b!.h)).toBe(900 - FLOAT.foot);
     const H = 900 - FLOAT.head - FLOAT.foot;
     expect(columnHeights([{ dock: { h: 200 } }, {}], H)).toEqual([200, H - DOCK.gap - 200]);
-    expect(columnHeights([{ dock: { h: 200 } }, { dock: { h: 150 } }], H)).toEqual([200, 150]);
+    // D-97: every window set: they keep their proportions and fill the column
+    const both = columnHeights([{ dock: { h: 200 } }, { dock: { h: 150 } }], H);
+    expect(Math.abs(both[0]! + both[1]! + DOCK.gap - H)).toBeLessThanOrEqual(1);
+    expect(Math.abs(both[0]! / both[1]! - 200 / 150)).toBeLessThan(0.02);
+    // one window with a set height fills the column too
+    expect(columnHeights([{ dock: { h: 200 } }], H)[0]).toBe(H);
+    // a folded window does not count as flexible: the set one still fills what is left
+    const withFold = columnHeights([{ fold: true }, { dock: { h: 200 } }], H);
+    expect(withFold[0]).toBe(DOCK.collapsedH);
+    expect(Math.abs(withFold[1]! - (H - DOCK.gap - DOCK.collapsedH))).toBeLessThanOrEqual(1);
     const hs = columnHeights([{ dock: { h: 900 } }, { dock: { h: 900 } }], H);
     expect(hs[0]! + hs[1]! + DOCK.gap <= H + 1 && hs[0]! >= DOCK.minH).toBe(true);
     expect(columnHeights([{ fold: true, dock: { h: 300 } }, {}], H)[0]).toBe(DOCK.collapsedH);
@@ -100,7 +109,8 @@ describe('docking extras', () => {
     expect(L.a!.x).toBe(1500 - 8 - 300);
     expect(L.l!.x).toBe(108);
     // right side: the right quarter (toward the edge) inserts at the same column
-    const t = dockTarget(ws, { x: L.a!.x + 290, y: 300 }, 1500, 900, 'm')!;
+    // (with one column only: two columns in total are the cap, D-94)
+    const t = dockTarget({ a: ws.a!, m: ws.m! }, { x: L.a!.x + 290, y: 300 }, 1500, 900, 'm')!;
     expect(t).toMatchObject({ side: 'right', col: 0, newCol: true, where: 'right' });
     const above = dockTarget(ws, { x: L.a!.x + 150, y: 100 }, 1500, 900, 'm')!;
     expect(above).toMatchObject({ where: 'above', row: 0, newCol: false });
@@ -175,22 +185,28 @@ describe('dock width and column count (D-94, D-97)', () => {
 describe('dockOps', () => {
   const links: Item = { id: 'l', type: 'linkset', x: 0, y: 0, w: 900, h: 600, data: { view: 'gallery' } };
 
-  it('asDockable and dockItems use the sidebar width', () => {
-    expect(asDockable(links).w).toBe(DOCK_W.linkset);
-    expect(asDockable({ ...links, type: 'conn' }).w).toBe(360);
-    expect(asDockable(links, 500).w).toBe(500);
-    expect(asDockable({ ...links, dock: { side: 'left', col: 0, row: 0, w: 300 } }).w).toBe(300);
+  it('asDockable and dockItems use the sidebar width (dockWidthFor)', () => {
+    expect(asDockable(links, { width: 420 }).w).toBe(420);
+    expect(asDockable({ ...links, type: 'conn' }, { width: 360 }).w).toBe(360);
+    // no declared width: its own width clamped to 280..480
+    expect(asDockable(links).w).toBe(DOCK.autoMaxW);
+    expect(asDockable({ ...links, w: 100 }, {}).w).toBe(DOCK.autoMinW);
+    expect(asDockable({ ...links, dock: { side: 'left', col: 0, row: 0, w: 300 } }, { width: 420 }).w).toBe(300);
     const d = dockItems(
       [links, { ...links, id: 'x', type: 'sticky' }],
       (o) => o.type === 'linkset',
-      () => 410,
+      () => ({ width: 410 }),
     );
     expect(Object.keys(d)).toEqual(['l']);
     expect(d.l!.w).toBe(410);
   });
 
   it('commitDock switches to the docked view and back (D-47)', () => {
-    const ops = commitDock({ l: links }, { l: { side: 'left', col: 0, row: 0 } }, { view: () => 'compact' });
+    const ops = commitDock(
+      { l: links },
+      { l: { side: 'left', col: 0, row: 0 } },
+      { view: () => 'compact', width: () => 420 },
+    );
     expect(ops).toEqual([
       {
         op: 'patch',
@@ -226,8 +242,136 @@ describe('dockOps', () => {
       set: { dock: { side: 'left', col: 0, row: 0, w: 380 } },
       data: { view: 'compact' },
     });
+    // `cap` gives width and view in one
     expect(
-      commitDock({ c: { ...links, id: 'c', type: 'conn' } }, { c: { side: 'left', col: 0, row: 0 } })[0],
+      commitDock(
+        { c: { ...links, id: 'c', type: 'conn' } },
+        { c: { side: 'left', col: 0, row: 0 } },
+        {
+          cap: () => ({ width: 360 }),
+        },
+      )[0],
     ).toMatchObject({ set: { dock: { w: 360 } } });
+    // nothing declared: the card's own width, clamped
+    expect(commitDock({ c: { ...links, id: 'c', w: 300 } }, { c: { side: 'left', col: 0, row: 0 } })[0]).toMatchObject({
+      set: { dock: { w: 300 } },
+    });
+  });
+});
+
+describe('D-94, D-99: column cap and one drop place per gap (ported from lib/docking.test.js)', () => {
+  it('D-94: two docked columns at most, both sides together', () => {
+    const ws = byId([
+      W('a', 360, { side: 'left', col: 0, row: 0 }),
+      W('b', 300, { side: 'right', col: 0, row: 0 }),
+      W('c', 280),
+    ]);
+    // both edges already hold a column: no third one, at an edge or beside a window
+    expect(dockTarget(ws, { x: 10, y: 30 }, 1500, 900, 'c')).toBeNull();
+    expect(dockTarget(ws, { x: 1495, y: 30 }, 1500, 900, 'c')).toBeNull();
+    const t = dockTarget(ws, { x: 360, y: 700 }, 1500, 900, 'c')!; // the outer quarter of a
+    expect(t.newCol).toBe(false);
+    expect(t.where).toBe('below');
+    // with one column, a second one is still fine
+    const one = { a: ws.a!, c: ws.c! };
+    expect(dockTarget(one, { x: 1495, y: 300 }, 1500, 900, 'c')!.newCol).toBe(true);
+    // the dragged window itself does not count (moving one of the two columns)
+    expect(dockTarget(ws, { x: 1495, y: 30 }, 1500, 900, 'b')!.newCol).toBe(true);
+    // two columns on one side count too
+    const two = byId([
+      W('a', 300, { side: 'left', col: 0, row: 0 }),
+      W('b', 300, { side: 'left', col: 1, row: 0 }),
+      W('c'),
+    ]);
+    expect(dockTarget(two, { x: 1495, y: 300 }, 1500, 900, 'c')).toBeNull();
+  });
+
+  it('D-99: the gap between two docked windows is one drop place with one preview', () => {
+    const ws = byId([
+      W('a', 300, { side: 'left', col: 0, row: 0 }),
+      W('b', 300, { side: 'left', col: 0, row: 1 }),
+      W('c', 280),
+    ]);
+    const { rects } = dockLayout({ a: ws.a!, b: ws.b! }, 1500, 900);
+    const A = rects.a!;
+    const B = rects.b!;
+    const low = dockTarget(ws, { x: A.x + A.w / 2, y: A.y + A.h * 0.8 }, 1500, 900, 'c')!; // lower half of the top one
+    const high = dockTarget(ws, { x: B.x + B.w / 2, y: B.y + B.h * 0.2 }, 1500, 900, 'c')!; // upper half of the bottom one
+    expect(low).toEqual(high);
+    expect(low).toMatchObject({ ref: 'a', where: 'below', row: 1, newCol: false });
+    // only the top window offers 'above'
+    expect(dockTarget(ws, { x: A.x + A.w / 2, y: A.y + 10 }, 1500, 900, 'c')).toMatchObject({
+      ref: 'a',
+      where: 'above',
+      row: 0,
+    });
+    // the lower half of the last window: below it
+    expect(dockTarget(ws, { x: B.x + B.w / 2, y: B.y + B.h - 10 }, 1500, 900, 'c')).toMatchObject({
+      ref: 'b',
+      where: 'below',
+      row: 2,
+    });
+  });
+
+  it('dockWidthFor keeps a user width within DOCK.minW..DOCK.maxW', () => {
+    expect(dockWidthFor({ w: 300, dock: { side: 'left', col: 0, row: 0, w: 900 } }, {})).toBe(DOCK.maxW);
+    expect(dockWidthFor({ w: 300, dock: { side: 'left', col: 0, row: 0, w: 100 } }, {})).toBe(DOCK.minW);
+  });
+});
+
+describe('D-97: docking leaves the link group, floating finds a free spot', () => {
+  const card = (id: string, x: number, extra: Partial<Item> = {}): Item => ({
+    id,
+    type: 'doc',
+    x,
+    y: 0,
+    w: 200,
+    h: 100,
+    data: {},
+    ...extra,
+  });
+
+  it('commitDock takes a linked card out of its group without the nudge', () => {
+    const a = card('a', 0, { glue: { g: 'g1', ax: 'row' } });
+    const b = card('b', 208, { glue: { g: 'g1', ax: 'row' } });
+    const c = card('c', 416, { glue: { g: 'g1', ax: 'row' } });
+    const ops = commitDock({ a, b, c }, { b: { side: 'left', col: 0, row: 0 } });
+    const pb = ops.find((o) => o.op === 'patch' && o.id === 'b') as Extract<(typeof ops)[number], { op: 'patch' }>;
+    expect(pb.set.dock).toMatchObject({ side: 'left', w: 280 });
+    expect('glue' in pb.set && pb.set.glue === undefined).toBe(true);
+    expect(pb.set.x).toBeUndefined(); // no nudge
+    // the rest closes up: c moves next to a
+    const pc = ops.find((o) => o.op === 'patch' && o.id === 'c') as Extract<(typeof ops)[number], { op: 'patch' }>;
+    expect(pc.set.x).toBe(208);
+    // ops are merged: one patch per id
+    expect(new Set(ops.map((o) => (o.op === 'patch' ? o.id : ''))).size).toBe(ops.length);
+    // a card on its own: just the dock patch
+    expect(commitDock({ a: card('a', 0) }, { a: { side: 'left', col: 0, row: 0 } })).toHaveLength(1);
+  });
+
+  it('floatOps undocks, restores the view and lands where it covers nothing', () => {
+    const d = card('d', 0, {
+      dock: { side: 'right', col: 0, row: 0, w: 360, prevView: 'gallery' },
+      data: { view: 'compact' },
+    });
+    const e = card('e', 0, { dock: { side: 'right', col: 0, row: 1, w: 360 } });
+    const windows = byId([d, e]);
+    const others = [{ id: 'x', x: -150, y: -100, w: 300, h: 200 }];
+    const ops = floatOps({ d, e }, windows, 'd', { others });
+    const pd = ops.find((o) => o.op === 'patch' && o.id === 'd') as Extract<(typeof ops)[number], { op: 'patch' }>;
+    expect(pd.set.dock).toBeUndefined();
+    expect('dock' in pd.set).toBe(true);
+    expect(pd.data).toEqual({ view: 'gallery' });
+    // its spot keeps clear of x (PLACE_GAP 60)
+    const r = { x: pd.set.x!, y: pd.set.y!, w: 200, h: 100 };
+    const hit = r.x < 150 + 60 && r.x + r.w + 60 > -150 && r.y < 100 + 60 && r.y + r.h + 60 > -100;
+    expect(hit).toBe(false);
+    // the window below moves up
+    expect(ops.find((o) => o.op === 'patch' && o.id === 'e')).toMatchObject({ set: { dock: { row: 0 } } });
+    // a drop point: centred there when clear
+    const at = floatOps({ d, e }, windows, 'd', { at: { x: 2000, y: 2000 }, others });
+    expect(at.find((o) => o.op === 'patch' && o.id === 'd')).toMatchObject({ set: { x: 1900, y: 1950 } });
+    // not docked: nothing
+    expect(floatOps({ a: card('a', 0) }, {}, 'a')).toEqual([]);
   });
 });

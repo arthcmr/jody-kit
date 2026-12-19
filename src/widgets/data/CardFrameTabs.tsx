@@ -9,6 +9,10 @@ export interface CardFrameTab {
   title: string;
   /** Logo or icon, 16 px. */
   icon?: ReactNode;
+  /** Hover text of the whole tab. Default is the title. */
+  hint?: string;
+  /** Trailing mark after the title: a count or a status dot. */
+  badge?: ReactNode;
 }
 
 export interface CardFrameTabsProps {
@@ -74,7 +78,7 @@ export function CardFrameTabs({
             data-jk-interactive=""
             aria-selected={on}
             tabIndex={on ? 0 : -1}
-            title={t.title}
+            title={t.hint ?? t.title}
             onPointerDown={onTabPointerDown ? (e) => onTabPointerDown(t.id, e) : undefined}
             onClick={(e) => !e.defaultPrevented && onChange(t.id)}
             className={cx(
@@ -84,6 +88,11 @@ export function CardFrameTabs({
           >
             {t.icon != null && <span className="grid h-[18px] w-[18px] flex-none place-items-center">{t.icon}</span>}
             <span className="truncate">{t.title}</span>
+            {t.badge != null && (
+              <span data-jk-part="tab-badge" className="grid flex-none place-items-center">
+                {t.badge}
+              </span>
+            )}
           </button>
         );
       })}

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { archiveWidget, calendarWidget, matrixWidget } from 'jody-kit/items';
+import type { Item } from '../../src/board/core/types';
+import { archiveWidget, calendarWidget, matrixWidget, sampleCalendar } from 'jody-kit/items';
 import { MiniBoard } from './ContainersHarness';
 
 // Label pills, the drop pill, the today marker and the Jody tag keep the app's colours (white on core TEMPLATES tints,
@@ -11,7 +12,11 @@ const meta = {
   title: 'Items/Containers/Planning',
   parameters: {
     layout: 'padded',
-    docs: { description: { component: 'Calendar (month view), the planning Matrix and the Archive zone.' } },
+    docs: {
+      description: {
+        component: 'Calendar (Year, Month, Week and Day views), the planning Matrix and the Archive zone.',
+      },
+    },
   },
 } satisfies Meta;
 export default meta;
@@ -55,6 +60,51 @@ export const CalendarNavigate: Story = {
     const c = within(canvasElement);
     await userEvent.click(c.getByRole('button', { name: 'Next month' }));
     await expect(canvasElement.querySelector('[data-jk="calendar"]')?.getAttribute('data-month')).toBe('2026-02');
+  },
+};
+
+/** A calendar on `view` and `day` with synthetic notes on the days it shows (in the Year view they wait, with their dates). */
+const calendarOn = (view: 'year' | 'month' | 'week' | 'day', day: string, n = 5): Item[] => {
+  const base = calendarWidget.sample(1, { x: 0, y: 0 }, 'cal')[0]!;
+  return sampleCalendar({ ...base, data: { ...base.data, view, day, month: day.slice(0, 7) } }, 3, n);
+};
+export const CalendarYear: Story = {
+  parameters: CONTRAST_KNOWN,
+  render: () => <MiniBoard items={calendarOn('year', '2026-01-14', 9)} zoom={0.6} />,
+};
+export const CalendarYearDark: Story = { ...CalendarYear, globals: { theme: 'dark' } };
+export const CalendarWeek: Story = {
+  parameters: CONTRAST_KNOWN,
+  render: () => <MiniBoard items={calendarOn('week', '2026-01-14', 4)} zoom={0.6} />,
+};
+export const CalendarWeekDark: Story = { ...CalendarWeek, globals: { theme: 'dark' } };
+export const CalendarDay: Story = {
+  parameters: CONTRAST_KNOWN,
+  render: () => <MiniBoard items={calendarOn('day', '2026-01-14', 3)} zoom={0.6} />,
+};
+export const CalendarDayDark: Story = { ...CalendarDay, globals: { theme: 'dark' } };
+/** A small calendar: the Year view's months share the box instead of overlapping. */
+export const CalendarYearSmall: Story = {
+  parameters: CONTRAST_KNOWN,
+  render: () => (
+    <MiniBoard
+      items={calendarOn('year', '2026-01-14', 6).map((c) => (c.type === 'calendar' ? { ...c, w: 840, h: 620 } : c))}
+      zoom={0.8}
+    />
+  ),
+};
+export const CalendarSwitchView: Story = {
+  parameters: CONTRAST_KNOWN,
+  render: () => <MiniBoard items={calendarWidget.sample(2, { x: 0, y: 0 }, 'cal')} zoom={0.6} />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole('radio', { name: 'Week' }));
+    await expect(canvasElement.querySelector('[data-jk="calendar"]')?.getAttribute('data-view')).toBe('week');
+    await userEvent.click(c.getByRole('button', { name: 'Next week' }));
+    await userEvent.click(c.getByRole('radio', { name: 'Year' }));
+    await expect(canvasElement.querySelectorAll('[data-jk-part="month-card"]')).toHaveLength(12);
+    await userEvent.click(c.getByRole('button', { name: 'March' }));
+    await expect(canvasElement.querySelector('[data-jk="calendar"]')?.getAttribute('data-month')).toBe('2026-03');
   },
 };
 

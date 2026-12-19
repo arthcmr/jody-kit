@@ -73,6 +73,8 @@ describe('createAllWidgets', () => {
       'table',
       'slack',
       'link',
+      'timer',
+      'music',
     ])
       expect(types).toContain(t);
     expect(new Set(types).size).toBe(types.length);
@@ -115,12 +117,16 @@ describe('helpers', () => {
 });
 
 describe('FullBoard', () => {
-  it('mounts the board with the handles overlay, mini map and zoom controls by default', () => {
+  it('mounts the board with the handles overlay and zoom controls by default, and no mini map', () => {
     const { container } = setup([sticky('s', 0, 0)]);
     expect(container.querySelector('[data-jk="board"]')).not.toBeNull();
     expect(container.querySelector('[data-jk="handles"]')).not.toBeNull();
-    expect(container.querySelector('[data-jk="minimap"]')).not.toBeNull();
+    expect(container.querySelector('[data-jk="minimap"]')).toBeNull();
     expect(container.querySelector('[data-jk="zoom-controls"]')).not.toBeNull();
+  });
+  it('shows the mini map when the prop asks for it', () => {
+    const { container } = setup([sticky('s', 0, 0)], { minimap: true });
+    expect(container.querySelector('[data-jk="minimap"]')).not.toBeNull();
   });
   it('switches each piece off by prop', () => {
     const { container } = setup([sticky('s', 0, 0)], { handles: false, minimap: false, zoom: false });

@@ -41,13 +41,19 @@ export function wavUrl(seconds = 3): string {
 }
 
 /** 56 peaks with a speech-like envelope (fixed, no randomness). */
-export const PEAKS = Array.from({ length: 56 }, (_, i) => Math.min(1, 0.15 + Math.abs(Math.sin(i * 0.37)) * 0.55 + Math.abs(Math.sin(i * 1.3)) * 0.25));
+export const PEAKS = Array.from({ length: 56 }, (_, i) =>
+  Math.min(1, 0.15 + Math.abs(Math.sin(i * 0.37)) * 0.55 + Math.abs(Math.sin(i * 1.3)) * 0.25),
+);
 
 /** An eight-sided gem as OBJ text with flat normals, so a model preview has something real to load. */
 export function gemObj(): string {
   const top = [0, 1, 0];
   const bot = [0, -1, 0];
-  const ring = Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * Math.PI * 2) * 0.8, 0, Math.sin((i / 8) * Math.PI * 2) * 0.8]);
+  const ring = Array.from({ length: 8 }, (_, i) => [
+    Math.cos((i / 8) * Math.PI * 2) * 0.8,
+    0,
+    Math.sin((i / 8) * Math.PI * 2) * 0.8,
+  ]);
   const v: number[][] = [top, bot, ...ring];
   const tris: number[][] = [];
   for (let i = 0; i < 8; i++) {
@@ -75,7 +81,13 @@ export const gemUrl = (): string => URL.createObjectURL(new Blob([gemObj()], { t
 
 const base = { x: 0, y: 0, w: 380, h: 320 };
 /** A media board item. */
-export const mediaItem = (data: MediaData, o: Partial<Omit<MediaItem, 'data'>> = {}): MediaItem => ({ id: 'm1', type: 'media', ...base, ...o, data });
+export const mediaItem = (data: MediaData, o: Partial<Omit<MediaItem, 'data'>> = {}): MediaItem => ({
+  id: 'm1',
+  type: 'media',
+  ...base,
+  ...o,
+  data,
+});
 
 /** A fixed-size box for a card, on the board's canvas color. */
 export function Box({ w, h, children, style }: { w: number; h: number; children: ReactNode; style?: CSSProperties }) {

@@ -24,7 +24,7 @@ export const SIZES: ReadonlyArray<{ v: number; name: string }> = [
 export const FS_MIN = 8;
 export const FS_MAX = 96;
 
-/** Standard face height of a main sticky; a taller card scales its face (D-36). */
+/** Standard height and width of a main sticky. D-95: sizing a sticky makes the box bigger, not its text (the face no longer scales, D-36 is gone). */
 export const BASE_H = 112;
 
 /** "Auto", a size name, or the number. */
@@ -34,16 +34,13 @@ export const sizeName = (fs: number | null | undefined, auto = 'Auto'): string =
 /** CSS font-family for a font key. */
 export const fontCss = (v: string | null | undefined): string => FONTS.find((f) => f.v === v)?.css ?? 'inherit';
 
-/** Scale of a main sticky's face: its height over 112, at least 0.75 (Sticky.jsx:81). */
-export const faceScale = (h: number | undefined): number => Math.max(0.75, (h || BASE_H) / BASE_H);
-
 /**
- * The automatic text size of a main sticky (Sticky.jsx:83-86), by text length only. Wide (face width 140 or more):
- * over 70 chars 13, over 40 chars 14, else 15.5. Square: over 60 chars 12, over 34 chars 13, else 14.
+ * The automatic text size of a main sticky (Sticky.jsx:83-86), by text length only. Wide (width 140 or more):
+ * over 70 chars 13, over 40 chars 14, else 15.5. Square: over 60 chars 12, over 34 chars 13, else 14. The height does
+ * not matter (D-95: the text keeps its size when the card is sized up).
  */
-export function stickyAutoSize(w: number | undefined, h: number | undefined, len: number): number {
-  const k = faceScale(h);
-  const wide = (w || BASE_H) / k >= 140;
+export function stickyAutoSize(w: number | undefined, _h: number | undefined, len: number): number {
+  const wide = (w || BASE_H) >= 140;
   return wide ? (len > 70 ? 13 : len > 40 ? 14 : 15.5) : len > 60 ? 12 : len > 34 ? 13 : 14;
 }
 
@@ -90,15 +87,15 @@ export const paperVars = (c: { bg: string; edge: string; ink: string }): CSSProp
 
 /** Words of the author tag. */
 export interface StickyTagLabels {
-  you: string;
   jody: string;
   someone: string;
 }
-export const STICKY_TAG_LABELS: StickyTagLabels = { you: 'You', jody: 'Jody', someone: 'Someone' };
+export const STICKY_TAG_LABELS: StickyTagLabels = { jody: 'Jody', someone: 'Someone' };
 
 /**
  * The little tag in the top-left corner (Sticky.jsx stickyTag): the source, a colleague's name on a shared page, or
- * who wrote it. `by` is the item's author ('you', 'user', 'jody' or a name). CSS shows it upper-case.
+ * who wrote it. `by` is the item's author ('you', 'user', 'jody' or a name). CSS shows it upper-case. D-95: the owner's
+ * own notes carry no tag, so the result is '' for them (the Inspector still names the author, `itemRows`).
  */
 export function stickyTag(
   by: string | undefined,
@@ -110,6 +107,6 @@ export function stickyTag(
   // D-85: on a company page, who wrote it
   if (d.remote && d.who?.id && d.who.id !== opts.meId) return d.who.name || l.someone;
   if (by === 'jody') return l.jody;
-  if (!by || by === 'you' || by === 'user') return l.you;
+  if (!by || by === 'you' || by === 'user') return '';
   return by;
 }

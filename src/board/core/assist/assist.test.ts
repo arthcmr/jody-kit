@@ -291,3 +291,68 @@ describe('stops', () => {
     expect(stopResize([{ x: 500, y: 150, w: 10, h: 10, g: 24 }], k, 'nw', 300, 300).h).toBe(300);
   });
 });
+
+describe('zone mode (D-105: solid zones keep the safe area)', () => {
+  // T is a template (solid zone) with a card on it; L is another solid zone; S a section (zone, not solid)
+  const T = card('T', 0, 0, 400, 300, { type: 'frame' });
+  const onT = card('onT', 50, 50, 100, 100);
+  const L = card('L', 600, 0, 300, 300, { type: 'linkset' });
+  const onL = card('onL', 650, 50, 100, 100);
+  const loose = card('loose', 0, 500, 100, 100);
+  const S = card('S', 0, -800, 400, 300, { type: 'area' });
+  const caps = {
+    isZone: (o: Item) => ['frame', 'linkset', 'area'].includes(o.type),
+    solid: (o: Item) => o.type === 'frame' || o.type === 'linkset',
+  };
+  const zs = (over: Partial<AssistSetup> = {}): AssistSetup => ({
+    carry: ['T', 'onT'],
+    leadId: 'T',
+    items: [T, onT, L, onL, loose, S],
+    settings,
+    ...caps,
+    ...over,
+  });
+
+  it('a moving solid zone sets up in zone mode; its cards ride along and other solid zones are obstacles', () => {
+    const st = createAssist(zs())!;
+    expect(st.zoneMode).toBe(true);
+    expect(st.movers.map((o) => o.id)).toEqual(['T']);
+    expect(st.start).toEqual({ x: 0, y: 0, w: 400, h: 300 });
+    // L is an obstacle, the card on L is covered by L's room, the section is not, the loose card is
+    expect(st.obstacles.map((o) => o.id).sort()).toEqual(['L', 'loose']);
+    // without the `solid` predicate a zone turns the assist off, as before
+    expect(createAssist(zs({ solid: undefined }))).toBeNull();
+    // a section (zone, not solid) carried with it still turns it off
+    expect(createAssist(zs({ carry: ['T', 'S'] }))).toBeNull();
+    // carrying a card: no zone mode, zones are no obstacles
+    const c = createAssist(zs({ carry: ['loose'], leadId: 'loose' }))!;
+    expect(c.zoneMode).toBe(false);
+    expect(c.obstacles.map((o) => o.id).sort()).toEqual(['onL', 'onT']);
+  });
+
+  it('keeps the safe distance, never breaks through, never links', () => {
+    const st = createAssist(zs({ items: [T, onT, L] }))!;
+    // pushing far into L: held at the safe gap, no break-through, no join
+    const r = assistStep(st, { raw: { x: 260, y: 0 }, zoom: 1 });
+    expect(r.offset).toEqual({ x: 600 - 24 - 400, y: 0 });
+    expect(r.breakThrough).toBe(false);
+    expect(r.join).toBeNull();
+    expect(r.tab).toBeNull();
+    expect(r.pressing).toMatchObject({ id: 'L', side: 'w' });
+    expect(assistCommit(r.state)).toBeNull();
+    // the join reach and tabs stay off too
+    const reach = createAssist(zs({ items: [T, onT, L], reach: { size: 200 }, tabsOk: () => true }))!;
+    const r2 = assistStep(reach, { raw: { x: 150, y: 0 }, zoom: 1 });
+    expect(r2.join).toBeNull();
+    expect(r2.breakThrough).toBe(false);
+    // standBack boxes do not switch it off
+    const sb = createAssist(zs({ items: [T, onT, L], standBack: [{ x: -1000, y: -1000, w: 5000, h: 5000 }] }))!;
+    expect(assistStep(sb, { raw: { x: 260, y: 0 }, zoom: 1 }).offset.x).toBe(176);
+  });
+
+  it('a card carried with the zone but outside it still keeps the distance', () => {
+    const out = card('out', 0, 320, 100, 100);
+    const st = createAssist(zs({ carry: ['T', 'onT', 'out'], items: [T, onT, out, L] }))!;
+    expect(st.movers.map((o) => o.id)).toEqual(['T', 'out']);
+  });
+});

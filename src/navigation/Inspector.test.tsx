@@ -36,6 +36,10 @@ describe('agoLabel and itemRows', () => {
     ]);
     expect(itemRows({ ...item, by: 'you', locked: true }, { now: NOW })[3]!.value).toBe('Yes');
     expect(itemRows({ ...item, by: 'Maya' }, { now: NOW })[0]!.value).toBe('Maya');
+    // D-95: a sticky shows no "You" tag on its face, but the Inspector still names its author, "You" when it is the owner's
+    expect(itemRows({ ...item, by: 'you' }, { now: NOW })[0]!.value).toBe('You');
+    expect(itemRows({ ...item, by: undefined }, { now: NOW })[0]!.value).toBe('You');
+    expect(itemRows({ ...item, by: undefined }, { now: NOW, labels: { you: 'Me' } })[0]!.value).toBe('Me');
   });
 });
 

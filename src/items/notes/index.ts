@@ -37,7 +37,6 @@ export {
   STICKY_TAG_LABELS,
   sizeName,
   fontCss,
-  faceScale,
   stickyAutoSize,
   textStyle,
   bullets,

@@ -3,7 +3,8 @@
 import { defineWidget, card, note, zone, createMemoryStore, type Item, type WidgetRenderProps } from 'jody-kit/board';
 import { cellsDropTarget, cellsReflow } from 'jody-kit/board/core';
 
-const surface = 'relative h-full w-full overflow-hidden rounded-[18px] bg-[var(--panel)] shadow-[0_0_0_1px_var(--pline)]';
+const surface =
+  'relative h-full w-full overflow-hidden rounded-[18px] bg-[var(--panel)] shadow-[0_0_0_1px_var(--pline)]';
 
 function CardView({ item, api }: WidgetRenderProps) {
   return (
@@ -17,7 +18,10 @@ function CardView({ item, api }: WidgetRenderProps) {
 function StickyView({ item, api }: WidgetRenderProps) {
   const steps = api.children.length;
   return (
-    <div data-card="" className="relative h-full w-full rounded-[16px] bg-[var(--acc-soft)] p-3 shadow-[0_0_0_1px_var(--pline)]">
+    <div
+      data-card=""
+      className="relative h-full w-full rounded-[16px] bg-[var(--acc-soft)] p-3 shadow-[0_0_0_1px_var(--pline)]"
+    >
       <div className="text-[13px] font-medium text-ink">{String(item.data.text ?? '')}</div>
       {steps > 0 && <div className="mt-1 text-[11px] text-ink/60">{steps} steps</div>}
     </div>
@@ -64,7 +68,10 @@ function FrameView({ item }: WidgetRenderProps) {
       </div>
       <div className="flex flex-1">
         {labels.map((l, i) => (
-          <div key={l} className={`flex-1 px-4 pt-3 text-[12px] text-ink/60 ${i ? 'border-l border-[var(--pline)]' : ''}`}>
+          <div
+            key={l}
+            className={`flex-1 px-4 pt-3 text-[12px] text-ink/60 ${i ? 'border-l border-[var(--pline)]' : ''}`}
+          >
             {l}
           </div>
         ))}
@@ -91,7 +98,14 @@ export const textWidget = defineWidget({
   type: 'text',
   title: 'Text',
   render: TextView,
-  caps: card({ min: { w: 120, h: 40 }, resize: { autoHeight: true }, link: false, tabs: undefined, dock: undefined, fold: undefined }),
+  caps: card({
+    min: { w: 120, h: 40 },
+    resize: { autoHeight: true },
+    link: false,
+    tabs: undefined,
+    dock: undefined,
+    fold: undefined,
+  }),
   create: () => ({ w: 260, h: 40, data: { text: 'Text' } }),
 });
 export const sectionWidget = defineWidget({
@@ -105,7 +119,11 @@ export const frameWidget = defineWidget({
   type: 'frame',
   title: 'Frame',
   render: FrameView,
-  caps: zone({ min: { w: 480, h: 240 }, drop: cellsDropTarget(), resize: { reflow: (it, next, ctx) => cellsReflow(it, next, ctx) } }),
+  caps: zone({
+    min: { w: 480, h: 240 },
+    drop: cellsDropTarget(),
+    resize: { reflow: (it, next, ctx) => cellsReflow(it, next, ctx) },
+  }),
 });
 
 export const WIDGETS = [cardWidget, stickyWidget, textWidget, sectionWidget, frameWidget];
@@ -151,8 +169,26 @@ export const containerItems = (): Item[] => [
 
 export const nestedItems = (): Item[] => [
   { id: 'n1', type: 'sticky', x: 60, y: 60, w: 200, h: 120, data: { text: 'Launch' } },
-  { id: 'n1a', type: 'sticky', x: 60, y: 188, w: 200, h: 84, data: { text: 'Write the post' }, parent: { id: 'n1', order: 0 } },
-  { id: 'n1b', type: 'sticky', x: 60, y: 280, w: 200, h: 84, data: { text: 'Record the demo' }, parent: { id: 'n1', order: 1 } },
+  {
+    id: 'n1a',
+    type: 'sticky',
+    x: 60,
+    y: 188,
+    w: 200,
+    h: 84,
+    data: { text: 'Write the post' },
+    parent: { id: 'n1', order: 0 },
+  },
+  {
+    id: 'n1b',
+    type: 'sticky',
+    x: 60,
+    y: 280,
+    w: 200,
+    h: 84,
+    data: { text: 'Record the demo' },
+    parent: { id: 'n1', order: 1 },
+  },
   { id: 'n2', type: 'sticky', x: 360, y: 60, w: 200, h: 120, data: { text: 'Drop a note under me' } },
   { id: 'loose', type: 'sticky', x: 360, y: 300, w: 200, h: 84, data: { text: 'Drag me under "Drop a note"' } },
 ];

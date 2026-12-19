@@ -3,7 +3,7 @@ import type { ItemApi, Rollup } from '../../board/core/types';
 import { foldOps, rollupLabel, stackRollup } from '../../board/core/layout/stack';
 import { stickyColor } from '../../tokens/colors';
 import { cx } from '../../internal/cx';
-import { Face, FoldButton, LinkOut } from './parts';
+import { FoldButton, LinkOut } from './parts';
 import { stepsIn } from './noteOps';
 import { StickyActions } from './StickyActions';
 import {
@@ -15,7 +15,6 @@ import {
 import {
   BASE_H,
   bullets,
-  faceScale,
   paperVars,
   safeHref,
   stickyAutoSize,
@@ -57,7 +56,7 @@ export interface StickyProps extends Omit<HTMLAttributes<HTMLDivElement>, 'child
   item: StickyItem;
   /** Its ItemApi. Children (sub-notes) come from `api.children`; editing from `api.editing`. */
   api: ItemApi<StickyItem> & NoteApiExtras;
-  /** A sticky is being dragged onto this one (accent ring). */
+  /** A sticky is being dragged onto this one. Marks the paper with `data-drop` for the host; no ring is drawn (D-95). */
   dropping?: boolean;
   /** Planning quadrant or zone; picks the hover actions. Null on the Focus board. */
   quadrant?: StickyQuadrant;
@@ -128,9 +127,9 @@ const MainSticky = forwardRef<HTMLDivElement, StickyProps>(function MainSticky(
   const fresh = !!item.born && clock() - item.born < 1500;
   const w = item.w || BASE_H;
   const h = item.h || BASE_H;
-  const k = faceScale(h);
   const text = d.text || '';
   const ts = textStyle(d, stickyAutoSize(w, h, text.length));
+  const tag = stickyTag(item.by, d, { meId, labels: L.tag });
   const href = safeHref(d.href);
   const lines = d.list ? bullets(text) : null;
   const steps = stepsIn(api.children);
@@ -179,13 +178,15 @@ const MainSticky = forwardRef<HTMLDivElement, StickyProps>(function MainSticky(
         data-drop={dropping ? '' : undefined}
         className={cx('jk-sticky group/sticky', fresh && 'anim-pop')}
       >
-        <Face k={k} w={w} h={h}>
-          <span
-            data-jk-part="tag"
-            className="pointer-events-none absolute left-2.5 top-[7px] max-w-[70%] truncate text-[8.5px] font-bold uppercase leading-none tracking-[0.07em] opacity-[0.62]"
-          >
-            {stickyTag(item.by, d, { meId, labels: L.tag })}
-          </span>
+        <>
+          {tag && (
+            <span
+              data-jk-part="tag"
+              className="pointer-events-none absolute left-2.5 top-[7px] max-w-[70%] truncate text-[8.5px] font-bold uppercase leading-none tracking-[0.07em] opacity-[0.62]"
+            >
+              {tag}
+            </span>
+          )}
           {status && (
             <span
               data-jk-part="status"
@@ -274,7 +275,7 @@ const MainSticky = forwardRef<HTMLDivElement, StickyProps>(function MainSticky(
             </div>
           )}
           {!editing && !r && text.trim() && <StickyActions actions={acts} onAction={act} />}
-        </Face>
+        </>
       </div>
     </div>
   );

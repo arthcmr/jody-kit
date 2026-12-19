@@ -37,6 +37,29 @@ describe('Sticky', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
+  it('D-95: no "You" tag on the owner\'s sticky; Jody and a source keep theirs', () => {
+    const { container, rerender } = render(
+      <Sticky item={main({}, { by: 'you' })} api={mockApi(main({}, { by: 'you' }))} />,
+    );
+    expect(container.querySelector('[data-jk-part="tag"]')).toBeNull();
+    expect(screen.queryByText('You')).toBeNull();
+    const slack = main({ src: 'Slack' }, { by: 'you' });
+    rerender(<Sticky item={slack} api={mockApi(slack)} />);
+    expect(container.querySelector('[data-jk-part="tag"]')).toHaveTextContent('Slack');
+  });
+
+  it('D-95: a sized-up sticky keeps its text size and draws no scaled face; a drop target draws no ring', () => {
+    const tall = main({}, { h: 224 });
+    const { container, rerender } = render(<Sticky item={tall} api={mockApi(tall)} />);
+    expect(container.querySelector('[data-jk-part="face"]')).toBeNull();
+    const size = (el: Element) => (el as HTMLElement).style.fontSize;
+    const short = main({}, { h: 112 });
+    const a = size(container.querySelector('[data-jk-part="text"]')!);
+    rerender(<Sticky item={short} api={mockApi(short)} dropping />);
+    expect(size(container.querySelector('[data-jk-part="text"]')!)).toBe(a);
+    expect(container.querySelector('[data-jk-part="paper"]')).toHaveAttribute('data-drop');
+  });
+
   it('with sub-notes: "{done} of {total} done", the bar, and the fold chevron', async () => {
     const it0 = main();
     const kids = [sub('a', 0, true), sub('b', 1), sub('c', 2)];

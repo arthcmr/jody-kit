@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Item } from '../core/types';
 import type { SessionState } from '../react/runtime';
-import { createOverlay, type OverlayHandle, type OverlayOptions } from './overlay';
-import { CURSOR_KINDS } from './css';
+import { createOverlay, dockClipPath, type OverlayHandle, type OverlayOptions } from './overlay';
+import { CURSOR_KINDS, LAYER_CSS } from './css';
+import { LOCK_D, LOCK_OPEN_D } from './icons';
+import type { Capabilities } from '../core/types';
+import { minZ } from '../core/geometry/cameraMath';
 import { createFakeRuntime, type FakeRuntime, type FakeRuntimeOptions } from './testing/fakeRuntime';
 
 const card = (id: string, x: number, y: number, w: number, h: number, extra: Partial<Item> = {}): Item => ({
@@ -396,5 +399,277 @@ describe('cursor mode', () => {
     set({ tool: 'section' });
     expect(root.getAttribute('data-jk-cursor-name')).toBe('crosshair');
     expect(root.style.getPropertyValue('--jk-cursor')).toBe('crosshair');
+  });
+});
+
+// ------------------------------------------------------------------------------------------ sync to jody-app 12424b6
+
+const sectionCaps: Capabilities = {
+  resize: { min: { w: 160, h: 120 }, sides: 'all', noEdges: ['n'] },
+  zone: true,
+  handles: { set: 'section' },
+};
+const stickyCaps: Capabilities = { resize: { min: { w: 80, h: 80 } }, handles: { set: 'sticky', minZoom: 76 } };
+const cardCaps: Capabilities = { resize: { min: { w: 40, h: 40 }, sides: 'all' } };
+/** The handle line's centre along its axis (linePath: M at cx + a, the Q's end at cx + b, a = -b). */
+const centre = (d: string, axis: 'x' | 'y') => {
+  const m = /^M([-\d.]+) ([-\d.]+)Q[-\d.]+ [-\d.]+ ([-\d.]+) ([-\d.]+)/.exec(d)!;
+  return axis === 'x' ? (+m[1]! + +m[3]!) / 2 : (+m[2]! + +m[4]!) / 2;
+};
+
+describe('sections (D-96, D-120, D-122)', () => {
+  const sec = () =>
+    mount({
+      items: [card('s', 0, 0, 400, 300, { type: 'area' })],
+      caps: () => sectionCaps,
+    });
+  it('no top edge handle; the top corners and the other edges still size it', () => {
+    const { set, d } = sec();
+    set({ phase: 'hover', hover: { kind: 'item', id: 's', zone: 'n' } });
+    expect(d('line')).toBe('');
+    set({ hover: { kind: 'item', id: 's', zone: 'nw', corner: 'nw' } });
+    expect(d('arc')).not.toBe('');
+    set({ hover: { kind: 'item', id: 's', zone: 's' } });
+    expect(d('line')).not.toBe('');
+  });
+  it('its corners use the section set (aGap...), not the card sets', () => {
+    const a = sec();
+    a.set({ phase: 'hover', hover: { kind: 'item', id: 's', zone: 'nw', corner: 'nw' } });
+    const b = mount({
+      items: [card('s', 0, 0, 400, 300, { type: 'area' })],
+      caps: () => sectionCaps,
+      settings: { look: { aGap: 40 } },
+    });
+    b.set({ phase: 'hover', hover: { kind: 'item', id: 's', zone: 'nw', corner: 'nw' } });
+    expect(b.d('arc')).not.toBe(a.d('arc'));
+    // the same item declaring no set draws the card set: changing aGap does nothing there
+    const c1 = mount({ items: [card('s', 0, 0, 400, 300, { type: 'area' })], caps: () => cardCaps });
+    const c2 = mount({
+      items: [card('s', 0, 0, 400, 300, { type: 'area' })],
+      caps: () => cardCaps,
+      settings: { look: { aGap: 40 } },
+    });
+    c1.set({ phase: 'hover', hover: { kind: 'item', id: 's', zone: 'nw', corner: 'nw' } });
+    c2.set({ phase: 'hover', hover: { kind: 'item', id: 's', zone: 'nw', corner: 'nw' } });
+    expect(c2.d('arc')).toBe(c1.d('arc'));
+  });
+  it('a selected section draws the board outline (selStroke) like a card', () => {
+    const { set, q } = sec();
+    set({ selection: ['s'] });
+    expect(q('ring').length).toBe(1);
+    expect(q('ring')[0]!.getAttribute('stroke-width')).toBe('3');
+    expect(q('ring')[0]!.getAttribute('d')).toMatch(/^M/);
+  });
+});
+
+describe('sticky sizing handles below their minZoom (D-100)', () => {
+  it('none below 76%, as the hit test; on touch neither', () => {
+    const { set, d, q, rt } = mount({ items: [card('n', 0, 0, 200, 200, { type: 'sticky' })], caps: () => stickyCaps });
+    rt.setCamera({ z: 0.7 });
+    set({ phase: 'hover', hover: { kind: 'item', id: 'n', zone: 'e' } });
+    expect(d('line')).toBe('');
+    set({ hover: { kind: 'item', id: 'n', zone: 'se', corner: 'se' } });
+    expect(d('arc')).toBe('');
+    rt.setCamera({ z: 0.76 });
+    set({ hover: { kind: 'item', id: 'n', zone: 'e' } });
+    expect(d('line')).not.toBe('');
+    rt.setCamera({ z: 0.7 });
+    set({ hover: null, phase: 'idle', touch: true, selection: ['n'] });
+    expect(q('touch-corner').length).toBe(0);
+    expect(q('touch-edge').length).toBe(0);
+  });
+  it('agrees with the fake runtime hit test: no sizing zone where nothing is drawn', () => {
+    const { rt } = mount({ items: [card('n', 0, 0, 200, 200, { type: 'sticky' })], caps: () => stickyCaps });
+    rt.setCamera({ x: 0, y: 0, z: 0.7 });
+    expect(rt.hitTest({ x: 138, y: 70 })).toEqual({ kind: 'item', id: 'n', zone: 'body' });
+    rt.setCamera({ x: 0, y: 0, z: 0.8 });
+    expect(rt.hitTest({ x: 158, y: 80 })).toMatchObject({ kind: 'item', id: 'n', zone: 'e' });
+  });
+});
+
+describe('grey corners follow the board lab rules only (D-91, D-94)', () => {
+  it('not on a plain hover at 100%; at 60% or less yes; never a hover tilt', () => {
+    const { set, d, rt, root } = mount();
+    set({ phase: 'hover', hover: { kind: 'item', id: 'a', zone: 'body' } });
+    expect(d('corners')).toBe('');
+    rt.setCamera({ z: minZ() });
+    expect(rt.camera.label()).toBeLessThanOrEqual(60);
+    set({ hover: { kind: 'item', id: 'a', zone: 'body' } });
+    expect(d('corners')).not.toBe('');
+    expect(root.querySelector('[data-jk-part="handles"]')!.getAttribute('transform')).toBeNull();
+  });
+});
+
+describe('edge handle follows the pointer (v02 mode follow)', () => {
+  it('slides toward the pointer along its side, clamped at the corner radius', () => {
+    // card a: screen 50..230 x 50..410 at z 0.9 (middle 230); arcR 24 and a 70 px handle: it slides 121 px each way
+    const { set, d } = mount({ items: [card('a', 0, 0, 200, 400)] });
+    set({ phase: 'hover', hover: { kind: 'item', id: 'a', zone: 'e' }, pointer: { x: 230, y: 230 } });
+    expect(centre(d('line'), 'y')).toBeCloseTo(230, 0);
+    set({ pointer: { x: 230, y: 300 } });
+    expect(centre(d('line'), 'y')).toBeCloseTo(300, 0);
+    set({ pointer: { x: 230, y: 900 } });
+    expect(centre(d('line'), 'y')).toBeCloseTo(230 + 121, 0);
+  });
+  it('static mode keeps it centred', () => {
+    const { set, d } = mount({ items: [card('a', 0, 0, 200, 400)], settings: { look: { mode: 'static' } } });
+    set({ phase: 'hover', hover: { kind: 'item', id: 'a', zone: 'e' }, pointer: { x: 230, y: 300 } });
+    expect(centre(d('line'), 'y')).toBeCloseTo(230, 0);
+  });
+});
+
+describe('docked windows (D-97, D-98, D-99)', () => {
+  const stack = () => [
+    card('a', 12, 12, 360, 300, { dock: { side: 'left', col: 0, row: 0, w: 360 } }),
+    card('b', 12, 320, 360, 300, { dock: { side: 'left', col: 0, row: 1, w: 360 } }),
+    card('r', 1000, 12, 360, 600, { dock: { side: 'right', col: 0, row: 0, w: 360 } }),
+    card('c', 500, 100, 200, 140),
+  ];
+  it('only the side towards the board: e on the left dock, w on the right; no corners, no bottom edge', () => {
+    const { set, d, rt } = mount({ items: stack(), caps: () => cardCaps });
+    set({ phase: 'hover', hover: { kind: 'dock', id: 'a', zone: 'e' }, pointer: { x: 372, y: 150 } });
+    expect(d('line')).not.toBe('');
+    set({ hover: { kind: 'dock', id: 'r', zone: 'w' }, pointer: { x: 1000, y: 300 } });
+    expect(d('line')).not.toBe('');
+    set({ hover: { kind: 'dock', id: 'r', zone: 'e' } });
+    expect(d('line')).toBe('');
+    set({ hover: { kind: 'dock', id: 'a', zone: 'se' } });
+    expect(d('arc')).toBe('');
+    set({ hover: { kind: 'dock', id: 'b', zone: 's' } });
+    expect(d('line')).toBe('');
+    // not zoomed: at any camera zoom, even below minz
+    rt.setCamera({ z: 0.2 });
+    set({ hover: { kind: 'dock', id: 'a', zone: 'e' } });
+    expect(d('line')).not.toBe('');
+  });
+  it('the side handle slides to within 6 px of the window ends', () => {
+    const { set, d } = mount({ items: stack(), caps: () => cardCaps });
+    set({ phase: 'hover', hover: { kind: 'dock', id: 'r', zone: 'w' }, pointer: { x: 1000, y: 2000 } });
+    // window 12..612, handle 70 long: centre stops at 612 - 6 - 35
+    expect(centre(d('line'), 'y')).toBeCloseTo(612 - 6 - 35, 0);
+  });
+  it('one seam handle between stacked windows, following the pointer along the seam', () => {
+    const { set, d, q } = mount({ items: stack(), caps: () => cardCaps });
+    set({ phase: 'hover', hover: { kind: 'dock', id: 'a', zone: 's' }, pointer: { x: 100, y: 316 } });
+    expect(d('line')).not.toBe('');
+    expect(centre(d('line'), 'x')).toBeCloseTo(100, 0);
+    set({ pointer: { x: 250, y: 316 } });
+    expect(centre(d('line'), 'x')).toBeCloseTo(250, 0);
+    // clamped 10 px plus half the handle from the window ends: 12 + 10 + 35
+    set({ pointer: { x: 0, y: 316 } });
+    expect(centre(d('line'), 'x')).toBeCloseTo(12 + 10 + 35, 0);
+    expect(q('corners')[0]!.getAttribute('d') ?? '').toBe('');
+  });
+  it('the seam handle eases toward the pointer (1 - exp(-30 dt)) when motion is allowed', () => {
+    const { set, d, h } = mount({ items: stack(), caps: () => cardCaps }, { reducedMotion: false });
+    set({ phase: 'hover', hover: { kind: 'dock', id: 'a', zone: 's' }, pointer: { x: 192, y: 316 } });
+    const first = centre(d('line'), 'x');
+    set({ pointer: { x: 300, y: 316 } });
+    h.redraw();
+    const next = centre(d('line'), 'x');
+    expect(next).toBeGreaterThanOrEqual(first);
+    expect(next).toBeLessThanOrEqual(300);
+  });
+  it('never corner arcs on a docked window: not on hover of a stack, not when held, at any zoom', () => {
+    const { set, d, rt } = mount({ items: stack(), caps: () => cardCaps });
+    set({ phase: 'hover', hover: { kind: 'dock', id: 'a', zone: 'body' } });
+    expect(d('corners')).toBe('');
+    rt.setCamera({ z: 0.4 });
+    set({ phase: 'press', pressed: { kind: 'dock', id: 'a', zone: 'body' }, held: 1 });
+    expect(d('corners')).toBe('');
+  });
+  it('agrees with the fake runtime hit test (core dockHitTest)', () => {
+    const { rt } = mount({ items: stack(), caps: () => cardCaps });
+    expect(rt.hitTest({ x: 374, y: 150 })).toEqual({ kind: 'dock', id: 'a', zone: 'e' });
+    expect(rt.hitTest({ x: 370, y: 14 })).toEqual({ kind: 'dock', id: 'a', zone: 'e' });
+    expect(rt.hitTest({ x: 200, y: 316 })).toEqual({ kind: 'dock', id: 'a', zone: 's' });
+    expect(rt.hitTest({ x: 200, y: 618 })).toEqual({ kind: 'dock', id: 'b', zone: 'body' });
+    expect(rt.hitTest({ x: 996, y: 300 })).toEqual({ kind: 'dock', id: 'r', zone: 'w' });
+  });
+});
+
+describe('the layer over docked windows (D-103, D-107)', () => {
+  const items = () => [
+    card('k', 12, 12, 360, 500, { dock: { side: 'left', col: 0, row: 0, w: 360 } }),
+    card('c', 300, 100, 200, 140),
+  ];
+  const svgOf = (root: HTMLElement) => root.querySelector<SVGSVGElement>('[data-jk-part="svg"]')!;
+  it('sits at --z-handles and rises to --z-handles-dock when raised; --z-engine is no longer read', () => {
+    expect(LAYER_CSS).toContain('.jk-handles-svg{position:absolute');
+    expect(LAYER_CSS).toContain('z-index:var(--z-handles,54)');
+    expect(LAYER_CSS).toContain('.jk-handles-svg[data-raised]{z-index:var(--z-handles-dock,59)}');
+    expect(LAYER_CSS).not.toContain('--z-engine');
+  });
+  it('is clipped round every docked window, except while on a docked window handle', () => {
+    const { set, root } = mount({ items: items(), caps: () => cardCaps });
+    set({ phase: 'hover', hover: { kind: 'item', id: 'c', zone: 'w' } });
+    const svg = svgOf(root);
+    expect(svg.hasAttribute('data-raised')).toBe(false);
+    expect(svg.style.getPropertyValue('clip-path')).toMatch(/^path\(evenodd/);
+    set({ hover: { kind: 'dock', id: 'k', zone: 'e' } });
+    expect(svg.hasAttribute('data-raised')).toBe(true);
+    expect(svg.style.getPropertyValue('clip-path')).toBe('');
+    set({ phase: 'resize', pressed: { kind: 'dock', id: 'k', zone: 'e' }, hover: null });
+    expect(svg.hasAttribute('data-raised')).toBe(true);
+    set({ phase: 'idle', pressed: null });
+    expect(svg.hasAttribute('data-raised')).toBe(false);
+  });
+  it('no clip without docked windows', () => {
+    const { set, root } = mount();
+    set({ phase: 'hover', hover: { kind: 'item', id: 'a', zone: 'e' } });
+    expect(svgOf(root).style.getPropertyValue('clip-path')).toBe('');
+  });
+  it('dockClipPath: the whole layer plus one rounded hole per window, radius min(24, w/2, h/2)', () => {
+    expect(dockClipPath([], 800, 600)).toBe('');
+    const p = dockClipPath([{ l: 10, t: 20, r: 370, b: 520 }], 800, 600);
+    expect(p.startsWith('M-20000 -20000H20800V20600H-20000Z M34 20H346A24 24 0 0 1 370 44')).toBe(true);
+    const small = dockClipPath([{ l: 0, t: 0, r: 30, b: 20 }], 800, 600);
+    expect(small).toContain('A10 10');
+  });
+});
+
+describe('seam lock (D-123)', () => {
+  const seam = {
+    kind: 'seam' as const,
+    group: 'g',
+    a: 'a',
+    b: 'b',
+    axis: 'row' as const,
+    rect: { x: 160, y: 0, w: 8, h: 120 },
+  };
+  it('by default nothing extra on a seam; with Cmd the line with an OPEN lock', () => {
+    const { set, q } = mount({ items: linked() });
+    set({ phase: 'hover', hover: seam });
+    expect(q('seam').length).toBe(0);
+    expect(q('pill').length).toBe(0);
+    set({ modifiers: { ...mods, meta: true } });
+    expect(q('seam').length).toBe(1);
+    const icon = q('pill-icon')[0]!.getAttribute('d');
+    expect(icon).toBe(LOCK_OPEN_D);
+    expect(icon).not.toBe(LOCK_D);
+  });
+});
+
+describe('arrow cursor colour reads the accent (C5)', () => {
+  // the v02 `arrowCol: 'blue'` colours the resize arrows (glyph group 'arrow'); the pointer stays black
+  const arrow = (root: HTMLElement) => decodeURIComponent(root.style.getPropertyValue('--jk-c-ew')).toLowerCase();
+  it('blue arrows take --acc from the board root and follow a change of accent', async () => {
+    const { root, set } = mount();
+    root.style.setProperty('--acc', '#ff7e29');
+    document.documentElement.setAttribute('data-accent', 'orange');
+    await Promise.resolve();
+    set({ phase: 'hover', hover: { kind: 'item', id: 'a', zone: 'body' } });
+    expect(arrow(root)).toContain('#ff7e29');
+    root.style.setProperty('--acc', '#0b99ff');
+    document.documentElement.removeAttribute('data-accent');
+    await Promise.resolve();
+    set({ hover: { kind: 'item', id: 'a', zone: 'e' } });
+    expect(arrow(root)).toContain('#0b99ff');
+    expect(arrow(root)).not.toContain('#ff7e29');
+  });
+  it('without an accent the palette cursor blue', () => {
+    const { root, set } = mount();
+    set({ phase: 'hover', hover: { kind: 'item', id: 'a', zone: 'body' } });
+    expect(arrow(root)).toContain('#1180ff');
   });
 });

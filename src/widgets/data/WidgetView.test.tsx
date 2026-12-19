@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { WidgetView, frameStateOf, widgetMeta } from './WidgetView';
 import { getRenderer, WIDGET_RENDERERS } from './renderers';
 import { RENDERER_NAMES } from './recipe';
-import { sampleWidgetData, SAMPLE_NOW } from './samples';
+import { inboxAccountsSample, sampleWidgetData, SAMPLE_NOW } from './samples';
 
 const NOW = SAMPLE_NOW;
 
@@ -30,6 +30,44 @@ describe('registry', () => {
     const X = () => null;
     expect(getRenderer('custom', { custom: X })).toBe(X);
     expect(getRenderer('nope')).toBeUndefined();
+  });
+});
+
+describe('WidgetView inbox accounts', () => {
+  const setup = () => {
+    const onAction = vi.fn();
+    const d = sampleWidgetData('inbox', 1);
+    render(
+      <WidgetView
+        recipe={d.recipe}
+        data={{ view: inboxAccountsSample(1, NOW) }}
+        status="ok"
+        now={NOW}
+        onAction={onAction}
+      />,
+    );
+    return onAction;
+  };
+  it('draws the account tabs from the widget data', () => {
+    setup();
+    expect(screen.getByRole('tablist', { name: 'Gmail accounts' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
+  });
+  it('reports "+" as addAccount', async () => {
+    const onAction = setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Add another Gmail' }));
+    expect(onAction).toHaveBeenLastCalledWith({ name: 'addAccount', payload: undefined });
+  });
+  it('reports Reconnect as reconnect with the address', async () => {
+    const onAction = setup();
+    await userEvent.click(screen.getAllByRole('tab')[2]!);
+    await userEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    expect(onAction).toHaveBeenLastCalledWith({ name: 'reconnect', payload: { account: 'maya@example.org' } });
+  });
+  it('draws no tabs when the data has no accounts', () => {
+    const d = sampleWidgetData('inbox', 1);
+    render(<WidgetView recipe={d.recipe} data={d.data} status="ok" now={NOW} />);
+    expect(screen.queryByRole('tablist', { name: 'Gmail accounts' })).toBeNull();
   });
 });
 

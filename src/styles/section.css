@@ -21,3 +21,41 @@ button > .jk-swatch-fill {
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* D-96: something held over a section shows the connect look instead of an accent tint and a heavier stroke
+   (items/containers/Section.tsx): the join slot's dashed blue outline (2 screen px), its gradient and wash, and a soft inner glow. */
+.jk-section-over {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+  border-radius: 16px;
+  border: calc(2px / var(--cam-z, 1)) dashed var(--jk-join-slot-stroke);
+  background: linear-gradient(to bottom, var(--jk-join-slot-from), var(--jk-join-slot-to)), var(--jk-join-slot-wash);
+  box-shadow: inset 0 0 calc(37px / var(--cam-z, 1)) var(--jk-join-glow);
+  animation: jk-lab-in 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-section-over {
+    animation: none;
+  }
+}
+
+/* D-99, D-104, D-113, D-121: the grip in the strip along the top of a section. The strip is always there from `gripMinZ`
+   percent zoom (it is the move handle); the lines show while the section is hovered (the board marks it `data-hov`), its
+   strip is hovered, or it is selected. `--jk-grip-op` is `gripOp` as 0..1. */
+.jk-section-grip {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+[data-jk='board-item'][data-hov] [data-jk='section'] .jk-section-grip,
+[data-jk='section'][data-selected] .jk-section-grip,
+[data-jk='section'] [data-grip-strip]:hover .jk-section-grip {
+  opacity: var(--jk-grip-op, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jk-section-grip {
+    transition: none;
+  }
+}

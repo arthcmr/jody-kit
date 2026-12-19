@@ -16,6 +16,7 @@ import {
   freeNest,
   minSizeToContain,
   nextAreaName,
+  organizeOps,
   packTidy,
   shelfPack,
   tidyAreaOps,
@@ -229,5 +230,66 @@ describe('archive', () => {
     expect(w.get('c').data.archived).toBe(false);
     expect(w.get('b').parent).toEqual({ id: 'R', order: 0 });
     expect(archiveNest.layout).toBe('free');
+  });
+});
+
+describe('organize on drop (areas.js organizeArea, D-96, D-99, D-100)', () => {
+  const sec = (extra: Partial<Item> = {}) => mk('S', 'area', 0, 0, 900, 600, extra);
+  const patchOf = (ops: ReturnType<typeof organizeOps>, id: string) =>
+    (ops.find((o) => o.op === 'patch' && o.id === id) as { set: Partial<Item> } | undefined)?.set;
+
+  it('places only the new thing, beside what is there, and moves nothing that was in', () => {
+    const task = mk('t', 'sticky', 48, 48, 160, 400);
+    const n = mk('n', 'sticky', 500, 300, 160, 112);
+    const ops = organizeOps(sec(), [n], [task]);
+    expect(patchOf(ops, 'n')).toEqual({ x: 48 + 160 + 24, y: 48 });
+    expect(patchOf(ops, 't')).toBeUndefined();
+    expect(patchOf(ops, 'S')).toBeUndefined(); // it fits: the section keeps its size
+  });
+
+  it('linked cards move as one block; several new things go in reading order', () => {
+    const g1 = mk('g1', 'doc', 400, 400, 200, 100, { glue: { g: 'G', ax: 'row' } });
+    const g2 = mk('g2', 'doc', 608, 400, 200, 100, { glue: { g: 'G', ax: 'row' } });
+    const lone = mk('l', 'sticky', 300, 100, 160, 112);
+    const ops = organizeOps(sec(), [g1, g2, lone], []);
+    // the lone note is higher up: placed first, at the corner
+    expect(patchOf(ops, 'l')).toEqual({ x: 48, y: 48 });
+    // the block: beside it, both cards by the same offset
+    const p1 = patchOf(ops, 'g1')!;
+    const p2 = patchOf(ops, 'g2')!;
+    expect(p1).toEqual({ x: 48 + 160 + 24, y: 48 });
+    expect(p2.x! - p1.x!).toBe(208);
+    expect(p2.y).toBe(p1.y);
+  });
+
+  it('steps follow their task and count in its height; what sits on a holder moves with it', () => {
+    const task = mk('t', 'sticky', 500, 300, 160, 112);
+    const s1 = mk('s1', 'sticky', 518, 420, 142, 44, { parent: { id: 't', order: 0 } });
+    const below = mk('n', 'sticky', 700, 500, 160, 112);
+    const ops = organizeOps(mk('S', 'area', 0, 0, 260, 600), [task, s1, below], []);
+    expect(patchOf(ops, 't')).toEqual({ x: 48, y: 48 });
+    expect(patchOf(ops, 's1')).toEqual({ x: 66, y: 168 });
+    // the next thing goes under the task and its step (48 + 164 + 24)
+    expect(patchOf(ops, 'n')).toEqual({ x: 48, y: 48 + 164 + 24 });
+    const frame = mk('f', 'frame', 300, 300, 300, 200);
+    const on = mk('on', 'sticky', 350, 350, 100, 80);
+    const fo = organizeOps(sec(), [frame, on], [], { holds: (o) => o.type === 'frame' });
+    expect(patchOf(fo, 'f')).toEqual({ x: 48, y: 48 });
+    expect(patchOf(fo, 'on')).toEqual({ x: 98, y: 98 });
+  });
+
+  it('grows the section when needed, never shrinks it; a locked section is left alone', () => {
+    const big = mk('b', 'doc', 0, 0, 804, 500);
+    const n = mk('n', 'sticky', 2000, 2000, 160, 112);
+    const ops = organizeOps(sec(), [n], [mk('in', 'doc', 48, 48, 804, 500)]);
+    expect(patchOf(ops, 'n')).toEqual({ x: 48, y: 48 + 500 + 24 });
+    expect(patchOf(ops, 'S')).toEqual({ w: 900, h: 48 + 500 + 24 + 112 + 48 });
+    // wider than the section: it grows wider
+    const wide = organizeOps(sec(), [{ ...big, w: 1200 }], []);
+    expect(patchOf(wide, 'S')).toEqual({ w: 48 + 1200 + 48, h: 600 });
+    expect(organizeOps(sec({ locked: true }), [n], [])).toEqual([]);
+    expect(organizeOps(sec(), [], [n])).toEqual([]);
+    // already in place: no patch for it
+    expect(organizeOps(sec(), [mk('c', 'sticky', 48, 48, 100, 100)], [])).toEqual([]);
   });
 });

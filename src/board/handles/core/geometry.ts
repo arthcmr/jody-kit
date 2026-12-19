@@ -26,6 +26,9 @@ export interface HandleCtx {
   kv(key: string): number;
 }
 
+/** Which corner-handle set an item declares (`Capabilities.handles.set`). */
+export type HandleSet = 'card' | 'fold' | 'sticky' | 'section';
+
 /** Screen geometry of a card (board-root px), the engine's `geo()` result. */
 export interface Geo {
   id: string;
@@ -50,6 +53,8 @@ export interface Geo {
   collapsed?: boolean;
   /** A docked window (screen space, no fit scaling). */
   dock?: boolean;
+  /** The corner-handle set the item declares (`caps.handles.set`). Omitted: picked by size (card). */
+  set?: HandleSet;
   /** A group ring: the card that owns each outer corner. */
   cg?: Record<Corner, Geo>;
   /** A leaning group ring: the lean and its pivot. */
@@ -107,7 +112,7 @@ export function geoOf(
   t: number,
   w: number,
   h: number,
-  o: { R: number; N?: number; tilt?: number; z: number; collapsed?: boolean; dock?: boolean },
+  o: { R: number; N?: number; tilt?: number; z: number; collapsed?: boolean; dock?: boolean; set?: HandleSet },
 ): Geo {
   return {
     id,
@@ -124,6 +129,7 @@ export function geoOf(
     z: o.z,
     collapsed: o.collapsed,
     dock: o.dock,
+    set: o.set,
   };
 }
 
@@ -260,10 +266,13 @@ export function selOffset(ctx: HandleCtx): number {
   return (String(ctx.look.selStyle ?? '1') === '2' ? Math.max(0, ctx.kv('selGap')) : 0) + sw / 2;
 }
 
-/** Stroke of a corner set `p` (m, f, c, b) between grey (held 0) and blue (held 1), px. */
+/**
+ * Stroke of a corner set `p` (m, f, c, b, a) between grey (held 0) and blue (held 1), px. The big set and the section
+ * set (D-120) scale with the card's fit when the card is given; the others follow the zoom.
+ */
 export function strokeOf(p: string, held: number, ctx: HandleCtx, g: Geo | null = null): number {
   const w = numOr(ctx.look, p + 'Wid', 4) * (1 - held) + numOr(ctx.look, p + 'WidHeld', 5) * held;
-  return Math.max(1, w * (p === 'b' && g ? fitS(g, ctx) : zoomK(ctx, 'zStroke')));
+  return Math.max(1, w * ((p === 'b' || p === 'a') && g ? fitS(g, ctx) : zoomK(ctx, 'zStroke')));
 }
 
 /** Radius of the corner arcs: the card's own corner, or the keyed `arcR`. */
@@ -352,16 +361,24 @@ export const SET_BIG: CornerSet = ['bGap', 'bExt', 'bGapHeld', 'bExtHeld'];
 export const SET_MID: CornerSet = ['mGap', 'mExt', 'mGapHeld', 'mExtHeld'];
 export const SET_FOLD: CornerSet = ['fGap', 'fExt', 'fGapHeld', 'fExtHeld'];
 export const SET_STICKY: CornerSet = ['cGap', 'cExt', 'cGapHeld', 'cExtHeld'];
+/** Sections (D-120): aGap, aExt, aGapHeld, aExtHeld (aRound, aWid and their held values go with them). */
+export const SET_SECTION: CornerSet = ['aGap', 'aExt', 'aGapHeld', 'aExtHeld'];
 
-/** Which corner set a card gets: sticky its own; folded or short (< foldShort board px) the small one; big (>= bigCard) the big one. */
+/**
+ * Which corner set a card gets, from the set it declares (`caps.handles.set`): sticky and section their own, fold the
+ * small one; a card (or nothing declared) by size: folded or short (< foldShort board px) the small one, big
+ * (>= bigCard) the big one, else the mid one.
+ */
 export function figSet(r: Geo, ctx: HandleCtx): CornerSet {
-  if (r.type === 'sticky') return SET_STICKY;
+  if (r.set === 'sticky') return SET_STICKY;
+  if (r.set === 'section') return SET_SECTION;
+  if (r.set === 'fold') return SET_FOLD;
   const short = Math.min(r.r - r.l, r.b - r.t) / (ctx.zoom || 1);
   if (r.collapsed || short < numOr(ctx.look, 'foldShort', 0)) return SET_FOLD;
   if (ctx.look.cornerLook === 'auto' && short >= numOr(ctx.look, 'bigCard', Infinity)) return SET_BIG;
   return SET_MID;
 }
-/** The set's letter: b, m, f or c. */
+/** The set's letter: b, m, f, c or a. */
 export const setKey = (s: CornerSet): string => s[0][0]!;
 
 /** Whether corners use the open-stroke Figma curve (every cornerLook but 'arc'). */
@@ -479,12 +496,15 @@ export function unionGeo(g0: Geo, list: readonly Geo[]): Geo {
 
 // ---------------------------------------------------------------------------------- edge handle sliding, cursor curve
 
-/** Where the edge handle slides along its side (static: 0; follow: clamped to the pointer; magnet: eased pull). */
+/**
+ * Where the edge handle slides along its side (static: 0; follow: clamped to the pointer; magnet: eased pull). On a
+ * docked window it slides to within 6 px of the window's ends (D-98); on a card it stops at the corner radius.
+ */
 export function handleTarget(g: Geo, z: Side, LINE: number, px: number, py: number, ctx: HandleCtx): number {
   const hor = z === 'n' || z === 's';
   const len = hor ? g.r - g.l : g.b - g.t;
   const mid = hor ? (g.l + g.r) / 2 : (g.t + g.b) / 2;
-  const lim = Math.max(0, len / 2 - AR(g, ctx) - LINE / 2);
+  const lim = Math.max(0, len / 2 - (g.dock ? 6 : AR(g, ctx)) - LINE / 2);
   const L = toLocal(g, px, py);
   const d = (hor ? L.x : L.y) - mid;
   const mode = ctx.look.mode ?? 'static';

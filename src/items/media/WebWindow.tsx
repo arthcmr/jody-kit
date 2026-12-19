@@ -97,6 +97,8 @@ export interface WebWindowLabels {
   error?: string;
   /** Loading spinner name (default `Loading`). */
   loading?: string;
+  /** Hint pill over a page that does not take the pointer yet, and the name of the layer (default `Click to use the page`). */
+  usePage?: string;
 }
 
 const L0: Required<WebWindowLabels> = {
@@ -121,6 +123,7 @@ const L0: Required<WebWindowLabels> = {
   allow: 'Show websites on the board',
   error: 'This page could not be shown here. Some sites do not allow it.',
   loading: 'Loading',
+  usePage: 'Click to use the page',
 };
 
 export interface WebWindowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
@@ -213,11 +216,31 @@ export const WebWindow = forwardRef<HTMLDivElement, WebWindowProps>(function Web
   useEffect(() => setAddr(url), [url]);
   useEffect(() => setLoaded(false), [url, d.reload]);
   useEffect(() => setIconOk(true), [favicon]);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // D-113: the page ignores the pointer until you click it once, so panning over a web window (trackpad, wheel or drag)
+  // is never caught by the site. A press outside, Escape, or the window no longer being selected lets go of it again.
+  const [live, setLive] = useState(false);
+  const selected = !!api.selected;
+  useEffect(() => {
+    if (!live) return;
+    const off = (e: PointerEvent) => {
+      if (!(e.target instanceof Node && bodyRef.current?.contains(e.target))) setLive(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setLive(false);
+    window.addEventListener('pointerdown', off, true);
+    window.addEventListener('keydown', esc, true);
+    return () => {
+      window.removeEventListener('pointerdown', off, true);
+      window.removeEventListener('keydown', esc, true);
+    };
+  }, [live]);
+  useEffect(() => {
+    if (!selected) setLive(false);
+  }, [selected]);
 
   // the device the page is shown at, and the body's size to fit it in
   const dev = deviceById(d.device);
   const kind = deviceKind(dev.id);
-  const bodyRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   useEffect(() => {
     const el = bodyRef.current;
@@ -541,10 +564,16 @@ export const WebWindow = forwardRef<HTMLDivElement, WebWindowProps>(function Web
         ref={bodyRef}
         data-jk-part="body"
         data-responsive={dev.w ? undefined : ''}
+        data-live={live ? '' : undefined}
         className="jk-web-body"
         aria-busy={loading}
       >
         {body}
+        {url && (state === 'ready' || state === 'loading') && !live && (
+          <div data-jk-part="use-page" className="jk-web-use" onClick={(e) => (e.stopPropagation(), setLive(true))}>
+            <span className="jk-web-use-hint">{L.usePage}</span>
+          </div>
+        )}
         {state === 'loading' && url && (
           <div
             data-jk-part="loading"

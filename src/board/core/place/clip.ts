@@ -6,6 +6,7 @@
 // tabs, links to tasks, archive state.
 
 import type { Item, Op, Point } from '../types';
+import { MAIN } from '../layout/stack';
 import { nearestFree, type FreeSpot, type PlaceBox } from './place';
 
 export const MIME = 'application/x-jody-items';
@@ -182,6 +183,47 @@ function groupMap(items: Item[], all: Item[] | null, newId: () => string): Map<s
   return out;
 }
 
+/**
+ * Is `o` a step (a sub-note in a task's thread)? Default: it has a parent and carries the step marker the stack layout
+ * writes (`data.size: 'small'`). Pass the session's own rule when its stack parents write something else.
+ */
+export type IsStep = (o: Item) => boolean;
+const defaultIsStep: IsStep = (o) => !!o.parent && (o.data as { size?: unknown })?.size === 'small';
+
+/**
+ * D-94: a step that leaves its thread (copied without its task when the thread is gone, Option-drag copied, dragged
+ * out) becomes a normal note: main sticky size, not small, not folded, no parent. Returns the changed copy.
+ */
+export function asMainNote(o: Item): Item {
+  const { parent: _p, ...rest } = o;
+  const data = { ...o.data };
+  delete data.size;
+  return { ...rest, w: MAIN.w, h: MAIN.h, fold: false, data };
+}
+
+/** The patch `asMainNote` makes on an item already on the board (a step dragged out of its thread). */
+export function mainNoteOps(o: Item): Op[] {
+  const had = !!o.data && 'size' in o.data;
+  return [
+    {
+      op: 'patch',
+      id: o.id,
+      set: { parent: undefined, w: MAIN.w, h: MAIN.h, fold: false },
+      ...(had ? { data: { size: undefined } } : {}),
+    },
+  ];
+}
+
+/**
+ * D-95: paste memory for steps pasted back into their thread. `after[copiedId]` is the copy pasted last, so the next
+ * paste of the same step goes under it (Cmd+V Cmd+V Cmd+V stacks down). The session keeps one and passes it to every
+ * `pasteClip`, storing the `state` it returns. Never module state.
+ */
+export interface PasteState {
+  after: Readonly<Record<string, string>>;
+}
+export const emptyPasteState = (): PasteState => ({ after: {} });
+
 export interface PasteOpts {
   newId: () => string;
   /** What is on the board now (for the free spot). */
@@ -192,6 +234,16 @@ export interface PasteOpts {
   safe?: number;
   /** Final touch per pasted item (for example the board or page it lands on). */
   decorate?: (item: Item) => Item;
+  /** Is this a step? (default: parent plus `data.size === 'small'`). */
+  isStep?: IsStep;
+  /**
+   * D-94: the item with this id when it is on the board and page being pasted into and not being removed; else
+   * undefined. Finds a copied step's thread (its task) and the copy pasted last (`PasteState`). Omitted: no thread is
+   * ever found, so a step copied without its task becomes a normal note.
+   */
+  here?: (id: string) => Item | undefined;
+  /** D-95 paste memory from the last paste (default empty). */
+  state?: PasteState;
 }
 
 export interface PasteResult {
@@ -202,6 +254,10 @@ export interface PasteResult {
   top: string[];
   /** Where the block landed; `moved` when it had to move off `at` to a clear spot. */
   spot: FreeSpot;
+  /** D-95 paste memory to keep for the next paste. */
+  state: PasteState;
+  /** Tasks that got a step back into their thread: lay them out (`stackLayoutOps`) after applying `ops`. */
+  threads: string[];
 }
 
 /** Ops that put a payload's copies at the nearest clear spot to `at` (world point, the block's centre). */
@@ -215,7 +271,15 @@ export function pasteClip(clip: ClipPayload, at: Point, opts: PasteOpts): PasteR
       Number.isFinite(o.y) &&
       (o.parent && inClip.has(o.parent.id) ? true : !NO_CLIP.has(o.type)),
   );
-  const empty: PasteResult = { ops: [], ids: [], top: [], spot: { x: at.x, y: at.y, w: 0, h: 0, moved: false } };
+  const state0 = opts.state ?? emptyPasteState();
+  const empty: PasteResult = {
+    ops: [],
+    ids: [],
+    top: [],
+    spot: { x: at.x, y: at.y, w: 0, h: 0, moved: false },
+    state: state0,
+    threads: [],
+  };
   if (!recs.length) return empty;
   const x0 = Math.min(...recs.map((o) => o.x));
   const y0 = Math.min(...recs.map((o) => o.y));
@@ -230,7 +294,25 @@ export function pasteClip(clip: ClipPayload, at: Point, opts: PasteOpts): PasteR
   const groups = groupMap(recs, null, opts.newId);
   const now = opts.now ?? Date.now();
   const deco = opts.decorate || ((i: Item) => i);
-  const out = recs.map((o, i) => deco(copyOf(o, map.get(o.id)!, map, groups, dx, dy, now + i)));
+  const isStep = opts.isStep ?? defaultIsStep;
+  const after: Record<string, string> = { ...state0.after };
+  const threads = new Set<string>();
+  const out = recs.map((o, i) => {
+    let c = copyOf(o, map.get(o.id)!, map, groups, dx, dy, now + i);
+    // D-94: a step copied with its task stays its step; without it, it goes back into its thread right under the one
+    // copied (D-95: or under the copy pasted last) while that thread is here; otherwise a normal note
+    if (o.parent && !map.has(o.parent.id) && isStep(o)) {
+      const home = opts.here?.(o.parent.id);
+      if (home) {
+        const prev = after[o.id] ? opts.here?.(after[o.id]!) : undefined;
+        const base = prev && prev.parent?.id === home.id ? (prev.parent.order ?? 0) : (o.parent.order ?? 0);
+        c = { ...c, parent: { ...o.parent, id: home.id, order: base + 0.5 } };
+        after[o.id] = c.id;
+        threads.add(home.id);
+      } else c = asMainNote(c);
+    }
+    return deco(c);
+  });
   // a step or sticker whose parent did not come along: a step stands alone, a sticker is dropped
   const kept = out.filter((o, i) => !(recs[i]!.type === 'sticker' && !o.parent));
   return {
@@ -241,6 +323,8 @@ export function pasteClip(clip: ClipPayload, at: Point, opts: PasteOpts): PasteR
       .map((o) => map.get(o.id)!)
       .filter((id) => kept.some((k) => k.id === id)),
     spot,
+    state: { after },
+    threads: [...threads],
   };
 }
 
@@ -257,13 +341,18 @@ export function copyInPlace(
   ids: string[],
   newId: () => string,
   now = Date.now(),
+  isStep: IsStep = defaultIsStep,
 ): { ops: Op[]; ids: string[] } {
   const all = Object.values(items);
   const payload = gather(all, ids, { canClip: (o) => !NO_COPY.has(o.type) && !isDying(o), geometric: () => false });
   const map = new Map<string, string>();
   for (const o of payload.items) map.set(o.id, newId());
   const groups = groupMap(payload.items, all, newId);
-  const copies = payload.items.map((o) => copyOf(o, map.get(o.id)!, map, groups, 0, 0, now));
+  // D-94: a step copied without its task becomes a normal note
+  const copies = payload.items.map((o) => {
+    const c = copyOf(o, map.get(o.id)!, map, groups, 0, 0, now);
+    return o.parent && !map.has(o.parent.id) && isStep(o) ? asMainNote(c) : c;
+  });
   return {
     ops: copies.map((item) => ({ op: 'add', item })),
     ids: ids.filter((id) => map.has(id)).map((id) => map.get(id)!),

@@ -20,6 +20,17 @@ import type { Accent, Theme } from 'jody-kit/tokens';
 import { PlaygroundBoard, type PlaygroundBoardHandle } from '../board/PlaygroundBoard';
 import type { ShellControls } from '../Shell';
 
+/** Items a visitor can jump to besides the regions: the types and states the app sync (D-96 to D-123) added. */
+export const JUMP_ITEMS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: 'c-timer', label: 'Timer card' },
+  { id: 'c-music', label: 'Music card' },
+  { id: 'calendar-week', label: 'Calendar, week view' },
+  { id: 'section-fill-blue', label: 'Section, coloured fill' },
+  { id: 'section-fill-white', label: 'Section, white fill' },
+  { id: 'c-slack-dm', label: 'Slack, direct message' },
+  { id: 'w-inbox-accounts', label: 'Inbox, two accounts' },
+];
+
 const CAP_COLUMNS = ['move', 'resize', 'link', 'fold', 'dock', 'tabs', 'drop', 'nest', 'ports'] as const;
 type CapCol = (typeof CAP_COLUMNS)[number];
 
@@ -365,9 +376,11 @@ export function MasterBoard({ shell }: MasterBoardProps) {
 
   const jump = (id: string) => {
     const reg = fixture.regions.find((r) => r.id === id);
-    if (!rt || !reg) return;
-    // the region item may have been moved: use its current box
-    const b = rt.boxOf(id) ?? reg.box;
+    const known = reg ?? JUMP_ITEMS.find((j) => j.id === id);
+    if (!rt || !known) return;
+    // the item may have been moved: use its current box
+    const b = rt.boxOf(id) ?? reg?.box;
+    if (!b) return;
     fitFree(rt, b, { maxZoom: 1, animate: true, docked: dockedRef.current });
     setMenuOpen(false);
   };
@@ -401,6 +414,10 @@ export function MasterBoard({ shell }: MasterBoardProps) {
         options={[
           { value: '', label: 'Jump to region…' },
           ...fixture.regions.map((r) => ({ value: r.id, label: r.title })),
+          ...JUMP_ITEMS.filter((j) => fixture.items.some((i) => i.id === j.id)).map((j) => ({
+            value: j.id,
+            label: j.label,
+          })),
         ]}
         onChange={(v) => v && jump(v)}
       />

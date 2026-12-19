@@ -125,13 +125,13 @@ export function Inbox({
             return {
               id: a.email,
               title: inboxAccountName(a.email, emails),
-              icon: ok ? (
-                <span title={hover} className="text-[11px] font-semibold text-[color:var(--mute)]">
+              hint: hover,
+              badge: ok ? (
+                <span className="text-[11px] font-semibold text-[color:var(--mute)]">
                   {allThreads.filter((t) => t.account === a.email).length}
                 </span>
               ) : (
                 <span
-                  title={hover}
                   role="img"
                   aria-label={labels?.needsReconnect ?? 'needs reconnecting'}
                   className="h-1.5 w-1.5 rounded-full bg-loss"

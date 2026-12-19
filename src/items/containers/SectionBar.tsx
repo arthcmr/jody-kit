@@ -44,7 +44,32 @@ export const SECTION_BAR_LABELS: SectionBarLabels = {
   anyColor: 'Any colour',
 };
 
+/** Where the bar sits on screen: the space under the top bar, the lift above the section's top edge and the side margin (overlays/OnDemand.jsx SectionBar, D-99). */
+export const SECTION_BAR_PLACE = { minTop: 72, lift: 96, sideMargin: 240 } as const;
+
+/**
+ * Screen position of the bar for a section whose top middle is at `anchor` (screen px). It always sits above the
+ * section, over its name, and is pinned under the top bar when the section's top is off screen; never below it. `left`
+ * is the bar's middle (translate it by -50%). `viewportW` defaults to the window's width.
+ */
+export function sectionBarPlace(
+  anchor: { x: number; y: number },
+  viewportW: number = typeof window === 'undefined' ? 1280 : window.innerWidth,
+): { left: number; top: number } {
+  const { minTop, lift, sideMargin } = SECTION_BAR_PLACE;
+  return {
+    left: Math.min(Math.max(anchor.x, sideMargin), Math.max(sideMargin, viewportW - sideMargin)),
+    top: Math.max(minTop, anchor.y - lift),
+  };
+}
+
 export interface SectionBarProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> {
+  /**
+   * Screen position (px) of the top middle of the selected section. When given, the bar is fixed on screen at
+   * `sectionBarPlace(anchor)`: above the section, pinned under the top bar when its top is off screen. Without it the
+   * bar is inline and the board places it.
+   */
+  anchor?: { x: number; y: number };
   /** The section's data: stroke, fill, brain. */
   value: Pick<SectionData, 'stroke' | 'fill' | 'brain'>;
   /** Whether the section is locked (an item field). */
@@ -140,7 +165,7 @@ function Swatches({
  * writes the patches.
  */
 export const SectionBar = forwardRef<HTMLDivElement, SectionBarProps>(function SectionBar(
-  { value, locked, onChange, onRename, onTidy, onAskJody, onDelete, labels: lp, className, ...rest },
+  { value, locked, anchor, onChange, onRename, onTidy, onAskJody, onDelete, labels: lp, className, style, ...rest },
   ref,
 ) {
   const L = { ...SECTION_BAR_LABELS, ...lp };
@@ -165,7 +190,9 @@ export const SectionBar = forwardRef<HTMLDivElement, SectionBarProps>(function S
       data-jk="section-bar"
       role="toolbar"
       aria-label={L.bar}
-      className={cx('relative inline-flex', className)}
+      className={cx(anchor ? 'fixed z-[var(--z-bar)]' : 'relative inline-flex', className)}
+      style={anchor ? { ...sectionBarPlace(anchor), transform: 'translateX(-50%)', ...style } : style}
+      onPointerDown={anchor ? (e) => e.stopPropagation() : undefined}
       {...rest}
     >
       <div className="anim-fade-up relative flex items-center gap-1 whitespace-nowrap rounded-xl border border-line bg-paper p-1 shadow-pop">

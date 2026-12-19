@@ -96,7 +96,10 @@ export const Sizes: Story = {
     <div className="flex flex-wrap items-start gap-6">
       <Cell item={mk({ text: texts[0] }, { w: 112, h: 112 })} label="Main square 112" />
       <Cell item={mk({ text: texts[1] })} label="Main wide 160 x 112" />
-      <Cell item={mk({ text: 'Best notes and subnotes' }, { w: 224, h: 157 })} label="Sized up (face scales)" />
+      <Cell
+        item={mk({ text: 'Best notes and subnotes' }, { w: 224, h: 157 })}
+        label="Sized up (D-95: the box grows, the text keeps its size)"
+      />
       <Cell item={mk({ text: texts[2], size: 'small' }, { h: 44 })} label="Small 160 x 44" />
     </div>
   ),
@@ -157,7 +160,7 @@ export const Formats: Story = {
 export const Tags: Story = {
   render: () => (
     <div className="flex flex-wrap gap-5">
-      <Cell item={mk({ text: 'Mine' })} label="You" />
+      <Cell item={mk({ text: 'Mine' })} label="Yours (D-95: no tag)" />
       <Cell item={mk({ text: 'From Jody' }, { by: 'jody' })} label="Jody (light blue)" />
       <Cell item={mk({ text: 'From a thread', src: 'Slack' })} label="Source" />
       <Cell
@@ -166,6 +169,15 @@ export const Tags: Story = {
       />
     </div>
   ),
+};
+
+/** D-95: the owner's own sticky has no "You" tag; Jody's and a source's keep theirs. */
+export const OwnerHasNoTag: Story = {
+  render: () => <Cell item={mk({ text: 'Mine' })} label="Yours" />,
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-jk-part="tag"]')).toBeNull();
+    await expect(within(canvasElement).queryByText('You')).toBeNull();
+  },
 };
 
 export const Done: Story = {

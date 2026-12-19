@@ -1,5 +1,5 @@
 // The whole board experience in one component: <Board> with every kit widget, the handles overlay, and the chrome
-// (context menu, selection bar, edges, mini map, zoom controls, dock sidebars), plus the providers the widgets read
+// (context menu, selection bar, edges, zoom controls, dock sidebars, and the mini map when asked), plus the providers the widgets read
 // (cards host, Links services, container view, clock). Each piece can be switched off by prop. Apps that want a
 // leaner board compose the same pieces from jody-kit/board, jody-kit/board/handles and friends.
 import {
@@ -68,7 +68,7 @@ export interface FullBoardProps extends Omit<BoardProps, 'widgets' | 'overlay'> 
   selectionBar?: Piece<SelectionBarProps>;
   /** Lines and arrows, with the media unit's EdgeLayer (default on). */
   edges?: Piece<EdgesLayerProps>;
-  /** Mini map (default on). */
+  /** Mini map. Off by default (app D-109 keeps it behind a flag): pass `true` or its props to show it. */
   minimap?: Piece<MiniMapProps>;
   /** Zoom controls (default on). */
   zoom?: Piece<ZoomControlsProps>;
@@ -82,6 +82,7 @@ export interface FullBoardHandle {
   runtime: BoardRuntime | null;
 }
 
+/** One rule for every optional piece: `undefined` means `dflt`, `false` off, `true` on with default props, an object on with those props. */
 const on = <P,>(p: Piece<P> | undefined, dflt = true): P | null =>
   (p ?? dflt) === false ? null : p === true || p === undefined ? ({} as P) : (p as P);
 
@@ -175,8 +176,8 @@ const NO_SERVICES: LinkSetServices = {};
 const realClock: Clock = () => Date.now();
 
 /**
- * The full board: every kit widget, the handles overlay, context menu, selection bar, edges, mini map, zoom controls and
- * dock sidebars. Takes every <Board> prop (store or items, settings, callbacks, camera, tool) except `widgets`, which
+ * The full board: every kit widget, the handles overlay, context menu, selection bar, edges, zoom controls and
+ * dock sidebars; the mini map joins when `minimap` is passed. Takes every <Board> prop (store or items, settings, callbacks, camera, tool) except `widgets`, which
  * defaults to the complete registry, and `overlay`, which is the handles overlay.
  */
 export const FullBoard = forwardRef<FullBoardHandle, FullBoardProps>(function FullBoard(props, ref) {
@@ -224,7 +225,7 @@ export const FullBoard = forwardRef<FullBoardHandle, FullBoardProps>(function Fu
     );
   const bar = on(selectionBar);
   const edgeP = on(edges);
-  const map = on(minimap);
+  const map = on(minimap, false);
   const zoomP = on(zoom);
   const dockP = on(dock);
 

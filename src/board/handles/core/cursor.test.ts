@@ -26,6 +26,20 @@ describe('glyphLook', () => {
     expect(glyphLook('arrow', { arrowCol: 'blue' }).glowOp).toBe(1);
     expect(glyphLook('base', { baseCol: 'custom', baseHex: 'var(--acc)' }).col).toBe('black');
   });
+  it('blue reads the accent when one is given (C5), the palette cursor blue without; a CSS variable is ignored', () => {
+    expect(glyphLook('arrow', { arrowCol: 'blue' }, '#ff7e29')).toMatchObject({ hex: '#ff7e29', glow: '#ff7e29' });
+    expect(glyphLook('arrow', { arrowCol: 'blue' }).hex.toLowerCase()).toBe('#1180ff');
+    expect(glyphLook('arrow', { arrowCol: 'blue' }, 'var(--acc)').hex.toLowerCase()).toBe('#1180ff');
+    // black stays black whatever the accent
+    expect(glyphLook('arrow', { arrowCol: 'black' }, '#ff7e29').hex).toBe('black');
+  });
+  it('the cache keys on the accent', () => {
+    const c = createCursorCache();
+    const a = c.css(['resizeEw', 0, 0], { arrowCol: 'blue' }, '#ff7e29');
+    const b = c.css(['resizeEw', 0, 0], { arrowCol: 'blue' }, '#0b99ff');
+    expect(a).not.toBe(b);
+    expect(c.size()).toBe(2);
+  });
 });
 
 describe('buildGlyph', () => {

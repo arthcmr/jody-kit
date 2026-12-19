@@ -30,7 +30,11 @@ function Status() {
 function ToolBar({ tool, onTool }: { tool: Tool; onTool: (t: Tool) => void }) {
   const tools: Tool[] = ['select', 'pan', 'sticky', 'section', 'text', 'draw'];
   return (
-    <div role="toolbar" aria-label="Tools" className="absolute left-1/2 top-3 flex -translate-x-1/2 gap-1 rounded-full bg-[var(--panel)] p-1 shadow-[0_0_0_1px_var(--pline)]">
+    <div
+      role="toolbar"
+      aria-label="Tools"
+      className="absolute left-1/2 top-3 flex -translate-x-1/2 gap-1 rounded-full bg-[var(--panel)] p-1 shadow-[0_0_0_1px_var(--pline)]"
+    >
       {tools.map((t) => (
         <button
           key={t}
@@ -46,7 +50,17 @@ function ToolBar({ tool, onTool }: { tool: Tool; onTool: (t: Tool) => void }) {
   );
 }
 
-function Demo({ items, overlay = false, readOnly = false, label = 'Board' }: { items: () => Item[]; overlay?: boolean; readOnly?: boolean; label?: string }) {
+function Demo({
+  items,
+  overlay = false,
+  readOnly = false,
+  label = 'Board',
+}: {
+  items: () => Item[];
+  overlay?: boolean;
+  readOnly?: boolean;
+  label?: string;
+}) {
   const store = useMemo(() => storeOf(items()), [items]);
   const [tool, setTool] = useState<Tool>('select');
   const ref = useRef<BoardRuntime>(null);
@@ -124,7 +138,12 @@ export const ManyItems: Story = {
   },
 };
 
-const linkedItems = (): Item[] => [cardItem('l1', 40, 60, 'One'), cardItem('l2', 300, 60, 'Two'), cardItem('l3', 560, 60, 'Three'), cardItem('free', 40, 300, 'Drag me next to the row')];
+const linkedItems = (): Item[] => [
+  cardItem('l1', 40, 60, 'One'),
+  cardItem('l2', 300, 60, 'Two'),
+  cardItem('l3', 560, 60, 'Three'),
+  cardItem('free', 40, 300, 'Drag me next to the row'),
+];
 
 /** Three cards linked in a row (Cmd+L on a selection). Drag one and the row moves; pull the seam to resize both. */
 export const LinkedGroup: Story = {
@@ -132,7 +151,14 @@ export const LinkedGroup: Story = {
     function Linked() {
       const store = useMemo(() => storeOf(linkedItems()), []);
       return (
-        <Board store={store} widgets={WIDGETS} defaultCamera={CAM} className={frame} aria-label="Linked group" onReady={(rt) => rt.link(['l1', 'l2', 'l3'])}>
+        <Board
+          store={store}
+          widgets={WIDGETS}
+          defaultCamera={CAM}
+          className={frame}
+          aria-label="Linked group"
+          onReady={(rt) => rt.link(['l1', 'l2', 'l3'])}
+        >
           <Status />
         </Board>
       );

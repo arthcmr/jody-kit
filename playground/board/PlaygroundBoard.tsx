@@ -1,7 +1,16 @@
 // One playground board: the kit's FullBoard (every widget, handles, context menu, selection bar, edges, mini map, zoom,
 // dock sidebars) on an in-memory store with undo, a fixed clock, and synthetic services for Links and cards. Every
 // instance owns its store, registry and runtime, so two of them on one page share nothing.
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {
   createMemoryStore,
   type BoardRuntime,
@@ -14,8 +23,9 @@ import {
 import { FullBoard, type FullBoardProps } from 'jody-kit/board/full';
 import type { LinkSetServices } from 'jody-kit/items';
 import type { AnyWidgetDef } from 'jody-kit/board';
-import type { CardsHost } from 'jody-kit/widgets';
+import { ChipsHostProvider, type CardsHost } from 'jody-kit/widgets';
 import { FIXED_NOW, FIXED_TIME_ZONE } from 'jody-kit/fixtures';
+import { useChipsState } from './chipsState';
 
 /** Synthetic link previews after a short delay; `fail` in the URL resolves to no preview. Nothing leaves the page. */
 export const demoLinkServices = (log: (m: string) => void = () => {}): LinkSetServices => ({
@@ -107,6 +117,17 @@ export const PlaygroundBoard = forwardRef<PlaygroundBoardHandle, PlaygroundBoard
 
     const logRef = useRef(onLog ?? (() => {}));
     logRef.current = onLog ?? (() => {});
+
+    // the timer and music cards read this; "Back to the top bar" removes the card from the board
+    const chips = useChipsState(
+      useCallback(
+        (id: string) => {
+          runtime?.remove([id]);
+          logRef.current(`back to the top bar ${id}`);
+        },
+        [runtime],
+      ),
+    );
     const [services] = useState(() => demoLinkServices((m) => logRef.current(m)));
     const [host] = useState<CardsHost>(() => ({
       brief: {
@@ -135,29 +156,31 @@ export const PlaygroundBoard = forwardRef<PlaygroundBoardHandle, PlaygroundBoard
       [onSelectionChange],
     );
     return (
-      <FullBoard
-        {...rest}
-        store={store}
-        widgetOptions={widgetOptions as FullBoardProps['widgetOptions']}
-        now={clock}
-        timeZone={FIXED_TIME_ZONE}
-        locale="en-US"
-        linkServices={services}
-        cardsHost={host}
-        toolTypes={TOOL_TYPES}
-        callbacks={callbacks}
-        handles={handles}
-        minimap={minimap}
-        zoom={zoom}
-        selectionBar={selectionBar}
-        edges={edges}
-        menu={menu}
-        dock={dock}
-        onReady={(rt) => {
-          setRuntime(rt);
-          onReady?.(rt);
-        }}
-      />
+      <ChipsHostProvider value={chips}>
+        <FullBoard
+          {...rest}
+          store={store}
+          widgetOptions={widgetOptions as FullBoardProps['widgetOptions']}
+          now={clock}
+          timeZone={FIXED_TIME_ZONE}
+          locale="en-US"
+          linkServices={services}
+          cardsHost={host}
+          toolTypes={TOOL_TYPES}
+          callbacks={callbacks}
+          handles={handles}
+          minimap={minimap}
+          zoom={zoom}
+          selectionBar={selectionBar}
+          edges={edges}
+          menu={menu}
+          dock={dock}
+          onReady={(rt) => {
+            setRuntime(rt);
+            onReady?.(rt);
+          }}
+        />
+      </ChipsHostProvider>
     );
   },
 );

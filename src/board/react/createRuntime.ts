@@ -21,7 +21,8 @@ import type {
 import { createRegistry, type Registry } from '../core/model/registry';
 import { childrenOf as childrenOfStore, itemsOf } from '../core/model/selectors';
 import { createSpatialIndex, screenToWorld, viewRect } from '../core/geometry';
-import { hitReach, hitTest as coreHitTest, type HitCandidate } from '../core/hit';
+import { hitBandsAt, hitReach, hitTest as coreHitTest, type HitCandidate } from '../core/hit';
+import { cursorSettings, type CursorSettings } from '../core/model/settings';
 import { tidyGroups, unlinkOps } from '../core/glue/unlink';
 import { joinOps } from '../core/glue/join';
 import { groupIdsOf } from '../core/glue/graph';
@@ -438,20 +439,25 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
   let pointerWorld: Point | null = null;
 
   // ------------------------------------------------------------------ hit test
+  // The hit bands come from the zoom keyframes, as the overlay's drawing does (engine.js `TA()`): resolved once per look.
+  let bandsFor: unknown = null;
+  let bandsCs: CursorSettings | null = null;
+  const cursorLook = (): CursorSettings => {
+    if (bandsFor !== o.settings.look || !bandsCs) {
+      bandsFor = o.settings.look;
+      bandsCs = cursorSettings(o.settings.look);
+    }
+    return bandsCs;
+  };
   const hitAt = (p: Point, opt: { touch?: boolean } = {}): Hit | null => {
     const c = cam.get();
     const w = screenToWorld(p, c);
     const s = o.settings;
     const touch = !!opt.touch;
+    // touch: fixed 44 px targets on the selection, no global zoom gate (the overlay draws them at any zoom)
     const hs = touch
       ? { edgeOut: 22, edgeIn: 22, cornerZone: 44 }
-      : {
-          edgeOut: s.edgeOut,
-          edgeIn: s.edgeIn,
-          cornerZone: s.cornerZone,
-          cornerOut: Number(s.look.cout ?? s.edgeOut),
-          cornerIn: Number(s.look.cinn ?? s.edgeIn),
-        };
+      : hitBandsAt(c.z, cursorLook(), Number(s.look.minz ?? 35));
     const reach = hitReach(hs, c.z);
     const ids = spatial().query({ x: w.x - reach, y: w.y - reach, w: 2 * reach, h: 2 * reach });
     const sel = new Set(state.selection);
@@ -467,6 +473,8 @@ export function createBoardRuntime(input: CreateRuntimeInput): BoardController {
         id,
         box: { x: b.x, y: b.y, w: b.w, h: b.h },
         sides: resizable && cp.resize ? (cp.resize.sides ?? 'all') : false,
+        noEdges: cp.resize ? cp.resize.noEdges : undefined,
+        minZoom: cp.handles?.minZoom,
         zone: !!cp.zone,
         header: Number(s.look.zoneHeader ?? ZONE_HEADER),
         selected: sel.has(id),

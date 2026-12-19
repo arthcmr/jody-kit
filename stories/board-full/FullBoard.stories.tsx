@@ -87,7 +87,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
 
 /**
  * The whole board from the kit: every widget, the handles, the right-click menu (the overlays ContextMenu), the
- * selection bar (the sticky bar for stickies), lines and arrows, the mini map, zoom, and docked windows in the dock
+ * selection bar (the sticky bar for stickies), lines and arrows, zoom, and docked windows in the dock
  * sidebars. Drag a card to the left or right edge to dock it; drag a docked window's header into the board to float it.
  */
 export const Default: Story = {
@@ -181,10 +181,31 @@ export const Default: Story = {
   },
 };
 
+/** The mini map is off by default (app D-109); pass `minimap` to show it. */
+export const WithMiniMap: Story = {
+  render: () => <Demo minimap={{ autoHide: false }} />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-jk="minimap"]')).not.toBeNull());
+  },
+};
+
+export const NoMiniMapByDefault: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-jk="zoom-controls"]')).not.toBeNull());
+    await expect(canvasElement.querySelector('[data-jk="minimap"]')).toBeNull();
+  },
+};
+
+export const Dark: Story = {
+  render: () => <Demo minimap={{ autoHide: false }} />,
+  globals: { theme: 'dark' },
+};
+
 /** On a narrow board the dock sidebars become a button per side that opens a bottom sheet. */
 export const NarrowSheets: Story = {
   parameters: { viewport: { defaultViewport: 'mobile1' } },
-  render: () => <Demo dock={{ mode: 'sheets' }} minimap={false} />,
+  render: () => <Demo dock={{ mode: 'sheets' }} />,
   play: async ({ canvasElement }) => {
     const root = boardOf(canvasElement);
     const open = await within(root).findByRole('button', { name: 'Left dock, 1 docked' });
@@ -196,7 +217,7 @@ export const NarrowSheets: Story = {
 
 /** Every piece can be switched off: here only the board, the handles and the menu. */
 export const Lean: Story = {
-  render: () => <Demo selectionBar={false} edges={false} minimap={false} zoom={false} dock={false} />,
+  render: () => <Demo selectionBar={false} edges={false} zoom={false} dock={false} />,
   play: async ({ canvasElement }) => {
     const root = boardOf(canvasElement);
     await expect(

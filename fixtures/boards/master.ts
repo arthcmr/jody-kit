@@ -3,7 +3,7 @@
 // coordinates, with `born: 0` everywhere. Synthetic names only, example.org links, inline SVG art.
 //
 // Regions (each an `area` item with a title): Notes, Containers, Media, Data widgets, Cards, States.
-// Four items are docked (two on each side); they sit outside the regions.
+// Six items are docked (three on each side, in one column per side); they sit outside the regions.
 import type { Item } from 'jody-kit/board';
 import {
   containerItems,
@@ -18,14 +18,16 @@ import {
   sampleWeb,
   templateItem,
 } from 'jody-kit/items';
-import { cardWidgets, dataWidgets } from 'jody-kit/widgets';
+import { cardWidgets, chipWidgets, dataWidgets, inboxAccountsSample } from 'jody-kit/widgets';
 import { createSeed } from '../seed';
 import { FIXED_NOW } from '../clock';
 import { bounds, region, rounded, shift, unborn, type BoardFixture, type RegionInfo } from './build';
 
-/** Every item type the kit registers (notes, containers, media, data widgets, cards), in registry order. */
+/** Every item type the kit registers (notes, containers, media, data widgets, cards, chips), in registry order. */
 export function registeredTypes(): string[] {
-  return [...noteItems, ...containerItems, ...mediaItems, ...dataWidgets, ...cardWidgets].map((d) => d.type);
+  return [...noteItems, ...containerItems, ...mediaItems, ...dataWidgets, ...cardWidgets, ...chipWidgets].map(
+    (d) => d.type,
+  );
 }
 
 const SEED = 'master';
@@ -38,6 +40,7 @@ const stickerDef = noteItems.find((d) => d.type === 'sticker')!;
 const C = Object.fromEntries(containerItems.map((d) => [d.type, d]));
 const D = Object.fromEntries(dataWidgets.map((d) => [d.type, d]));
 const K = Object.fromEntries(cardWidgets.map((d) => [d.type, d]));
+const CH = Object.fromEntries(chipWidgets.map((d) => [d.type, d]));
 
 const at = (x: number, y: number) => ({ x, y });
 
@@ -61,6 +64,14 @@ function card(
   const made = (def.create?.(at(x, y)) ?? {}) as Partial<Item>;
   const data = mode === 'filled' ? def.sample(id, FIXED_NOW) : { ...(made.data ?? {}) };
   const base: Item = { id, type, x, y, w: made.w ?? 320, h: made.h ?? 240, by: 'jody', born: 0, data };
+  return { ...base, ...over, data: { ...base.data, ...(over.data ?? {}) } };
+}
+
+/** A timer or music card: its declared size, seeded sample data, `over` on top. */
+function chip(type: 'timer' | 'music', id: string, x: number, y: number, over: Partial<Item> = {}): Item {
+  const def = CH[type]!;
+  const made = def.create!(at(x, y)) as Partial<Item>;
+  const base: Item = { id, type, x, y, w: made.w ?? 340, h: made.h ?? 256, by: 'you', born: 0, data: def.sample(id) };
   return { ...base, ...over, data: { ...base.data, ...(over.data ?? {}) } };
 }
 
@@ -176,11 +187,39 @@ function containersRegion(): Item[] {
     born: 0,
     data: { title: 'Empty section', stroke: 'blue' },
   };
+  // sections with a fill: a colour and plain white, for the corner grip (it darkens on a colour)
+  const fillBlue: Item = {
+    id: 'section-fill-blue',
+    type: 'area',
+    x: X + 1040,
+    y: 380,
+    w: 480,
+    h: 280,
+    by: 'you',
+    born: 0,
+    data: { title: 'Section, blue fill', stroke: 'blue', fill: '#C9E4FD' },
+  };
+  const fillWhite: Item = {
+    id: 'section-fill-white',
+    type: 'area',
+    x: X + 2640,
+    y: 0,
+    w: 480,
+    h: 280,
+    by: 'you',
+    born: 0,
+    data: { title: 'Section, white fill', stroke: 'grey', fill: '#FFFFFF' },
+  };
   const task = C.section!.sample('task', at(X + 1600, 0), 'task-section');
   const row3 = 760;
   // samples read the real date: pin the calendar to the fixed clock's month
   const calendar = C.calendar!.sample('calendar', at(X, row3), 'calendar').map((it) =>
     it.type === 'calendar' ? { ...it, data: { ...it.data, month: '2026-01' } } : it,
+  );
+  // the same calendar in its week view (D-121): the day picks the week, the month is the one the board stands on
+  const calendarWeek = C.calendar!.sample('calendar-week', at(X + 1400 + 520 + 1300, row3), 'calendar-week').map(
+    (it) =>
+      it.type === 'calendar' ? { ...it, data: { ...it.data, view: 'week', day: '2026-01-15', month: '2026-01' } } : it,
   );
   // the matrix draws its inbox and Jody lanes outside its box: leave room on both sides
   const matrix = C.matrix!.sample('matrix', at(X + 1400 + 520, row3), 'matrix');
@@ -196,8 +235,11 @@ function containersRegion(): Item[] {
     ...folded,
     ...section,
     emptySection,
+    fillBlue,
+    fillWhite,
     ...task,
     ...calendar,
+    ...calendarWeek,
     ...matrix,
     ...archive,
   ];
@@ -328,6 +370,12 @@ function dataRegion(): Item[] {
       data: { data: null, status: 'disconnected', title: 'Files, not connected' },
     }),
   );
+  // two connected mailboxes, the second signed out (tab strip, "+", reconnect)
+  out.push(
+    widget('widget-inbox', 'w-inbox-accounts', 1840, y2, {
+      data: { title: 'Inbox, two accounts', data: { view: inboxAccountsSample('master', FIXED_NOW) } },
+    }),
+  );
   out.push(widget('widget-progress', 'w-folded', 820, y2, { fold: true, data: { title: 'Progress, folded' } }));
   // tabs: three widgets in one window, the timeline open
   const host = widget('widget-timeline', 'w-tabs-a', 1200, y2, {
@@ -415,6 +463,18 @@ function cardsRegion(): Item[] {
   out.push(card('pagethumb', 'c-pagethumb-loading', col(4), row4, 'empty'));
   out.push(card('testcard', 'c-testcard-folded', col(5), 0, 'empty', { fold: true, w: 340 }));
   out.push(card('conn', 'c-conn-github', col(5), 140, 'filled', { data: { source: 'github' } }));
+  // a Slack card whose list holds a direct message (its thread has no # and no channel name)
+  const dm = card('slack', 'c-slack-dm', col(6), 0, 'filled');
+  const dmRows = ((dm.data as { rows?: Array<Record<string, unknown>> }).rows ?? []).map((r, i) =>
+    i === 0 ? { ...r, where: 'DM', isDm: true } : r,
+  );
+  out.push({ ...dm, data: { ...dm.data, rows: dmRows } });
+  // the timer and the music card (D-122): one running, one playing; one at rest
+  const row5 = row4 + 520;
+  out.push(chip('timer', 'c-timer', col(0), row5, { data: { seconds: 1500, running: true } }));
+  out.push(chip('timer', 'c-timer-idle', col(1), row5, { data: { seconds: 0, running: false } }));
+  out.push(chip('music', 'c-music', col(2), row5, { data: { playing: true } }));
+  out.push(chip('music', 'c-music-idle', col(3), row5, { data: { station: '', playing: false } }));
   return out;
 }
 
@@ -457,7 +517,7 @@ function statesRegion(): Item[] {
       h: 32,
       by: 'you',
       born: 0,
-      data: { text: 'Docked: Links and Inbox on the left, Slack and Meetings on the right' },
+      data: { text: 'Docked: Links, Inbox and a doc on the left, Slack, Meetings and a table on the right' },
     },
   ];
 }
@@ -482,6 +542,18 @@ function docked(): Item[] {
       w: 360,
       dock: { side: 'right', col: 0, row: 1, w: 360 },
       data: { title: 'Meetings, docked' },
+    }),
+    // types that could not dock before D-98: a doc card on the left, a table card on the right
+    {
+      ...(sampleDoc('dock-doc') as Item),
+      id: 'dock-doc',
+      born: 0,
+      w: 360,
+      dock: { side: 'left', col: 0, row: 2, w: 360 },
+    },
+    widget('table', 'dock-table', 0, 0, {
+      w: 360,
+      dock: { side: 'right', col: 0, row: 2, w: 360 },
     }),
   ];
 }

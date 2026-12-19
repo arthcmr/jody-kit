@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { Inbox } from '../../src/widgets/data/Inbox';
+import { WidgetView } from '../../src/widgets/data/WidgetView';
+import { sampleWidgetData } from '../../src/widgets/data/samples';
 import { inboxAccountsSample } from '../../src/widgets/data/samples';
 import { WidgetHost, emptyData, fixtureData } from './_data';
 
@@ -60,3 +62,27 @@ const tabbed = (width: number) => (
 );
 export const TwoAccounts: Story = { name: 'Two accounts (one needs reconnecting)', render: () => tabbed(380) };
 export const TwoAccountsDark: Story = { render: () => tabbed(380), globals: { theme: 'dark' } };
+
+const onAction = fn();
+/** The widget view turns "+" and "Reconnect" into the `addAccount` and `reconnect` actions. The count and the dot sit in each tab's badge, the address in its hover text. */
+export const AccountActions: Story = {
+  render: () => {
+    const d = sampleWidgetData('inbox', 1);
+    return (
+      <div style={{ width: 380 }}>
+        <WidgetView recipe={d.recipe} data={{ view: ACC }} status="ok" now={NOW} onAction={onAction} />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const tabs = c.getAllByRole('tab');
+    await expect(tabs[1]).toHaveAttribute('title', 'maya@example.com');
+    await expect(tabs[1]!.querySelector('[data-jk-part="tab-badge"]')).not.toBeNull();
+    await userEvent.click(c.getByRole('button', { name: 'Add another Gmail' }));
+    await expect(onAction).toHaveBeenLastCalledWith({ name: 'addAccount', payload: undefined });
+    await userEvent.click(tabs[2]!);
+    await userEvent.click(c.getByRole('button', { name: 'Reconnect' }));
+    await expect(onAction).toHaveBeenLastCalledWith({ name: 'reconnect', payload: { account: 'maya@example.org' } });
+  },
+};

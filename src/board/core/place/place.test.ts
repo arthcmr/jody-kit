@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { Item } from '../types';
+import type { Item, Op } from '../types';
 import { AREAS, PLACE_GAP, nearestFree, reveal, smartSpot } from './place';
-import { pack, shelf } from './pack';
+import { pack, placeIn, shelf } from './pack';
 import {
   BIG_TYPES,
   MIME,
+  asMainNote,
   canCopy,
   clipText,
   copyInPlace,
   decodeClip,
   encodeClip,
+  emptyPasteState,
   gather,
+  mainNoteOps,
   pasteClip,
   plainText,
 } from './clip';
@@ -269,5 +272,115 @@ describe('fit', () => {
     expect(c.z).toBe(FULL_Z);
     const withDock = fitBoard([mk('a', { w: 100, h: 100 })], 1000, 800, { dockLeft: 400 })!;
     expect(withDock.x).toBeGreaterThan(c.x);
+  });
+});
+
+describe('placeIn (ported from board/pack.test.js, D-100)', () => {
+  it('a thing dropped in a section lines up with what is there, which never moves', () => {
+    const a = { x: 0, y: 0, w: 900, h: 600 };
+    // empty: the top-left corner, inside the padding
+    expect(placeIn(a, [], 160, 112)).toEqual({ x: 48, y: 48 });
+    // one tall task there: beside it, tops lined up
+    const task = { x: 48, y: 48, w: 160, h: 400 };
+    expect(placeIn(a, [task], 160, 112)).toEqual({ x: 48 + 160 + 24, y: 48 });
+    // a full row: a new row under the shortest thing it fits under, left first
+    const row = [0, 1, 2, 3].map((i) => ({ x: 48 + i * 184, y: 48, w: 160, h: i === 0 ? 112 : 400 }));
+    expect(placeIn(a, row, 160, 112)).toEqual({ x: 48, y: 48 + 112 + 24 });
+    // nothing free inside: a new row under everything
+    const full = [{ x: 48, y: 48, w: 804, h: 2000 }];
+    expect(placeIn(a, full, 160, 112)).toEqual({ x: 48, y: 48 + 2000 + 24 });
+  });
+
+  it('pad and gap are options; a thing wider than the section still starts at the left', () => {
+    const a = { x: 100, y: 100, w: 400 };
+    expect(placeIn(a, [], 160, 112, { pad: 10 })).toEqual({ x: 110, y: 110 });
+    const one = [{ x: 110, y: 110, w: 100, h: 100 }];
+    expect(placeIn(a, one, 160, 112, { pad: 10, gap: 8 })).toEqual({ x: 218, y: 110 });
+    expect(placeIn(a, [], 900, 50)).toEqual({ x: 148, y: 148 });
+  });
+});
+
+describe('subnote clipboard (ported from board/subnotes.test.js, D-94, D-95)', () => {
+  const P = mk('p', { type: 'sticky', x: 0, y: 0, w: 160, h: 112 });
+  const step = (id: string, order: number): Item =>
+    mk(id, {
+      type: 'sticky',
+      x: 18,
+      y: 120 + order * 50,
+      w: 142,
+      h: 44,
+      parent: { id: 'p', order },
+      data: { size: 'small' },
+    });
+  const world = (): Record<string, Item> => ({ p: P, a: step('a', 0), b: step('b', 1) });
+  const added = (ops: Op[]) => ops.map((o) => (o as Extract<Op, { op: 'add' }>).item);
+
+  it('a subnote copied alone is pasted into its thread, right under the one copied', () => {
+    const w = world();
+    const r = pasteClip({ v: 1, items: [w.a!] }, { x: 4000, y: 4000 }, { newId: ids(), here: (id) => w[id] });
+    expect(r.ids).toHaveLength(1);
+    const n = added(r.ops)[0]!;
+    expect(n.parent).toEqual({ id: 'p', order: 0.5 });
+    expect(r.threads).toEqual(['p']);
+    expect(r.state.after).toEqual({ a: n.id });
+    // between a (0) and b (1) in the thread's order
+    const order = [w.a!, n, w.b!].sort((x, y) => (x.parent!.order ?? 0) - (y.parent!.order ?? 0)).map((o) => o.id);
+    expect(order).toEqual(['a', n.id, 'b']);
+  });
+
+  it('D-95: pasting the same subnote again stacks each copy under the one before', () => {
+    const w = world();
+    const newId = ids();
+    const one = pasteClip({ v: 1, items: [w.a!] }, { x: 0, y: 0 }, { newId, here: (id) => w[id] });
+    const c1 = added(one.ops)[0]!;
+    // the thread renumbers after the paste: a 0, c1 1, b 2
+    w[c1.id] = { ...c1, parent: { id: 'p', order: 1 } };
+    w.b = { ...w.b!, parent: { id: 'p', order: 2 } };
+    const two = pasteClip({ v: 1, items: [w.a!] }, { x: 0, y: 0 }, { newId, here: (id) => w[id], state: one.state });
+    const c2 = added(two.ops)[0]!;
+    expect(c2.parent).toEqual({ id: 'p', order: 1.5 });
+    expect(two.state.after.a).toBe(c2.id);
+    // the last copy is gone: back under the one copied
+    delete w[c2.id];
+    const three = pasteClip({ v: 1, items: [w.a!] }, { x: 0, y: 0 }, { newId, here: (id) => w[id], state: two.state });
+    expect(added(three.ops)[0]!.parent!.order).toBe(0.5);
+  });
+
+  it('a subnote whose thread is not here becomes a normal note at the main size, fold off', () => {
+    const w = world();
+    const folded = { ...w.a!, fold: true };
+    const r = pasteClip({ v: 1, items: [folded] }, { x: 0, y: 0 }, { newId: ids(), here: () => undefined });
+    const n = added(r.ops)[0]!;
+    expect(n.parent).toBeUndefined();
+    expect([n.w, n.h, n.fold, n.data.size]).toEqual([160, 112, false, undefined]);
+    expect(r.threads).toEqual([]);
+    // no `here` at all: same
+    expect(added(pasteClip({ v: 1, items: [w.a!] }, { x: 0, y: 0 }, { newId: ids() }).ops)[0]!.parent).toBeUndefined();
+    // a step copied with its task stays its step, untouched
+    const both = pasteClip({ v: 1, items: [w.p!, w.a!] }, { x: 0, y: 0 }, { newId: ids(), here: (id) => w[id] });
+    const [tp, ta] = added(both.ops);
+    expect(ta!.parent).toEqual({ id: tp!.id, order: 0 });
+    expect(ta!.data.size).toBe('small');
+    expect(both.threads).toEqual([]);
+    // a child without the step marker is not turned into a note (its parent is just dropped)
+    const plain = mk('q', { parent: { id: 'p', order: 0 }, w: 90, h: 90 });
+    expect(added(pasteClip({ v: 1, items: [plain] }, { x: 0, y: 0 }, { newId: ids() }).ops)[0]!.w).toBe(90);
+    expect(emptyPasteState()).toEqual({ after: {} });
+  });
+
+  it('copy-drag (copyInPlace) and drag-out make a normal note', () => {
+    const w = world();
+    const r = copyInPlace(w, ['a'], ids(), 5);
+    const n = added(r.ops)[0]!;
+    expect(n.parent).toBeUndefined();
+    expect([n.w, n.h, n.fold]).toEqual([160, 112, false]);
+    // with its task: stays a step
+    const t = copyInPlace(w, ['p'], ids(), 5);
+    expect(added(t.ops).filter((o) => o.parent).length).toBe(2);
+    expect(asMainNote(w.a!)).toMatchObject({ w: 160, h: 112, fold: false, data: {} });
+    expect(mainNoteOps(w.a!)).toEqual([
+      { op: 'patch', id: 'a', set: { parent: undefined, w: 160, h: 112, fold: false }, data: { size: undefined } },
+    ]);
+    expect(mainNoteOps(P)[0]).not.toHaveProperty('data');
   });
 });

@@ -36,13 +36,60 @@ describe('master board', () => {
     }
   });
 
-  it('has the labelled regions, and three or four docked items', () => {
+  it('has the labelled regions, and six docked items, three a side in one column each', () => {
     expect(board.regions.map((r) => r.id)).toEqual([...MASTER_REGION_IDS]);
     for (const r of board.regions) expect(board.items.find((i) => i.id === r.id)?.type).toBe('area');
     const docked = board.items.filter((i) => i.dock);
-    expect(docked.length).toBeGreaterThanOrEqual(3);
-    expect(docked.length).toBeLessThanOrEqual(4);
+    expect(docked).toHaveLength(6);
     expect(new Set(docked.map((i) => i.dock!.side))).toEqual(new Set(['left', 'right']));
+    // two columns in total (D-98): column 0 on each side
+    expect(new Set(docked.map((i) => `${i.dock!.side}${i.dock!.col}`))).toEqual(new Set(['left0', 'right0']));
+  });
+
+  it('docks a doc card and a table card, types that could not dock before', () => {
+    const docked = board.items.filter((i) => i.dock).map((i) => i.type);
+    expect(docked).toContain('doc');
+    expect(docked).toContain('table');
+  });
+
+  it('shows what the app sync added (D-96 to D-123)', () => {
+    const its = board.items;
+    // the timer and the music card, running or playing, and at rest
+    for (const t of ['timer', 'music']) expect(its.filter((i) => i.type === t).length).toBeGreaterThanOrEqual(2);
+    expect(its.some((i) => i.type === 'timer' && (i.data as { running?: boolean }).running)).toBe(true);
+    expect(its.some((i) => i.type === 'music' && (i.data as { playing?: boolean }).playing)).toBe(true);
+    // a Month and a Week calendar, both on the fixed clock's month
+    const cals = its
+      .filter((i) => i.type === 'calendar')
+      .map((i) => i.data as { view?: string; month: string; day?: string });
+    expect(cals.some((d) => d.view !== 'week')).toBe(true);
+    expect(cals.find((d) => d.view === 'week')).toEqual(
+      expect.objectContaining({ day: '2026-01-15', month: '2026-01' }),
+    );
+    for (const d of cals) expect(d.month).toBe('2026-01');
+    // sections with a coloured fill and with a white fill
+    const fills = its.filter((i) => i.type === 'area').map((i) => (i.data as { fill?: string }).fill);
+    expect(fills).toContain('#FFFFFF');
+    expect(fills.some((f) => f && f !== '#FFFFFF')).toBe(true);
+    // a Slack card with a direct message row
+    const slackRows = its
+      .filter((i) => i.type === 'slack')
+      .flatMap((i) => (i.data as { rows?: Array<{ isDm?: boolean; where?: string }> }).rows ?? []);
+    expect(slackRows.some((r) => r.isDm && r.where === 'DM')).toBe(true);
+    // an inbox with two accounts, and threads that belong to them
+    const inbox = its.find((i) => i.id === 'w-inbox-accounts')!;
+    const view = (
+      inbox.data as {
+        data: { view: { accounts: Array<{ email: string; ok?: boolean }>; threads: Array<{ account?: string }> } };
+      }
+    ).data.view;
+    expect(view.accounts).toHaveLength(2);
+    expect(view.accounts.some((a) => a.ok === false)).toBe(true);
+    expect(view.threads.some((t) => t.account === view.accounts[0]!.email)).toBe(true);
+  });
+
+  it('registers the chips with the rest', () => {
+    expect(registeredTypes()).toEqual(expect.arrayContaining(['timer', 'music']));
   });
 
   it('shows the states it promises', () => {

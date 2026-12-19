@@ -5,7 +5,7 @@ import type { Item } from '../../board/core/types';
 import { cellsLayoutOps, frameModelOf } from '../../board/core/layout/cells';
 import { VIEW_H, VIEW_W, flowLayout, headOf, type LinkView } from '../../board/core/layout/flow';
 import { archiveLayoutOps } from '../../board/core/layout/free';
-import { calCellBox, gridDays, ymOf } from '../../board/core/layout/calendar';
+import { calCellBox, daysOf, gridDays, calViewOf, ymOf, type CalShape } from '../../board/core/layout/calendar';
 import { matrix as M } from '../../board/core/layout';
 import { applyOps } from '../../board/core/model/store';
 
@@ -126,22 +126,38 @@ export function sampleSection(base: Item, seed: number | string = 1, n = 3): Ite
   return [base, ...kids];
 }
 
-/** A calendar with `n` notes on days of the month it shows. */
+/**
+ * A calendar with `n` notes on days of what it shows: the month grid, the week, the day. In the Year view the notes
+ * keep their dates but wait off the board (`calAway`), like the app's.
+ */
 export function sampleCalendar(base: Item, seed: number | string = 1, n = 5): Item[] {
   const rnd = sampleRng(seed);
-  const month = (base.data as { month?: string }).month || ymOf(new Date());
-  const days = gridDays(month);
+  const shape = base.data as CalShape;
+  const view = calViewOf(shape);
+  const month = shape.month || ymOf(new Date());
+  // synthetic data: today is only read when a calendar stores neither `day` nor `month`
+  const shown = daysOf(shape, shape.day || `${month}-01`);
+  const days = shown.length ? shown : gridDays(month);
+  const cell = shown.length ? view : 'month';
+  const lo = cell === 'month' ? 7 : 0;
+  const span = cell === 'month' ? 28 : days.length;
   const kids: Item[] = pickN(rnd, CARDS, n).map((text, k) => {
-    const i = 7 + Math.floor(rnd() * 28);
-    const b = calCellBox(base, i);
+    const i = lo + Math.floor(rnd() * span);
+    const b = calCellBox(base, i, cell);
     return {
       id: `${base.id}-n${k + 1}`,
       type: 'sticky',
       x: Math.round(base.x + b.x + 8),
-      y: Math.round(base.y + b.y + 30),
+      y: Math.round(base.y + b.y + 30 + (cell === 'month' ? 0 : k * 96)),
       w: Math.min(150, Math.round(b.w - 16)),
       h: 84,
-      data: { text, color: 'yellow', size: 'small', cal: { id: base.id, date: days[i]!, dx: 8, dy: 30 } },
+      data: {
+        text,
+        color: 'yellow',
+        size: 'small',
+        cal: { id: base.id, date: days[i]!, dx: 8, dy: 30 + (cell === 'month' ? 0 : k * 96) },
+        ...(shown.length ? {} : { calAway: true }),
+      },
     };
   });
   return [base, ...kids];

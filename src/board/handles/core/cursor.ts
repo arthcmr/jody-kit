@@ -65,15 +65,20 @@ export interface GlyphLook {
 
 const isLiteral = (v: unknown): v is string => typeof v === 'string' && !v.startsWith('var(');
 
-/** The look of a glyph group from the look bag (`arrowCol`, `baseCol`, `textCol` ...). */
-export function glyphLook(g: GlyphGroup, look: LookBag): GlyphLook {
+/**
+ * The look of a glyph group from the look bag (`arrowCol`, `baseCol`, `textCol` ...). `accent` is the accent colour
+ * the board resolves (`--acc`, a literal): 'blue' reads it so the cursors follow `data-accent` (owner decision C5);
+ * without one (no DOM) 'blue' is the palette's cursor blue.
+ */
+export function glyphLook(g: GlyphGroup, look: LookBag, accent?: string | null): GlyphLook {
   const rawCol = g === 'arrow' ? (look['cursor:arrowCol'] ?? look.arrowCol) : look[g + 'Col'];
   const col = rawCol === 'blue' ? 'blue' : rawCol === 'black' || rawCol === undefined ? 'black' : 'custom';
   const custom = look[g + 'Hex'];
   // a custom colour given as a CSS variable cannot reach a data URL: fall back to black
   const okCustom = col === 'custom' && isLiteral(custom);
-  const hex = col === 'blue' ? board.cursorBlue : okCustom ? custom : 'black';
-  const glow = col === 'blue' ? board.handleBlue : hex;
+  const acc = isLiteral(accent) && accent ? accent : null;
+  const hex = col === 'blue' ? (acc ?? board.cursorBlue) : okCustom ? custom : 'black';
+  const glow = col === 'blue' ? (acc ?? board.handleBlue) : hex;
   const glowOn = look.cGlow !== false && (col === 'blue' || okCustom);
   return {
     col: col === 'custom' && !okCustom ? 'black' : col,
@@ -187,10 +192,10 @@ export const FALLBACK: Partial<Record<CursorGlyphName, string>> = {
 };
 
 export interface CursorCache {
-  /** The CSS cursor value for a glyph spec (cached per glyph, angle bucket, flip and look). */
-  css(spec: GlyphSpec, look: LookBag): string;
+  /** The CSS cursor value for a glyph spec (cached per glyph, angle bucket, flip, look and accent). */
+  css(spec: GlyphSpec, look: LookBag, accent?: string | null): string;
   /** The built glyph (for the overlay-drawn mode and tests). */
-  glyph(spec: GlyphSpec, look: LookBag): BuiltGlyph & { key: string };
+  glyph(spec: GlyphSpec, look: LookBag, accent?: string | null): BuiltGlyph & { key: string };
   size(): number;
   clear(): void;
 }
@@ -199,10 +204,10 @@ export interface CursorCache {
 export function createCursorCache(bucket = 2, max = 400): CursorCache {
   const map = new Map<string, BuiltGlyph & { key: string; url: string }>();
   let uid = 0;
-  const get = (spec: GlyphSpec, look: LookBag) => {
+  const get = (spec: GlyphSpec, look: LookBag, accent?: string | null) => {
     const [name, r, flip] = spec;
     const rot = rotBucket(r, bucket);
-    const L = glyphLook(groupOf(name), look);
+    const L = glyphLook(groupOf(name), look, accent);
     const k = [name, rot, flip, L.col, L.hex, L.size, L.glowOp].join('|');
     let g = map.get(k);
     if (!g) {
@@ -215,8 +220,8 @@ export function createCursorCache(bucket = 2, max = 400): CursorCache {
     return g;
   };
   return {
-    css: (spec, look) => get(spec, look).url,
-    glyph: (spec, look) => get(spec, look),
+    css: (spec, look, accent) => get(spec, look, accent).url,
+    glyph: (spec, look, accent) => get(spec, look, accent),
     size: () => map.size,
     clear: () => map.clear(),
   };

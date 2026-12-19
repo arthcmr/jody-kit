@@ -70,12 +70,6 @@ export interface SectionData {
   fill?: string;
   /** Jody reads what is inside when asked. */
   brain?: boolean;
-  /**
-   * Where the title chips sit. 'auto' (default, as the app): above the top left corner, inside it when the section is
-   * small on screen. 'outside' keeps them above at every zoom (large sections seen from far, where inside they would
-   * sit under the cards).
-   */
-  chips?: 'auto' | 'outside';
   /** 'task' draws the Jody task section look. Default: 'task' for `section` items with a `stage`, else 'board'. */
   variant?: 'board' | 'task';
   /** Task section: stage and autonomy. */
@@ -88,7 +82,11 @@ export type SectionItem = Item<SectionData>;
 /** `data` of a `calendar` item. */
 export interface CalendarData {
   title?: string;
-  /** Month shown, 'YYYY-MM'. */
+  /** View shown: 'year', 'month' (default), 'week' or 'day'. */
+  view?: 'year' | 'month' | 'week' | 'day';
+  /** The date it is on, 'YYYY-MM-DD' (the week and the day it shows). */
+  day?: string;
+  /** Month shown, 'YYYY-MM'. Kept in step with `day`; older calendars have only this. */
   month: string;
   [k: string]: unknown;
 }

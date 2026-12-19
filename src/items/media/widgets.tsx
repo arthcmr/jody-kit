@@ -36,6 +36,8 @@ export interface MediaWidgetContext {
   mediaProps?: Partial<Omit<MediaCardProps, 'item' | 'api'>>;
   /** The embed address of a player card. Default: none, so nothing remote renders. */
   playerSrc?: (item: PlayerItem) => string;
+  /** True while a player is being deleted or sits in the Archive (D-122): its frame is dropped so playback stops. */
+  playerStopped?: (item: PlayerItem) => boolean;
   /** Draws a player's frame instead of the default iframe. */
   renderPlayerFrame?: (src: string) => ReactNode;
   /** The variables of a prompt card with their values. */
@@ -87,7 +89,9 @@ export function createMediaWidgets(ctx: MediaWidgetContext = {}): MediaWidgetDef
     category: 'media',
     render: ({ item }) => {
       const src = ctx.playerSrc?.(item) || undefined;
-      return <PlayerCard item={item} src={src} renderFrame={ctx.renderPlayerFrame} />;
+      return (
+        <PlayerCard item={item} src={src} stopped={ctx.playerStopped?.(item)} renderFrame={ctx.renderPlayerFrame} />
+      );
     },
     caps: card({ min: { w: 260, h: 160 }, corner: { radius: 18 } }),
     parityCaps: parityCapsFor('player') as (item: PlayerItem) => Capabilities,
@@ -129,7 +133,7 @@ export function createMediaWidgets(ctx: MediaWidgetContext = {}): MediaWidgetDef
     title: 'Document',
     icon: icon(FileText),
     category: 'media',
-    render: ({ item }) => <DocCard item={item} />,
+    render: ({ item, api }) => <DocCard item={item} selected={api.selected} />,
     caps: card({ min: { w: 260, h: 160 }, corner: { radius: 20 } }),
     parityCaps: parityCapsFor('doc') as (item: DocItem) => Capabilities,
     kinds: () => ['card', 'doc'],

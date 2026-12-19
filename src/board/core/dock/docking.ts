@@ -132,8 +132,9 @@ export interface ColumnWindow {
 
 /**
  * Heights for one column of windows in H px (D-36). A folded window is its header; a window with a set height
- * (`dock.h`) keeps it; the rest share what is left. When every window has a set height the column can end short; when
- * they would not fit, the sized ones shrink together, never under DOCK.minH.
+ * (`dock.h`) keeps it; the rest share what is left. When every open window has a set height they keep their
+ * proportions and stretch or shrink together to fill the column (D-97); when they would not fit, the sized ones shrink
+ * together, never under DOCK.minH.
  */
 export function columnHeights(list: ColumnWindow[], H: number): number[] {
   const gaps = DOCK.gap * (list.length - 1);
@@ -143,7 +144,8 @@ export function columnHeights(list: ColumnWindow[], H: number): number[] {
   const flex = list.filter((w) => !w.fold && !isSet(w)).length;
   const room = H - gaps - fixed - flex * DOCK.minH;
   const want = list.filter(isSet).reduce((a, w) => a + Math.max(DOCK.minH, setOf(w)!), 0);
-  const k = want > room && want > 0 ? Math.max(0, room) / want : 1;
+  // D-97: a column always fills the height (with no flexible window the set ones scale to fill it)
+  const k = want > 0 && (want > room || !flex) ? Math.max(0, room) / want : 1;
   const setH = (w: ColumnWindow) => Math.max(DOCK.minH, Math.round(Math.max(DOCK.minH, setOf(w)!) * k));
   const used = list.reduce((a, w) => a + (w.fold ? DOCK.collapsedH : isSet(w) ? setH(w) : 0), 0);
   const free = flex ? Math.max(DOCK.minH, (H - gaps - used) / flex) : 0;
@@ -160,6 +162,10 @@ export function columnsToDock(side: DockSide, cols: string[][]): Record<string, 
 /**
  * Where a window dragged to screen point `p` would dock: null, or a target (see DockTarget). `skip` is the window
  * being dragged. `snap` is the edge distance that docks (DOCK.snap, 44).
+ * D-94: once there are DOCK.maxCols columns (both sides together) no new column is offered: the outer quarters of a
+ * window stack like its middle, and the screen edges give null. D-99: the gap between two windows is one drop place:
+ * the lower half of a window and the upper half of the one below it both give the slot joining the upper window
+ * (`where: 'below'`, `ref` the upper one); only the top window of a column offers 'above'.
  */
 export function dockTarget(
   widgets: DockWindows,
@@ -172,6 +178,7 @@ export function dockTarget(
 ): DockTarget | null {
   const rest = Object.fromEntries(Object.entries(widgets).filter(([id]) => id !== skip));
   const { rects } = dockLayout(rest, vw, vh, fold, opts);
+  const full = dockColumnCount(rest) >= DOCK.maxCols;
   for (const [id, r] of Object.entries(rects)) {
     if (p.x < r.x || p.x > r.x + r.w || p.y < r.y || p.y > r.y + r.h) continue;
     const d = rest[id]!.dock!;
@@ -181,12 +188,17 @@ export function dockTarget(
     const fx = (p.x - r.x) / r.w;
     const fy = (p.y - r.y) / r.h;
     // beside: the outer quarters make a new column next to this one
-    if (fx < 0.25 || fx > 0.75) {
+    if (!full && (fx < 0.25 || fx > 0.75)) {
       const towardEdge = side === 'left' ? fx < 0.25 : fx > 0.75;
       return { side, col: towardEdge ? col : col + 1, newCol: true, ref: id, where: fx < 0.25 ? 'left' : 'right' };
     }
-    return { side, col, row: fy < 0.5 ? row : row + 1, newCol: false, ref: id, where: fy < 0.5 ? 'above' : 'below' };
+    const list = sideColumns(rest, side)[col] || [];
+    const i = list.indexOf(id);
+    const at = i < 0 ? (fy < 0.5 ? row : row + 1) : fy < 0.5 ? i : i + 1;
+    if (fy < 0.5 && i > 0) return { side, col, row: at, newCol: false, ref: list[i - 1], where: 'below' };
+    return { side, col, row: at, newCol: false, ref: id, where: fy < 0.5 ? 'above' : 'below' };
   }
+  if (full) return null;
   const snap = opts.snap ?? DOCK.snap;
   if (p.x <= snap) return { side: 'left', col: 0, newCol: true, where: 'edge' };
   if (p.x >= vw - snap) return { side: 'right', col: 0, newCol: true, where: 'edge' };
@@ -250,14 +262,14 @@ export function previewRect(
 
 /**
  * The width a card takes in a sidebar (focus/dockOps.js `asDockable`, D-97): the width the user gave it there
- * (`item.dock.w`), else the type's declared dock width (`caps.dock.width`), else its own width clamped to
- * DOCK.autoMinW..DOCK.autoMaxW.
+ * (`item.dock.w`, kept within DOCK.minW..DOCK.maxW), else the type's declared dock width (`caps.dock.width`), else its
+ * own width clamped to DOCK.autoMinW..DOCK.autoMaxW. The one place a dock width is decided.
  */
 export function dockWidthFor(
   item: Pick<Item, 'w'> & { dock?: Partial<DockRef> },
   cap: Capabilities['dock'] | undefined,
 ): number {
-  if (item.dock?.w) return item.dock.w;
+  if (item.dock?.w) return Math.max(DOCK.minW, Math.min(DOCK.maxW, item.dock.w));
   if (cap && cap.width) return cap.width;
   return Math.max(DOCK.autoMinW, Math.min(DOCK.autoMaxW, Math.round(item.w || 360)));
 }

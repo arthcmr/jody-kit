@@ -61,3 +61,38 @@ export function pack(
   }
   return { at: best!.at, w: best!.w, h: best!.h };
 }
+
+/** Options for `placeIn`. */
+export interface PlaceInOpts {
+  /** Room kept inside the section's edges (AREA.pad, 48). */
+  pad?: number;
+  /** Room kept from every placed box (TIDY.gap, 24). */
+  gap?: number;
+}
+
+/**
+ * D-100 (pack.js `placeIn`): where a `w` x `h` thing goes in section `a` that already holds `placed` boxes, which never
+ * move. The places tried line up with what is there: the section's top-left corner (`pad` in), beside each box (its
+ * top, `gap` past its right edge) and under each box (its left edge, `gap` under it), in reading order (top to bottom,
+ * then left to right). The first one inside the section's width that touches nothing (with `gap` round it) wins; when
+ * none is free, a new row under everything. The section's height does not limit it (the caller grows the section).
+ */
+export function placeIn(
+  a: { x: number; y: number; w: number },
+  placed: readonly { x: number; y: number; w: number; h: number }[],
+  w: number,
+  h: number,
+  { pad = 48, gap = TIDY.gap }: PlaceInOpts = {},
+): { x: number; y: number } {
+  const x0 = a.x + pad;
+  const y0 = a.y + pad;
+  const xMax = Math.max(x0, a.x + a.w - pad - w);
+  const free = (x: number, y: number) =>
+    !placed.some((o) => x < o.x + o.w + gap && x + w + gap > o.x && y < o.y + o.h + gap && y + h + gap > o.y);
+  const cand = [{ x: x0, y: y0 }];
+  for (const o of placed) cand.push({ x: o.x + o.w + gap, y: o.y }, { x: o.x, y: o.y + o.h + gap });
+  cand.sort((p, q) => p.y - q.y || p.x - q.x);
+  for (const c of cand) if (c.x >= x0 && c.x <= xMax && c.y >= y0 && free(c.x, c.y)) return { x: c.x, y: c.y };
+  const bottom = placed.reduce((m, o) => Math.max(m, o.y + o.h + gap), y0);
+  return { x: x0, y: bottom };
+}

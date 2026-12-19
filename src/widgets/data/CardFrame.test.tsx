@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { CardFrame } from './CardFrame';
 import { hasMoreBelow } from './CardFrameBody';
 import { widgetMenuItems } from './widgetMenu';
+import { CardFrameTabs } from './CardFrameTabs';
+import { widgetAction } from './actions';
+import { Inbox, inboxAccountName } from './Inbox';
 
 const frame = () => screen.getByRole('region');
 
@@ -153,5 +156,62 @@ describe('hasMoreBelow', () => {
     expect(hasMoreBelow(el(200, 400, 0))).toBe(true);
     expect(hasMoreBelow(el(200, 400, 199))).toBe(false);
     expect(hasMoreBelow(el(40, 400, 0))).toBe(false);
+  });
+});
+
+describe('CardFrameTabs hint and badge', () => {
+  it('hint is the hover title of the whole tab, the title otherwise', () => {
+    render(
+      <CardFrameTabs
+        value="a"
+        onChange={() => {}}
+        tabs={[
+          { id: 'a', title: 'Maya', hint: 'maya@example.com' },
+          { id: 'b', title: 'Omar' },
+        ]}
+      />,
+    );
+    const [a, b] = screen.getAllByRole('tab');
+    expect(a).toHaveAttribute('title', 'maya@example.com');
+    expect(b).toHaveAttribute('title', 'Omar');
+  });
+  it('badge draws after the title inside the tab, and only when given', () => {
+    render(
+      <CardFrameTabs
+        value="a"
+        onChange={() => {}}
+        tabs={[
+          { id: 'a', title: 'Maya', badge: <b>3</b> },
+          { id: 'b', title: 'Omar' },
+        ]}
+      />,
+    );
+    const [a, b] = screen.getAllByRole('tab');
+    const badge = a!.querySelector('[data-jk-part="tab-badge"]')!;
+    expect(badge).toHaveTextContent('3');
+    expect(a!.lastElementChild).toBe(badge);
+    expect(b!.querySelector('[data-jk-part="tab-badge"]')).toBeNull();
+  });
+  it('the inbox keeps its count and dot in the badge and its address in the hint', () => {
+    render(
+      <Inbox
+        threads={[{ id: 't', subject: 'S', from: 'A', account: 'maya@example.com' }]}
+        accounts={[{ email: 'maya@example.com' }, { email: 'omar@example.org', ok: false, reason: 'signed out' }]}
+      />,
+    );
+    const [, maya, omar] = screen.getAllByRole('tab');
+    expect(maya).toHaveAttribute('title', 'maya@example.com');
+    expect(maya!.querySelector('[data-jk-part="tab-badge"]')).toHaveTextContent('1');
+    expect(maya!.querySelector('[data-jk-part="tab-icon"]')).toBeNull();
+    expect(omar).toHaveAttribute('title', 'omar@example.org: signed out');
+    expect(omar!.querySelector('[data-jk-part="tab-badge"] [role="img"]')).not.toBeNull();
+    expect(inboxAccountName('maya@example.com', ['maya@example.com'])).toBe('maya');
+  });
+});
+
+describe('inbox actions', () => {
+  it('builds addAccount and reconnect', () => {
+    expect(widgetAction('addAccount', undefined)).toEqual({ name: 'addAccount', payload: undefined });
+    expect(widgetAction('reconnect', { account: 'a@example.com' }).payload).toEqual({ account: 'a@example.com' });
   });
 });

@@ -9,7 +9,7 @@ import { safeUrl, type TimeFormatOptions } from './format';
 import type { RendererName } from './recipe';
 import { Timeline, type TimelineEvent } from './Timeline';
 import { Meetings, type MeetingEvent } from './Meetings';
-import { Inbox, type InboxThread } from './Inbox';
+import { Inbox, type InboxAccount, type InboxThread } from './Inbox';
 import { Brief } from './Brief';
 import { Checklist, type ChecklistItem } from './Checklist';
 import { ListWidget, type ListWidgetItem } from './ListWidget';
@@ -103,21 +103,27 @@ const MeetingsR: WidgetRenderer = ({ data, state, stateLabels, now, locale, time
   />
 );
 
-const InboxR: WidgetRenderer = ({ data, state, stateLabels, now, locale, timeZone, onAction, emptyText }) => (
-  <Inbox
-    threads={arr<InboxThread>(view(data).threads)}
-    tags={strMap(ai(data)?.sections)}
-    state={state}
-    stateLabels={stateLabels}
-    now={now}
-    locale={locale}
-    timeZone={timeZone}
-    onOpen={(t) => t.url && opener(onAction)(t.url)}
-    onPutOnBoard={(thread) => onAction(widgetAction('putOnBoard', { thread }))}
-    onReplyWithJody={(thread) => onAction(widgetAction('replyWithJody', { thread }))}
-    labels={emptyText ? { empty: emptyText } : undefined}
-  />
-);
+const InboxR: WidgetRenderer = ({ data, state, stateLabels, now, locale, timeZone, onAction, emptyText }) => {
+  const accounts = arr<InboxAccount>(view(data).accounts);
+  return (
+    <Inbox
+      threads={arr<InboxThread>(view(data).threads)}
+      accounts={accounts.length ? accounts : undefined}
+      onAddAccount={() => onAction(widgetAction('addAccount', undefined))}
+      onReconnect={(account) => onAction(widgetAction('reconnect', { account }))}
+      tags={strMap(ai(data)?.sections)}
+      state={state}
+      stateLabels={stateLabels}
+      now={now}
+      locale={locale}
+      timeZone={timeZone}
+      onOpen={(t) => t.url && opener(onAction)(t.url)}
+      onPutOnBoard={(thread) => onAction(widgetAction('putOnBoard', { thread }))}
+      onReplyWithJody={(thread) => onAction(widgetAction('replyWithJody', { thread }))}
+      labels={emptyText ? { empty: emptyText } : undefined}
+    />
+  );
+};
 
 const BriefR: WidgetRenderer = ({ data, state, stateLabels, onAction, emptyText }) => {
   const a = ai(data);

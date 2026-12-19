@@ -43,6 +43,10 @@ export interface WidgetActionPayloads {
   putOnBoard: { thread: InboxThread };
   /** Inbox "Reply with Jody". */
   replyWithJody: { thread: InboxThread };
+  /** Inbox "+": the user wants to connect another mailbox. */
+  addAccount: undefined;
+  /** Inbox "Reconnect" on a signed-out account. */
+  reconnect: { account: string };
   /** A file entry opened; `split` when Cmd or Ctrl was held. */
   openFile: { entry: FilesEntry; split: boolean };
   /** Files dropped from the computer onto the Files widget. */

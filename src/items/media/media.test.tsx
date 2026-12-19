@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { mockApi } from '../../board/react/mockApi';
 import { resolveCaps } from '../../board/core/model';
+import { ContainerViewProvider } from '../containers/context';
 import { DocCard } from './DocCard';
 import { EdgeLayer } from './EdgeLayer';
 import { ItemBadges } from './ItemBadges';
@@ -60,6 +61,28 @@ describe('MediaCard', () => {
     const tile = document.querySelector<HTMLElement>('.jk-file-tile')!;
     expect(tile).toHaveAttribute('data-tinted');
     expect(tile.style.getPropertyValue('--jk-tint')).toBe('#2F6FED');
+  });
+  it('D-115: a PDF takes the pointer only while it is the single selected item', () => {
+    const pdf = media({ kind: 'pdf', name: 'plan.pdf', url: 'blob:p' });
+    const layer = () => document.querySelector('[title="Select it to scroll inside; double-click to open it big"]');
+    const { rerender } = render(<MediaCard item={pdf} api={mockApi(pdf)} />);
+    expect(document.querySelector('iframe')).not.toBeNull();
+    expect(layer()).not.toBeNull();
+    rerender(<MediaCard item={pdf} api={mockApi(pdf, { selected: true })} />);
+    expect(layer()).toBeNull();
+    // selected with others: the provider's selection says it is not alone, so the board pans over it
+    rerender(
+      <ContainerViewProvider value={{ selection: ['m1', 'm2'] }}>
+        <MediaCard item={pdf} api={mockApi(pdf, { selected: true })} />
+      </ContainerViewProvider>,
+    );
+    expect(layer()).not.toBeNull();
+    rerender(
+      <ContainerViewProvider value={{ selection: ['m1'] }}>
+        <MediaCard item={pdf} api={mockApi(pdf, { selected: true })} />
+      </ContainerViewProvider>,
+    );
+    expect(layer()).toBeNull();
   });
   it('draws the audio row with a play button and a waveform', () => {
     render(mc(media({ kind: 'audio', name: 'note.m4a', url: 'blob:a', dur: 75, peaks: [0.2, 0.9, 0.5] })));
@@ -138,6 +161,15 @@ describe('PlayerCard', () => {
     expect(screen.getByText("This player can't be shown.")).toBeInTheDocument();
     expect(screen.getByText('Spotify')).toBeInTheDocument();
   });
+  it('D-122: a deleted or archived player drops its frame, so playback stops, and says so', () => {
+    const { rerender } = render(<PlayerCard item={pl} src="https://example.org/embed" />);
+    expect(document.querySelector('iframe')).not.toBeNull();
+    rerender(<PlayerCard item={pl} src="https://example.org/embed" stopped />);
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(screen.getByText('Stopped.')).toBeInTheDocument();
+    rerender(<PlayerCard item={pl} src="https://example.org/embed" stopped labels={{ stopped: 'Paused for good.' }} />);
+    expect(screen.getByText('Paused for good.')).toBeInTheDocument();
+  });
   it('renders the frame the caller draws, or an iframe, for a src', () => {
     const { rerender } = render(
       <PlayerCard item={pl} src="https://example.org/embed" renderFrame={(s) => <div data-testid="f">{s}</div>} />,
@@ -157,6 +189,25 @@ describe('DocCard', () => {
     expect(screen.getByText('Markdown')).toBeInTheDocument();
     expect(screen.getByText('notes.md')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Hello' })).toBeInTheDocument();
+  });
+  it('D-115: the text scrolls only while the card is the single selected item, and says how to', () => {
+    const it = doc({ title: 'Notes', name: 'notes.md', text: 'Some words' });
+    const text = () => document.querySelector('[data-jk-part="text"]') as HTMLElement;
+    const { rerender } = render(<DocCard item={it} />);
+    expect(text()).toHaveClass('overflow-hidden');
+    expect(text()).not.toHaveAttribute('data-scroll');
+    expect(text()).toHaveAttribute('title', 'Select it to scroll inside; double-click to open it big');
+    rerender(<DocCard item={it} selected />);
+    expect(text()).toHaveClass('overflow-y-auto');
+    expect(text()).toHaveAttribute('data-scroll');
+    expect(text()).not.toHaveAttribute('title');
+    rerender(
+      <ContainerViewProvider value={{ selection: ['d1', 'd2'] }}>
+        <DocCard item={it} selected labels={{ scrollHint: 'Select first' }} />
+      </ContainerViewProvider>,
+    );
+    expect(text()).toHaveClass('overflow-hidden');
+    expect(text()).toHaveAttribute('title', 'Select first');
   });
   it('shows a skill with its description and extra files, and the empty state', () => {
     const { rerender } = render(
@@ -261,6 +312,36 @@ describe('WebWindow', () => {
     rerender(wrap(web({ url: 'https://example.org/' }), { renderFrame: (src) => <div data-testid="f">{src}</div> }));
     expect(document.querySelector('iframe')).toBeNull();
     expect(screen.getByTestId('f')).toHaveTextContent('https://example.org/');
+  });
+  it('D-113: the page ignores the pointer until clicked once, then lets go on a press outside, Escape or deselect', async () => {
+    const it = web({ url: 'https://example.org/' });
+    const wrapSel = (selected: boolean) => <WebWindow item={it} api={mockApi(it, { selected })} />;
+    const { rerender } = render(wrapSel(true));
+    const layer = () => document.querySelector('[data-jk-part="use-page"]') as HTMLElement | null;
+    expect(layer()).not.toBeNull();
+    expect(screen.getByText('Click to use the page')).toBeInTheDocument();
+    await userEvent.click(layer()!);
+    expect(layer()).toBeNull();
+    expect(document.querySelector('[data-jk-part="body"]')).toHaveAttribute('data-live');
+    await userEvent.keyboard('{Escape}');
+    expect(layer()).not.toBeNull();
+    await userEvent.click(layer()!);
+    expect(layer()).toBeNull();
+    await userEvent.pointer({ keys: '[MouseLeft]', target: document.body });
+    expect(layer()).not.toBeNull();
+    await userEvent.click(layer()!);
+    rerender(wrapSel(false));
+    expect(layer()).not.toBeNull();
+  });
+  it('D-113: no click layer without an address, while blocked or on an error', () => {
+    const { rerender } = render(wrap(web()));
+    expect(document.querySelector('[data-jk-part="use-page"]')).toBeNull();
+    rerender(wrap(web({ url: 'https://example.org/' }), { state: 'blocked' }));
+    expect(document.querySelector('[data-jk-part="use-page"]')).toBeNull();
+    rerender(wrap(web({ url: 'https://example.org/' }), { state: 'error' }));
+    expect(document.querySelector('[data-jk-part="use-page"]')).toBeNull();
+    rerender(wrap(web({ url: 'https://example.org/' }), { labels: { usePage: 'Tap to use it' } }));
+    expect(screen.getByText('Tap to use it')).toBeInTheDocument();
   });
   it('shows blocked and error states', async () => {
     const onAllowEmbed = vi.fn();

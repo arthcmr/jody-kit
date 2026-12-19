@@ -40,7 +40,14 @@ export { widgetStateBody, type WidgetStateProps } from './widgetState';
 
 export { Timeline, type TimelineProps, type TimelineEvent, type TimelineLabels } from './Timeline';
 export { Meetings, type MeetingsProps, type MeetingEvent, type MeetingsLabels } from './Meetings';
-export { Inbox, type InboxProps, type InboxThread, type InboxLabels } from './Inbox';
+export {
+  Inbox,
+  inboxAccountName,
+  type InboxProps,
+  type InboxThread,
+  type InboxAccount,
+  type InboxLabels,
+} from './Inbox';
 export { Brief, type BriefProps, type BriefLabels } from './Brief';
 export { Checklist, type ChecklistProps, type ChecklistItem, type ChecklistLabels } from './Checklist';
 export { ListWidget, type ListWidgetProps, type ListWidgetItem, type ListWidgetLabels } from './ListWidget';
@@ -142,7 +149,7 @@ export {
   type DataWidgetItem,
   type DataWidgetOptions,
 } from './boardDefs';
-export { sampleWidgetData, SAMPLE_SIZE, SAMPLE_NOW } from './samples';
+export { sampleWidgetData, inboxAccountsSample, SAMPLE_SIZE, SAMPLE_NOW } from './samples';
 export { TableCard, TABLE_CARD_LABELS, FIT_MAX_ROWS, type TableCardProps, type TableCardLabels } from './TableCard';
 export {
   VizCard,

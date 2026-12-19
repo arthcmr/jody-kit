@@ -1,6 +1,7 @@
 import { forwardRef, memo, type HTMLAttributes } from 'react';
 import { FileText, Sparkles } from 'lucide-react';
 import { cx } from '../../internal/cx';
+import { useSoleSelected } from '../containers/context';
 import { Markdown } from '../../primitives/Markdown';
 import type { DocItem } from './types';
 
@@ -14,11 +15,15 @@ export interface DocCardLabels {
   skill?: string;
   /** Body when the text is empty (default `This file is empty.`). */
   empty?: string;
+  /** Hint on a card that is not selected on its own (default `Select it to scroll inside; double-click to open it big`). */
+  scrollHint?: string;
 }
 
 export interface DocCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   /** The board item. */
   item: DocItem;
+  /** Whether the card is selected (the item's `api.selected`). The text scrolls only while the card is the only selected item (D-115). */
+  selected?: boolean;
   /** Called with a safe link URL when a link in the text is clicked. Without it links open normally. */
   onOpenLink?: (url: string) => void;
   /** Visible strings. */
@@ -27,8 +32,20 @@ export interface DocCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'chil
 
 /** A Markdown file or a skill on the board: name, kind badge, description and the text drawn as Markdown (never HTML). */
 export const DocCard = memo(
-  forwardRef<HTMLDivElement, DocCardProps>(function DocCard({ item, onOpenLink, labels, className, ...rest }, ref) {
-    const L = { untitled: 'Untitled', markdown: 'Markdown', skill: 'Skill', empty: 'This file is empty.', ...labels };
+  forwardRef<HTMLDivElement, DocCardProps>(function DocCard(
+    { item, selected = false, onOpenLink, labels, className, ...rest },
+    ref,
+  ) {
+    const L = {
+      untitled: 'Untitled',
+      markdown: 'Markdown',
+      skill: 'Skill',
+      empty: 'This file is empty.',
+      scrollHint: 'Select it to scroll inside; double-click to open it big',
+      ...labels,
+    };
+    // D-115: the text scrolls once the card is selected on its own; before that the board pans and drags over it
+    const sole = useSoleSelected(item.id, selected);
     const d = item.data;
     const skill = d.kind === 'skill';
     const files = d.files || [];
@@ -63,13 +80,18 @@ export const DocCard = memo(
           </div>
         </div>
         <div
-          data-scroll
+          data-scroll={sole ? '' : undefined}
           data-pad="x"
           data-jk-part="text"
-          tabIndex={0}
+          data-scrolls={sole ? '' : undefined}
+          tabIndex={sole ? 0 : undefined}
           role="region"
           aria-label={d.title || L.untitled}
-          className="min-h-0 flex-1 overflow-y-auto px-4 py-2 text-[13.5px] leading-[1.55] text-ink-2"
+          title={sole ? undefined : L.scrollHint}
+          className={cx(
+            'min-h-0 flex-1 px-4 py-2 text-[13.5px] leading-[1.55] text-ink-2',
+            sole ? 'overflow-y-auto' : 'overflow-hidden',
+          )}
         >
           {d.text ? (
             <Markdown

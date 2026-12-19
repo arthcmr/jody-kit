@@ -23,12 +23,7 @@
   background: color-mix(in srgb, var(--jk-st-bg) 50%, var(--canvas));
   border-color: color-mix(in srgb, var(--jk-st-edge) 50%, var(--canvas));
 }
-/* a sticky dragged onto it will become a step */
-.jk-sticky[data-drop] {
-  box-shadow:
-    0 0 0 2.5px var(--acc),
-    0 12px 22px -14px rgb(0 0 0 / 0.38);
-}
+/* D-95: a sticky dragged onto it will become a step; the task draws no ring (data-drop is only a mark for the host) */
 
 /* folded steps: two cards stacked behind the task */
 .jk-sticky-layer {
@@ -112,14 +107,6 @@
 }
 .jk-add-step:hover {
   filter: brightness(0.95);
-}
-
-/* where a sticky dragged onto a task will land */
-.jk-drop-slot {
-  pointer-events: none;
-  border: 2px dashed var(--acc);
-  background: color-mix(in srgb, var(--acc) 10%, transparent);
-  color: var(--acc-ink, #0b6fdb);
 }
 
 /* hover actions above a sticky: shown while the board item (or the sticky) is hovered or holds focus */

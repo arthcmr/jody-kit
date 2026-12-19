@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAL,
+  VIEWS,
+  addDays,
   addMonths,
+  anchorOf,
   calCarried,
   calCellBox,
   calDayAt,
@@ -12,9 +15,17 @@ import {
   calRelayoutOps,
   calendarDropTarget,
   dueNotes,
+  daysOf,
   gridDays,
+  monthBox,
+  notesByDay,
   placeOn,
   setMonthOps,
+  setViewOps,
+  stepAnchor,
+  viewLabel,
+  calViewOf,
+  weekStart,
   weeksOf,
   ymOf,
   ymd,
@@ -81,14 +92,14 @@ describe('notes on days', () => {
   });
   it('places notes on their day, clamped inside, or null when not shown', () => {
     const c = { x: 0, y: 0, w: 1400, h: 1040 };
-    expect(placeOn(c, '2026-12', { w: 160, h: 112 }, { date: '2026-12-01', dx: 0, dy: 0 })).toEqual({
+    expect(placeOn(c, { month: '2026-12' }, { w: 160, h: 112 }, { date: '2026-12-01', dx: 0, dy: 0 })).toEqual({
       x: 24 + 388 + 6,
       y: 130 + 26,
     });
-    expect(placeOn(c, '2026-12', { w: 160, h: 112 }, { date: '2026-12-01', dx: 999, dy: 999 })!.x).toBe(
+    expect(placeOn(c, { month: '2026-12' }, { w: 160, h: 112 }, { date: '2026-12-01', dx: 999, dy: 999 })!.x).toBe(
       24 + 388 + 188 - 160 - 6,
     );
-    expect(placeOn(c, '2026-12', {}, { date: '2030-01-01', dx: 0, dy: 0 })).toBeNull();
+    expect(placeOn(c, { month: '2026-12' }, {}, { date: '2030-01-01', dx: 0, dy: 0 })).toBeNull();
   });
   it('another month brings its notes and sends the rest away; resize keeps them on their days', () => {
     const w = new World([
@@ -98,11 +109,12 @@ describe('notes on days', () => {
       mk('o', 'sticky', 0, 0, 160, 112, { data: { cal: { id: 'Other', date: '2026-12-10', dx: 8, dy: 30 } } }),
     ]);
     w.apply(setMonthOps(w.get('C'), '2027-02', w.all()));
-    expect(w.get('C').data.month).toBe('2027-02');
+    expect(w.get('C').data).toMatchObject({ view: 'month', day: '2027-02-01', month: '2027-02' });
     expect(w.get('a').data.calAway).toBe(true);
     expect(w.get('b').data.calAway).toBe(true);
     expect(w.get('o').data.calAway).toBeUndefined();
-    w.apply(setMonthOps(w.get('C'), '2027-01', w.all()));
+    w.apply(setMonthOps(w.get('C'), '2027-01', w.all(), '2027-01-03'));
+    expect(w.get('C').data.day).toBe('2027-01-03'); // the current month opens on today
     expect(w.get('a').data.calAway).toBe(false);
     expect(calCarried(w.get('C'), w.all()).map((o) => o.id)).toEqual(['a']); // Dec 10 is not on January's grid
     const ops = calRelayoutOps(w.get('C'), { x: 0, y: 0, w: 2000, h: 1040 }, w.all());
@@ -140,5 +152,111 @@ describe('calendarDropTarget', () => {
     w.apply(t.drop([{ ...w.get('n'), y: 0 }], { x: 0, y: 0 }, w.ctx('C')));
     expect(w.get('n').data.cal).toBeNull();
     expect(t.out!(w.get('n'), w.ctx('C'))).toEqual([]);
+  });
+});
+
+describe('D-118: year, month, week and day views', () => {
+  const base = { x: 0, y: 0, w: 1400, h: 1040 };
+  const T = '2026-12-18';
+  const wk = { view: 'week', day: '2026-12-18' };
+  const day = { view: 'day', day: '2026-12-18' };
+  const yr = { view: 'year', day: '2026-12-18' };
+  it('names the four views and falls back to month', () => {
+    expect([...VIEWS]).toEqual(['year', 'month', 'week', 'day']);
+    expect(calViewOf({ view: 'week' })).toBe('week');
+    expect(calViewOf({ view: 'decade' })).toBe('month');
+    expect(calViewOf({})).toBe('month');
+    expect(calViewOf(null)).toBe('month');
+  });
+  it('an older calendar keeps its month; the current month anchors on today', () => {
+    expect(anchorOf({ month: '2025-03' }, T)).toBe('2025-03-01');
+    expect(anchorOf({ month: '2026-12' }, T)).toBe(T);
+    expect(anchorOf({ month: '2026-12', day: '2026-12-02' }, T)).toBe('2026-12-02');
+    expect(anchorOf({ day: 'soon' }, T)).toBe(T);
+  });
+  it('week days start on Sunday and a week column is the whole height', () => {
+    expect(weekStart('2026-12-18')).toBe('2026-12-13');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(daysOf(wk, T)).toEqual([
+      '2026-12-13',
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      T,
+      '2026-12-19',
+    ]);
+    const b = calCellBox(base, 5, 'week');
+    expect(b.h).toBe(1040 - CAL.head - CAL.week - CAL.pad);
+    expect(calDayAt(base, { x: b.x + 5, y: b.y + b.h - 5 }, wk)).toBe(5);
+    expect(placeOn(base, wk, { w: 160, h: 112 }, { date: T, dx: 10, dy: 30 })).not.toBeNull();
+    expect(placeOn(base, wk, { w: 160, h: 112 }, { date: '2026-12-20', dx: 0, dy: 0 })).toBeNull();
+  });
+  it('day is one cell; year has no cells and no dropping', () => {
+    expect(daysOf(day, T)).toEqual([T]);
+    expect(calDayAt(base, { x: 700, y: 600 }, day)).toBe(0);
+    expect(calCellBox(base, 0, 'day').w).toBe(1400 - CAL.pad * 2);
+    expect(daysOf(yr, T)).toEqual([]);
+    expect(calDayAt(base, { x: 700, y: 600 }, yr)).toBe(-1);
+    const m0 = monthBox(base, 0);
+    const m11 = monthBox(base, 11);
+    expect(m0.x).toBe(CAL.pad);
+    expect(m11.x + m11.w).toBeCloseTo(1400 - CAL.pad);
+    expect(m11.y + m11.h).toBeCloseTo(1040 - CAL.pad);
+  });
+  it('steps a year, a month, a week or a day', () => {
+    expect(stepAnchor(yr, 1, T)).toBe('2027-12-01');
+    expect(stepAnchor(yr, -1, T)).toBe('2025-12-01');
+    expect(stepAnchor(wk, -1, T)).toBe('2026-12-11');
+    expect(stepAnchor(day, 1, T)).toBe('2026-12-19');
+    expect(stepAnchor({ view: 'month', day: '2026-01-31', month: '2026-01' }, 1, T)).toBe('2026-02-01');
+    expect(stepAnchor({ view: 'month', day: '2026-12-18' }, 1, T)).toBe('2027-01-01');
+  });
+  it('labels in the given locale, in UTC', () => {
+    expect(viewLabel(yr, 'en-US', T)).toBe('2026');
+    expect(viewLabel({ view: 'month', month: '2026-12' }, 'en-US', T)).toBe('December 2026');
+    expect(viewLabel(wk, 'en-US', T)).toMatch(/13.*19, 2026/);
+    expect(viewLabel({ view: 'week', day: '2026-12-30' }, 'en-US', T)).toMatch(/Dec 27, 2026.*Jan 2, 2027/);
+    expect(viewLabel(day, 'en-US', T)).toBe('Friday, December 18, 2026');
+    expect(viewLabel(day, 'pt-BR', T)).toMatch(/sexta-feira, 18 de dezembro de 2026/);
+  });
+  it('setViewOps: week brings its notes, year sends all away, month stays in step with day', () => {
+    const w = new World([
+      mk('C', 'calendar', 0, 0, 1400, 1040, { data: { view: 'month', day: T, month: '2026-12' } }),
+      mk('a', 'sticky', 0, 0, 160, 112, { data: { cal: { id: 'C', date: '2026-12-16', dx: 8, dy: 30 } } }),
+      mk('b', 'sticky', 0, 0, 160, 112, { data: { cal: { id: 'C', date: '2026-12-02', dx: 8, dy: 30 } } }),
+    ]);
+    w.apply(setViewOps(w.get('C'), 'week', T, w.all()));
+    expect(w.get('C').data).toMatchObject({ view: 'week', day: T, month: '2026-12' });
+    expect(w.get('a').data.calAway).toBe(false);
+    expect(w.get('b').data.calAway).toBe(true);
+    const col = calCellBox(base, 3, 'week');
+    expect(w.get('a').x).toBeGreaterThan(col.x);
+    expect(w.get('a').x).toBeLessThan(col.x + col.w);
+    w.apply(setViewOps(w.get('C'), 'year', undefined, w.all()));
+    expect(w.get('C').data).toMatchObject({ view: 'year', day: T });
+    expect(w.get('a').data.calAway).toBe(true);
+    expect(w.get('b').data.calAway).toBe(true);
+    expect(calCarried(w.get('C'), w.all())).toEqual([]);
+    expect(notesByDay(w.all(), 'C')).toEqual({ '2026-12-16': 1, '2026-12-02': 1 });
+    w.apply(setViewOps(w.get('C'), 'day', '2026-12-02', w.all()));
+    expect(w.get('C').data.month).toBe('2026-12');
+    expect(w.get('b').data.calAway).toBe(false);
+    expect(w.get('a').data.calAway).toBe(true);
+  });
+  it('drops work in week and day views, and resize keeps the view', () => {
+    const t = calendarDropTarget(T);
+    const col = calCellBox(base, 2, 'week');
+    const w = new World([
+      mk('C', 'calendar', 0, 0, 1400, 1040, { data: wk }),
+      mk('n', 'sticky', col.x + 10, col.y + 300, 160, 112),
+    ]);
+    expect(t.over!([w.get('n')], { x: 0, y: 0 }, w.ctx('C'))).toMatchObject({ slot: '2026-12-15', tone: 'accept' });
+    w.apply(t.drop([w.get('n')], { x: 0, y: 0 }, w.ctx('C')));
+    expect(w.get('n').data.cal).toMatchObject({ id: 'C', date: '2026-12-15', dx: 10, dy: 300 });
+    const ops = calRelayoutOps(w.get('C'), { x: 0, y: 0, w: 1800, h: 1040 }, w.all(), T);
+    expect(ops.every((o) => o.op === 'patch' && o.id === 'n')).toBe(true);
+    const wy = new World([mk('C', 'calendar', 0, 0, 1400, 1040, { data: yr }), mk('n', 'sticky', 700, 600, 160, 112)]);
+    expect(t.over!([wy.get('n')], { x: 0, y: 0 }, wy.ctx('C'))).toBeNull();
   });
 });

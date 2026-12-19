@@ -12,6 +12,7 @@
 import type { Axis, Box, Corner, Item, Point, Side, Zone } from '../types';
 import { seamsOf } from '../glue/seams';
 import { seamTolerance } from '../splits/splits';
+import { kv, type CursorSettings } from '../model/settings';
 
 /** One thing that can be hit. */
 export interface HitCandidate {
@@ -20,6 +21,13 @@ export interface HitCandidate {
   box: Box;
   /** Sides that resize (`caps.resize.sides`); false when the item does not resize. */
   sides?: false | 'all' | readonly Side[];
+  /** Edges with no handle (`caps.resize.noEdges`, D-96): no hit there; their corners still resize (D-122). */
+  noEdges?: readonly Side[];
+  /**
+   * Camera zoom in percent (like `minz`: scale x 100) below which this item has no sizing zones
+   * (`caps.handles.minZoom`, D-100: stickies 76). Its body is still hit.
+   */
+  minZoom?: number;
   /** Background container (`caps.zone`): hit on its edges and header only; its body lets the pointer through. */
   zone?: boolean;
   /** Header height of a zone container, world units: that strip counts as body. Default 0. */
@@ -33,7 +41,10 @@ export interface HitCandidate {
   item?: Item;
 }
 
-/** Screen-px thresholds (cursors/settings.js DEF: out 16, inn 10, corner 44, cout 16, cinn 10). */
+/**
+ * Screen-px thresholds. The board reads them from the zoom keyframes (`hitBandsAt`: engine.js `TA()`, the keyed `out`,
+ * `inn`, `corner`, `cout`, `cinn` at the camera zoom), so the hit areas match what the overlay draws.
+ */
 export interface HitSettings {
   edgeOut: number;
   edgeIn: number;
@@ -41,6 +52,31 @@ export interface HitSettings {
   /** Corner bands outside and inside (default edgeOut, edgeIn). */
   cornerOut?: number;
   cornerIn?: number;
+  /**
+   * Camera zoom in percent (the look's `minz`) below which nothing has sizing zones and seams are not hit (engine.js
+   * `handlesOn`: the overlay draws no handles there). Omitted: no limit (touch).
+   */
+  minZoom?: number;
+}
+
+/** Whether camera scale `zoom` is at or above `pct` percent (engine.js `handlesOn`, `z * 100 >= minz`). */
+export const zoomAtLeast = (zoom: number, pct: number | undefined): boolean =>
+  pct === undefined || zoom * 100 >= pct - 0.01;
+
+/**
+ * The hit bands at camera scale `zoom`, from the zoom keyframes of cursor settings `cs` (engine.js `TA()`: `kv('out')`,
+ * `kv('inn')`, `kv('corner')`, `kv('cout')`, `kv('cinn')`; preset v02: 14, 14, 44, 8, 18 at 100%), with the global
+ * `minz` gate. The overlay reads the same keyframes, so what is drawn and what is hit agree at every zoom.
+ */
+export function hitBandsAt(zoom: number, cs: CursorSettings, minz?: number): HitSettings {
+  return {
+    edgeOut: kv('out', zoom, cs),
+    edgeIn: kv('inn', zoom, cs),
+    cornerZone: kv('corner', zoom, cs),
+    cornerOut: kv('cout', zoom, cs),
+    cornerIn: kv('cinn', zoom, cs),
+    minZoom: minz,
+  };
 }
 
 /** What part of an item a hit is on. */
@@ -100,11 +136,20 @@ export function zoneAt(
   return (Object.keys(d) as Side[]).reduce((a, k) => (d[a] <= d[k] ? a : k));
 }
 
-/** A zone limited to the sides the item resizes on: a corner keeps its allowed letter. Null when nothing is left. */
-export function allowZone(zone: Side | Corner, sides: HitCandidate['sides']): Side | Corner | null {
+/**
+ * A zone limited to the sides the item resizes on: a corner keeps its allowed letter. An edge in `noEdges` gives
+ * nothing (engine.js `zoneAt` with `noTop`, D-96), while its corners stay corners (D-122). Null when nothing is left.
+ */
+export function allowZone(
+  zone: Side | Corner,
+  sides: HitCandidate['sides'],
+  noEdges?: readonly Side[],
+): Side | Corner | null {
   if (!sides) return null;
+  if (zone.length === 1 && noEdges?.includes(zone as Side)) return null;
   if (sides === 'all') return zone;
   const kept = zone.split('').filter((p) => sides.includes(p as Side));
+  if (kept.length === 1 && noEdges?.includes(kept[0] as Side)) return null;
   return kept.length ? (kept.join('') as Side | Corner) : null;
 }
 
@@ -113,11 +158,11 @@ const inside = (l: Point, b: Box) => l.x >= 0 && l.x <= b.w && l.y >= 0 && l.y <
 /** Body hit for a candidate whose box holds the local point: zones only on their header. */
 const bodyHit = (c: HitCandidate, l: Point): boolean => !c.zone || l.y <= (c.header ?? 0);
 
-/** Edge or corner of one candidate at local point `l` (only where it resizes), or null. */
-function edgeOf(c: HitCandidate, l: Point, b: Bands): Side | Corner | null {
-  if (!c.sides) return null;
+/** Edge or corner of one candidate at local point `l` (only where it resizes, at this zoom), or null. */
+function edgeOf(c: HitCandidate, l: Point, b: Bands, zoom: number): Side | Corner | null {
+  if (!c.sides || !zoomAtLeast(zoom, c.minZoom)) return null;
   const z = zoneAt(l.x, l.y, c.box.w, c.box.h, b);
-  return z ? allowZone(z, c.sides) : null;
+  return z ? allowZone(z, c.sides, c.noEdges) : null;
 }
 
 const itemHit = (id: string, zone: HitZone): CoreHit =>
@@ -158,16 +203,19 @@ export function hitTest(
 ): CoreHit | null {
   const b = bandsOf(settings, zoom);
   const top = [...candidates].sort((x, y) => y.z - x.z);
+  // below the global minimum zoom: bodies only (no sizing zones, no seams), as nothing is drawn there
+  const on = zoomAtLeast(zoom, settings.minZoom);
+  const edge = (c: HitCandidate, l: Point) => (on ? edgeOf(c, l, b, zoom) : null);
 
   // 1. selected cards' handle zones win where they overlap others
   for (const c of top) {
     if (!c.selected) continue;
-    const e = edgeOf(c, toLocal(p, c), b);
+    const e = edge(c, toLocal(p, c));
     if (e) return itemHit(c.id, e);
   }
 
   // 2. seams between linked cards (only off every card's body, as the engine's split test runs on gaps)
-  const s = seamHit(p, top, zoom);
+  const s = on ? seamHit(p, top, zoom) : null;
   if (s) {
     const onCard = top.some((c) => !c.zone && inside(toLocal(p, c), c.box));
     if (!onCard) return s;
@@ -177,7 +225,7 @@ export function hitTest(
   for (const c of top) {
     const l = toLocal(p, c);
     if (!inside(l, c.box)) continue;
-    const e = edgeOf(c, l, b);
+    const e = edge(c, l);
     if (e) return itemHit(c.id, e);
     if (bodyHit(c, l)) return itemHit(c.id, 'body');
     // a zone's body lets the pointer through to what is under it (or to the marquee)
@@ -186,7 +234,7 @@ export function hitTest(
   for (const c of top) {
     const l = toLocal(p, c);
     if (inside(l, c.box)) continue;
-    const e = edgeOf(c, l, b);
+    const e = edge(c, l);
     if (e) return itemHit(c.id, e);
   }
   return null;
@@ -196,4 +244,61 @@ export function hitTest(
 export function hitReach(settings: HitSettings, zoom: number): number {
   const b = bandsOf(settings, zoom);
   return Math.max(b.O, b.Oc) + 4 / (zoom > 0 ? zoom : 1);
+}
+
+// ---------------------------------------------------------------------------------- docked windows
+
+/** A docked window for `dockHitTest`, in screen px (board-root space). */
+export interface DockHitWindow {
+  id: string;
+  box: Box;
+  side: 'left' | 'right';
+  col?: number;
+  row?: number;
+}
+
+/** What a point hits on the docked windows: the side (width) handle, the seam below a window (`'s'`), or a body. */
+export interface DockHit {
+  id: string;
+  zone: Side | 'body';
+}
+
+/** The one handle a docked window offers (D-97): its side towards the board, `e` on the left dock, `w` on the right. */
+export const dockSideZone = (side: 'left' | 'right'): Side => (side === 'left' ? 'e' : 'w');
+
+/** The window right under `w` in its column, or null (engine.js `dockBelow`). */
+export function dockBelow(windows: readonly DockHitWindow[], w: DockHitWindow): DockHitWindow | null {
+  return (
+    windows.find((o) => o.side === w.side && (o.col ?? 0) === (w.col ?? 0) && (o.row ?? 0) === (w.row ?? 0) + 1) ?? null
+  );
+}
+
+/**
+ * engine.js `findDockHover`, pure: the seam between two stacked windows first (a hit on the upper window's `'s'`
+ * zone, D-92), then each window's side handle, which runs the window's whole height: a corner on that side, and the gap
+ * beside a seam, resolve to it (D-98). There are no corner handles, no bottom edge and no grey corners (D-97, D-99).
+ * Then the body of the window under the point. Thresholds are screen px at the camera's keyframes (`hitBandsAt`);
+ * docked windows are not zoomed, so no `minZoom` gate applies.
+ */
+export function dockHitTest(p: Point, windows: readonly DockHitWindow[], s: HitSettings): DockHit | null {
+  for (const a of windows) {
+    const b = dockBelow(windows, a);
+    if (!b) continue;
+    const A = a.box;
+    const B = b.box;
+    const at = (A.y + A.h + B.y) / 2;
+    const l = Math.max(A.x, B.x) + 4;
+    const r = Math.min(A.x + A.w, B.x + B.w) - 4;
+    if (p.x > l && p.x < r && Math.abs(p.y - at) <= Math.max(7, (B.y - (A.y + A.h)) / 2 + 3))
+      return { id: a.id, zone: 's' };
+  }
+  const bands = bandsOf(s, 1);
+  for (const w of windows) {
+    const z = zoneAt(p.x - w.box.x, p.y - w.box.y, w.box.w, w.box.h, bands);
+    if (!z) continue;
+    const side = dockSideZone(w.side);
+    if (z === side || (z.length === 2 && z.includes(side))) return { id: w.id, zone: side };
+  }
+  for (const w of windows) if (inside(toLocal(p, w), w.box)) return { id: w.id, zone: 'body' };
+  return null;
 }

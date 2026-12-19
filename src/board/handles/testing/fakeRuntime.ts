@@ -4,9 +4,15 @@
 
 import type { Box, BoardStore, Camera, Capabilities, Item, ItemApi, Txn } from '../../core/types';
 import type { BoardRuntime, CameraApi, Hit, SessionState } from '../../react/runtime';
-import { resolveSettings, type SettingsInput } from '../../core/model/settings';
+import { cursorSettings, resolveSettings, type SettingsInput } from '../../core/model/settings';
 import { zoomLabel } from '../../core/geometry/cameraMath';
-import { hitTest as coreHitTest, zoneAt, type HitCandidate } from '../../core/hit/hitTest';
+import {
+  dockHitTest,
+  hitBandsAt,
+  hitTest as coreHitTest,
+  type DockHitWindow,
+  type HitCandidate,
+} from '../../core/hit/hitTest';
 
 export interface FakeRuntimeOptions {
   items: Item[];
@@ -122,21 +128,27 @@ export function createFakeRuntime(o: FakeRuntimeOptions): FakeRuntime {
   const esc = (v: string) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(v) : v.replace(/["\\]/g, '\\$&'));
   let overlays = 0;
 
-  /** Screen point (root px) to what it is over: docked windows first (screen space), then the canvas (core hitTest). */
+  /**
+   * Screen point (root px) to what it is over, as the board does: docked windows first (screen space, core
+   * `dockHitTest`: side handle and seams only), then the canvas (core `hitTest`), both with the keyframed bands.
+   */
+  const cs = cursorSettings(settings.look);
   const hitTest = (p: { x: number; y: number }): Hit | null => {
-    const s = settings;
+    const hs = hitBandsAt(cam.z, cs, Number(settings.look.minz ?? 35));
+    const wins: DockHitWindow[] = [];
     for (const id of [...order].reverse()) {
       const it = items.get(id);
       if (!it?.dock || it.hidden) continue;
-      const lx = p.x - it.x;
-      const ly = p.y - it.y;
-      const c = capsOf(it);
-      const z = c.resize
-        ? zoneAt(lx, ly, it.w, it.h, { O: s.edgeOut, I: s.edgeIn, C: s.cornerZone, Oc: s.edgeOut, Ic: s.edgeIn })
-        : null;
-      if (z) return { kind: 'dock', id, zone: z };
-      if (lx >= 0 && ly >= 0 && lx <= it.w && ly <= it.h) return { kind: 'dock', id, zone: 'body' };
+      wins.push({
+        id,
+        side: it.dock.side,
+        col: it.dock.col,
+        row: it.dock.row,
+        box: { x: it.x, y: it.y, w: it.w, h: it.h },
+      });
     }
+    const dh = dockHitTest(p, wins, hs);
+    if (dh) return { kind: 'dock', id: dh.id, zone: dh.zone };
     const sel = new Set(state.selection);
     const cands: HitCandidate[] = [];
     order.forEach((id, i) => {
@@ -148,6 +160,8 @@ export function createFakeRuntime(o: FakeRuntimeOptions): FakeRuntime {
         id,
         box: { x: b.x, y: b.y, w: b.w, h: b.h },
         sides: c.resize ? (c.resize.sides ?? 'all') : false,
+        noEdges: c.resize ? c.resize.noEdges : undefined,
+        minZoom: c.handles?.minZoom,
         zone: !!c.zone,
         selected: sel.has(id),
         z: i,
@@ -155,7 +169,7 @@ export function createFakeRuntime(o: FakeRuntimeOptions): FakeRuntime {
       });
     });
     const w = { x: (p.x - cam.x) / cam.z, y: (p.y - cam.y) / cam.z };
-    const h = coreHitTest(w, cands, { edgeOut: s.edgeOut, edgeIn: s.edgeIn, cornerZone: s.cornerZone }, cam.z);
+    const h = coreHitTest(w, cands, hs, cam.z);
     return h as Hit | null;
   };
 

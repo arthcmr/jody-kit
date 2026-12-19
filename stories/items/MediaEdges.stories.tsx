@@ -15,7 +15,20 @@ const boxes = {
 };
 const Card = ({ id }: { id: keyof typeof boxes }) => {
   const b = boxes[id];
-  return <div style={{ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, borderRadius: 18, border: '1px solid var(--pline)', background: 'var(--panel)' }} />;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: b.x,
+        top: b.y,
+        width: b.w,
+        height: b.h,
+        borderRadius: 18,
+        border: '1px solid var(--pline)',
+        background: 'var(--panel)',
+      }}
+    />
+  );
 };
 const EDGES: EdgeRecord[] = [
   { id: 'l1', from: 'a', to: 'b' },
@@ -27,9 +40,27 @@ function Scene({ initial = [] as string[], edges = EDGES }: { initial?: string[]
   const [sel, setSel] = useState(initial);
   const [list, setList] = useState(edges);
   return (
-    <div data-testid="scene" style={{ position: 'relative', width: 720, height: 440, margin: 24, background: 'var(--panel2)', borderRadius: 16 }}>
-      <EdgeLayer edges={list} boxes={boxes} selected={sel} onSelect={(id, add) => setSel(add ? [...sel, id] : [id])} onRemove={(id) => setList(list.filter((e) => e.id !== id))} />
-      {(['a', 'b', 'c', 'd'] as const).map((id) => <Card key={id} id={id} />)}
+    <div
+      data-testid="scene"
+      style={{
+        position: 'relative',
+        width: 720,
+        height: 440,
+        margin: 24,
+        background: 'var(--panel2)',
+        borderRadius: 16,
+      }}
+    >
+      <EdgeLayer
+        edges={list}
+        boxes={boxes}
+        selected={sel}
+        onSelect={(id, add) => setSel(add ? [...sel, id] : [id])}
+        onRemove={(id) => setList(list.filter((e) => e.id !== id))}
+      />
+      {(['a', 'b', 'c', 'd'] as const).map((id) => (
+        <Card key={id} id={id} />
+      ))}
     </div>
   );
 }

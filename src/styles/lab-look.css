@@ -16,11 +16,11 @@
    Scroll fade       [data-more] on a scrolling card body, with html[data-fade='on']
    Docked windows    [data-docked] on the docked wrapper (item wrapper or sidebar slot)
    Runtime flags     html.jk-restns, .jk-nohov, .jk-nohs, .jk-joining, .jk-docking, .jk-dragging, .jk-hovtools, .jk-far
-   Design variables  html[data-rest], html[data-hover] (words: stroke shadow inner), html[data-fade], --rad-*, --card-*, --sh-*,
+   Design variables  html[data-rest], html[data-hover] (words: shadow inner; `stroke` is ignored, D-95), html[data-fade], --rad-*, --card-*, --sh-*,
                      --ts-*, set by applyDesignVars (src/tokens/designVars.ts)
    Original jd-* names are in comments after each rule. */
 
-/* Cards: every board object that carries the card shadow, plus the ones marked data-card. D-86: what shows at rest and on hover is set in the design library (Design area, States): html[data-rest] and html[data-hover] list `stroke`, `shadow` and `inner`. Built in: the stroke at rest; the drop shadow and the inner light on hover. Templates, Links and the calendar (data-card=zone) behave the same; the cursor engine marks the hovered thing with data-hov, since most of a template takes no pointer. The 3 things need you card (data-card=feature) keeps its drop shadow and inner light always. */
+/* Cards: every board object that carries the card shadow, plus the ones marked data-card. D-86: what shows at rest and on hover is set in the design library (Design area, States): html[data-rest] and html[data-hover] list `shadow` and `inner`. D-95: no grey stroke on any card, at rest or on hover, whatever those lists hold; the drop shadow and the inner light show on hover. Templates, Links and the calendar (data-card=zone) behave the same; the cursor engine marks the hovered thing with data-hov, since most of a template takes no pointer. The 3 things need you card (data-card=feature) keeps its drop shadow and inner light always. */
 html[data-cards='lab']
   [data-jk='board']
   :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]) {
@@ -61,7 +61,7 @@ html[data-cards='lab'][data-rest~='shadow']
   ) {
   box-shadow: var(--card-out) !important;
 }
-html[data-cards='lab']:not([data-rest~='stroke'])
+html[data-cards='lab']
   [data-jk='board']
   :is(
     :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
@@ -100,36 +100,6 @@ html[data-cards='lab']:not([data-hover~='shadow'])
     [data-zhov] [data-card='zone']
   ) {
   box-shadow: none !important;
-}
-html[data-cards='lab'][data-hover~='stroke']
-  [data-jk='board']
-  :is(
-    :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
-        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
-      ):hover,
-    [data-hov]
-      :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
-        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
-      ),
-    [data-hov] [data-card='zone'],
-    [data-zhov] [data-card='zone']
-  ) {
-  border-color: var(--pline) !important;
-}
-html[data-cards='lab']:not([data-hover~='stroke'])
-  [data-jk='board']
-  :is(
-    :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
-        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
-      ):hover,
-    [data-hov]
-      :is([data-card='card'], [data-card='small']):not(.pointer-events-none):not([data-own-radius]):not(
-        :is([data-inset], [data-card='card'], [data-card='small'], [data-card='feature']) *
-      ),
-    [data-hov] [data-card='zone'],
-    [data-zhov] [data-card='zone']
-  ) {
-  border-color: transparent !important;
 }
 html[data-cards='lab'] [data-jk='board'] [data-card='feature'] {
   border-radius: var(--rad-card) !important;
@@ -403,7 +373,7 @@ html[data-cards='lab'][data-rest~='shadow']
   :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
   box-shadow: var(--card-out) !important;
 }
-html[data-cards='lab']:not([data-rest~='stroke'])
+html[data-cards='lab']
   [data-docked]
   :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
   border-color: transparent !important;
@@ -417,16 +387,6 @@ html[data-cards='lab']:not([data-hover~='shadow'])
   [data-docked]:hover
   :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
   box-shadow: none !important;
-}
-html[data-cards='lab'][data-hover~='stroke']
-  [data-docked]:hover
-  :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
-  border-color: var(--pline) !important;
-}
-html[data-cards='lab']:not([data-hover~='stroke'])
-  [data-docked]:hover
-  :is([data-card='card'], [data-card='small']):not([data-docked] :is([data-card='card'], [data-card='small']) *) {
-  border-color: transparent !important;
 }
 html[data-cards='lab']
   [data-docked]
@@ -531,6 +491,20 @@ html.jk-joining [data-jk='board'] [data-lifted] > [data-jk-part='body'] {
     rotate(var(--jd-join-r, -3deg));
 }
 
+/* D-95: over a task, the sticky you hold sits in its step slot, smaller and tilted, like over a connect area (html.jk-stepping; the board writes --jd-step-x, --jd-step-y, --jd-step-s). was html.jd-stepping */
+html.jk-stepping [data-jk='board'] [data-lifted] > [data-jk-part='body'] {
+  transform: translate(var(--jd-step-x, 0px), var(--jd-step-y, 0px)) scale(var(--jd-step-s, 0.5))
+    rotate(var(--jd-dock-r, -1.5deg));
+}
+/* D-96: something you hold over a section sits a little smaller and tilted, like over a card's connect area (html.jk-sectioning; the board writes --jd-sec-s, --jd-sec-r). was html.jd-sectioning */
+html.jk-sectioning:not(.jk-joining):not(.jk-docking):not(.jk-stepping)
+  [data-jk='board']
+  [data-lifted]
+  > [data-jk-part='body'] {
+  transform: scale(var(--jd-sec-s, 0.92)) rotate(var(--jd-sec-r, -1.5deg));
+  transition: transform var(--dur) var(--ease-out);
+}
+
 /* Dec 15, 22:32 (Guile): no inner shadow on a card when you hover or hold it (every card, docked panels too). */
 [data-jk='board'] :is([data-hov], [data-held]) [data-card]::after,
 [data-jk='board'] [data-card]:hover::after,
@@ -541,7 +515,8 @@ html.jk-joining [data-jk='board'] [data-lifted] > [data-jk-part='body'] {
 
 /* D-92 (Dec 18): over the dock the card you hold shrinks and tilts as it does over a connect area (html.jk-docking, was html.jd-docking); and the sidebar's track lets it show through, so the card you hold stays in sight over its slot. */
 html.jk-docking [data-jk='board'] [data-lifted] > [data-jk-part='body'] {
-  transform: scale(var(--jd-dock-s, 0.85)) rotate(var(--jd-dock-r, -1.5deg));
+  transform: translate(var(--jd-dock-x, 0px), var(--jd-dock-y, 0px)) scale(var(--jd-dock-s, 0.85))
+    rotate(var(--jd-dock-r, -1.5deg));
 }
 /* was aside[aria-label$='sidebar'] */
 html.jk-docking [data-jk='dock-sidebar'] {

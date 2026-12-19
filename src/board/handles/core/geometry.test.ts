@@ -3,6 +3,7 @@ import {
   SET_BIG,
   SET_FOLD,
   SET_MID,
+  SET_SECTION,
   SET_STICKY,
   bezierAt,
   cornerOn,
@@ -26,6 +27,7 @@ import {
   selOffset,
   selWid,
   sqEase,
+  strokeOf,
   toLocal,
   unionGeo,
   zoomK,
@@ -155,8 +157,15 @@ describe('room', () => {
 });
 
 describe('corners', () => {
-  it('figSet picks sticky, folded or short, big (auto), else mid', () => {
-    expect(figSet({ ...card(), type: 'sticky' }, ctx())).toBe(SET_STICKY);
+  it('figSet picks the declared set (caps.handles.set), never the type; a card by size: folded or short, big, mid', () => {
+    expect(figSet(card(0, 0, 200, 140, { set: 'sticky' }), ctx())).toBe(SET_STICKY);
+    expect(figSet(card(0, 0, 600, 400, { set: 'section' }), ctx({ cornerLook: 'auto', bigCard: 300 }))).toBe(
+      SET_SECTION,
+    );
+    expect(figSet(card(0, 0, 600, 400, { set: 'fold' }), ctx())).toBe(SET_FOLD);
+    expect(figSet(card(0, 0, 600, 400, { set: 'card' }), ctx({ cornerLook: 'auto', bigCard: 300 }))).toBe(SET_BIG);
+    // a type name alone no longer picks a set
+    expect(figSet({ ...card(), type: 'sticky' }, ctx())).toBe(SET_MID);
     expect(figSet(card(0, 0, 200, 140, { collapsed: true }), ctx())).toBe(SET_FOLD);
     expect(figSet(card(0, 0, 60, 60), ctx({ foldShort: 80 }))).toBe(SET_FOLD);
     expect(figSet(card(0, 0, 600, 400), ctx({ cornerLook: 'auto', bigCard: 300 }))).toBe(SET_BIG);
@@ -177,6 +186,26 @@ describe('corners', () => {
     expect(pts[0]![0]).toBeGreaterThan(0);
     expect(pts.at(-1)![0]).toBeCloseTo(-6);
     expect(pts.at(-1)![1]).toBeGreaterThan(0);
+  });
+  it('the section set (D-120) reads aGap / aExt / aRound and their held values', () => {
+    const look = { aGap: 22, aExt: -23.5, aRound: 100, aGapHeld: 3, aExtHeld: -5.5, aRoundHeld: 100, mGap: 0 };
+    const sec = card(0, 0, 400, 300, { set: 'section' });
+    const firstY = (d: string) => +d.slice(1).split('L')[0]!.split(' ')[1]!;
+    // grey: 22 out from the top (fit 1, zoom past the tuned zoom)
+    expect(firstY(figCorner(sec, 'nw', ctx(look, 1.5)))).toBeCloseTo(-22);
+    expect(firstY(figCorner(sec, 'nw', ctx(look, 1.5), 1))).toBeCloseTo(-3);
+    // a card with the same look and no set uses the mid set (mGap 0)
+    expect(firstY(figCorner(card(0, 0, 400, 300), 'nw', ctx(look, 1.5)))).toBeCloseTo(0);
+  });
+  it('strokeOf: the section set scales with the fit like the big set; the others follow the zoom', () => {
+    const look = { handleFit: true, fitRef: 400, fitMin: 0.65, aWid: 4, aWidHeld: 5, mWid: 4, zStroke: 0.3 };
+    const small = card(0, 0, 100, 100, { set: 'section' });
+    const c = ctx(look, 1.5);
+    expect(strokeOf('a', 0, c, small)).toBeCloseTo(4 * 0.65);
+    expect(strokeOf('b', 0, c, small)).toBeCloseTo(strokeOf('a', 0, c, small));
+    expect(strokeOf('a', 1, c, small)).toBeCloseTo(5 * 0.65);
+    expect(strokeOf('m', 0, c, small)).toBe(4);
+    expect(strokeOf('a', 0, c)).toBe(4);
   });
   it('figCorner closes onto the card as held goes to 1', () => {
     const c = ctx({ mGap: 6, mGapHeld: 0 }, 1.5);
@@ -227,6 +256,14 @@ describe('edge handle and easing', () => {
     const f = handleTarget(g, 'e', 40, 200, 300, ctx({ mode: 'follow' }));
     expect(f).toBeGreaterThan(0);
     expect(f).toBeLessThanOrEqual(200 - 24 - 20);
+  });
+  it('handleTarget on a docked window slides to within 6 px of its ends (D-98), a card stops at its radius', () => {
+    const look = { mode: 'follow' };
+    const win = card(0, 0, 360, 600, { dock: true, R: 24 });
+    // pointer far below the window: clamped to half the height minus 6 minus half the handle
+    expect(handleTarget(win, 'e', 40, 360, 2000, ctx(look))).toBe(300 - 6 - 20);
+    expect(handleTarget(win, 'e', 40, 360, -2000, ctx(look))).toBe(-(300 - 6 - 20));
+    expect(handleTarget(card(0, 0, 360, 600), 'e', 40, 360, 2000, ctx(look))).toBe(300 - 24 - 20);
   });
   it('bezierAt hits the ends, sqEase too', () => {
     expect(bezierAt([0.2, 0.8, 0.2, 1], 0)).toBeCloseTo(0, 5);

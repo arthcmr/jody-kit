@@ -11,6 +11,8 @@ export interface PlayerCardLabels {
   youtube?: string;
   /** Shown when there is no `src` (default `This player can't be shown.`). */
   unavailable?: string;
+  /** Shown instead of the frame while `stopped` (default `Stopped.`). */
+  stopped?: string;
   /** Accessible title of the Spotify frame (default `Spotify player`). */
   spotifyFrame?: string;
   /** Accessible title of the YouTube frame (default `Lofi Girl live`). */
@@ -22,6 +24,11 @@ export interface PlayerCardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   item: PlayerItem;
   /** Embed address (see `playerSrc`). Nothing remote is rendered unless this is set. */
   src?: string;
+  /**
+   * The item is being deleted or is in the Archive (D-122): the frame is dropped, so playback stops, and the card says
+   * `labels.stopped`. Default false.
+   */
+  stopped?: boolean;
   /** Draws the frame instead of the default iframe (stories use a static placeholder). Fill the parent. */
   renderFrame?: (src: string) => ReactNode;
   /** Header mark replacing the built-in one. */
@@ -51,13 +58,14 @@ function SpotifyMark() {
 
 /** A music or video player on the board: a black shell with a header bar and the embed under it. */
 export const PlayerCard = forwardRef<HTMLDivElement, PlayerCardProps>(function PlayerCard(
-  { item, src, renderFrame, logo, labels, className, ...rest },
+  { item, src, stopped = false, renderFrame, logo, labels, className, ...rest },
   ref,
 ) {
   const L = {
     spotify: 'Spotify',
     youtube: 'Lofi Girl',
     unavailable: "This player can't be shown.",
+    stopped: 'Stopped.',
     spotifyFrame: 'Spotify player',
     youtubeFrame: 'Lofi Girl live',
     ...labels,
@@ -65,7 +73,14 @@ export const PlayerCard = forwardRef<HTMLDivElement, PlayerCardProps>(function P
   const spotify = item.data.kind === 'spotify';
   const label = item.data.label || (spotify ? L.spotify : L.youtube);
   return (
-    <div ref={ref} data-jk="player-card" data-kind={item.data.kind} className={cx('jk-player', className)} {...rest}>
+    <div
+      ref={ref}
+      data-jk="player-card"
+      data-kind={item.data.kind}
+      data-stopped={stopped ? '' : undefined}
+      className={cx('jk-player', className)}
+      {...rest}
+    >
       <div data-jk-part="head" className="jk-player-head" style={{ height: PLAYER.head }}>
         {logo ??
           (spotify ? (
@@ -78,7 +93,7 @@ export const PlayerCard = forwardRef<HTMLDivElement, PlayerCardProps>(function P
         {label}
       </div>
       <div data-jk-part="body" className="jk-player-body">
-        {src ? (
+        {src && !stopped ? (
           (renderFrame?.(src) ?? (
             <iframe
               key={src}
@@ -89,7 +104,7 @@ export const PlayerCard = forwardRef<HTMLDivElement, PlayerCardProps>(function P
             />
           ))
         ) : (
-          <p className="jk-player-note">{L.unavailable}</p>
+          <p className="jk-player-note">{stopped ? L.stopped : L.unavailable}</p>
         )}
       </div>
     </div>

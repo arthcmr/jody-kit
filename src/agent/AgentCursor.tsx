@@ -9,9 +9,9 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { JodyCursorArrow, JodyIcon } from '../icons';
 import { cx } from '../internal/cx';
 import { prefersReducedMotion } from '../internal/motion';
+import { CursorArrow } from './CursorArrow';
 import { CursorSim, seededRng, type PathOptions, type Rng, type Vec } from './cursorEngine';
 
 /** The slice of a board runtime the cursor reads, typed structurally so the agent module never imports the board. */
@@ -43,7 +43,7 @@ export interface AgentCursorHandle {
   click(): Promise<void>;
   /** Shows a speech tooltip next to the cursor for `ms` (default 2600; 0 keeps it until the next call). Resolves when it hides. */
   say(text: string, ms?: number): Promise<void>;
-  /** Shows the name and status pill with `text`; `null` hides the pill. An empty string shows the name alone. */
+  /** Shows the label with `text`; `null` hides it. An empty string shows the default status ("Thinking…"). */
   setStatus(text: string | null): void;
   /** Fades the cursor in. */
   show(): void;
@@ -55,12 +55,14 @@ export interface AgentCursorHandle {
 
 /** Props for {@link AgentCursor}. */
 export interface AgentCursorProps {
-  /** Name in the status pill and the accessible name. Default "Jody". */
+  /** Accessible name of the label and the arrow button. Default "Jody". */
   name?: string;
-  /** Arrow and ripple color (any CSS color). Default is the brand color token `--jody`. */
+  /** Ripple colour, and a flat arrow colour for another presence (any CSS colour). Default: the orange-to-yellow arrow and the `--jody` ripple. */
   color?: string;
-  /** Icon in the pill before the name. Default is the Jody app icon. */
+  /** Icon in the label before the status. Default is the three-dot mark. */
   icon?: ReactNode;
+  /** Visible strings. */
+  labels?: { /** Status shown when none is given. Default "Thinking…". */ thinking?: string };
   /** Start position, in the cursor's coordinate space. Default 0,0. */
   initialPosition?: Vec;
   /** Initial status; see `setStatus`. */
@@ -89,7 +91,7 @@ const SAY_MS = 2600;
 const RIPPLE_MS = 600;
 
 /**
- * Jody's cursor: an arrow driven by a spring along curved paths, with a name and status pill, a speech tooltip and a click ripple.
+ * Jody's cursor (D-96): an orange-to-yellow arrow driven by a spring along curved paths, a black label with the status and a turning rainbow ring, a speech tooltip and a click ripple.
  * Absolutely positioned inside its offset parent. Drive it through the ref handle; the loop runs only while it moves.
  */
 export const AgentCursor = forwardRef<AgentCursorHandle, AgentCursorProps>(function AgentCursor(
@@ -97,6 +99,7 @@ export const AgentCursor = forwardRef<AgentCursorHandle, AgentCursorProps>(funct
     name = 'Jody',
     color,
     icon,
+    labels,
     initialPosition,
     status: statusProp = null,
     hidden = false,
@@ -301,6 +304,7 @@ export const AgentCursor = forwardRef<AgentCursorHandle, AgentCursorProps>(funct
       data-jk="agent-cursor"
       data-name={name}
       data-visible={visible ? '' : undefined}
+      data-color={color ? '' : undefined}
       className={cx('jk-agent-cursor', className)}
       style={rootStyle}
     >
@@ -322,13 +326,18 @@ export const AgentCursor = forwardRef<AgentCursorHandle, AgentCursorProps>(funct
           />
         )}
         <span ref={rotRef} data-jk-part="rot" className="jk-agent-rot">
-          <JodyCursorArrow data-jk-part="arrow" className="jk-agent-arrow" width={25} height={26} />
+          <CursorArrow data-jk-part="arrow" className="jk-agent-arrow" />
         </span>
         {pill && (
-          <span data-jk-part="pill" role="status" className="jk-agent-pill anim-fade-up">
-            {icon ?? <JodyIcon size={16} onDark />}
-            <b>{name}</b>
-            {status && <span className="jk-agent-status">{status}</span>}
+          <span data-jk-part="pill" role="status" aria-label={name} className="jk-agent-think anim-fade-up">
+            <span className="jk-agent-glow" aria-hidden>
+              <span className="jk-agent-rainbow" />
+            </span>
+            <span className="jk-agent-rainbow jk-agent-ring" aria-hidden />
+            <span className="jk-agent-label">
+              {icon ?? <DotsMark />}
+              <span className="jk-agent-status">{status || (labels?.thinking ?? 'Thinking…')}</span>
+            </span>
           </span>
         )}
         {tip && (
@@ -343,3 +352,13 @@ export const AgentCursor = forwardRef<AgentCursorHandle, AgentCursorProps>(funct
     </div>
   );
 });
+
+function DotsMark() {
+  return (
+    <svg width={12} height={10.5} viewBox="0 0 24 21" fill="none" className="jk-agent-dots" aria-hidden>
+      <circle cx="11" cy="3" r="3" />
+      <circle cx="3" cy="13" r="3" />
+      <circle cx="19" cy="16" r="5" />
+    </svg>
+  );
+}

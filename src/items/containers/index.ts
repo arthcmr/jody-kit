@@ -15,12 +15,21 @@ export { linksIn, hostOf } from './urls';
 export {
   Section,
   SECTION_LABELS,
-  SECTION_INSIDE,
   sectionVariant,
+  sectionGripColor,
+  useSectionGripLook,
+  type SectionGripLook,
   type SectionProps,
   type SectionLabels,
 } from './Section';
-export { SectionBar, SECTION_BAR_LABELS, type SectionBarProps, type SectionBarLabels } from './SectionBar';
+export {
+  SectionBar,
+  SECTION_BAR_LABELS,
+  SECTION_BAR_PLACE,
+  sectionBarPlace,
+  type SectionBarProps,
+  type SectionBarLabels,
+} from './SectionBar';
 export { Calendar, CALENDAR_LABELS, type CalendarProps, type CalendarLabels } from './Calendar';
 export { Matrix, MATRIX_LABELS, type MatrixProps, type MatrixLabels } from './Matrix';
 export { ArchiveZone, ARCHIVE_LABELS, type ArchiveZoneProps, type ArchiveLabels } from './ArchiveZone';
@@ -28,7 +37,11 @@ export {
   ContainerViewProvider,
   useDropPreview,
   useZoom,
+  useZoomAtLeast,
+  useLookNumber,
+  useSoleSelected,
   useToday,
+  type CameraSource,
   type ContainerView,
   type ContainerViewProviderProps,
 } from './context';

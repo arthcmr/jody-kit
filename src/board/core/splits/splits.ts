@@ -1,5 +1,7 @@
 // Handles that sit between two things. Port of jody-app lab/splits.js.
-// - the seam between two linked cards (`seamSplit`): one grows, the other gives; Cmd ("lock") pushes the rest along;
+// - the seam between two linked cards (`seamSplit`): one grows, the other gives; with `lock` the second card keeps its
+//   size and is pushed along with the rest (D-123: on a seam the caller passes `lock = !meta`, so this is the default
+//   and Cmd held unlocks it);
 // - the seam between a row or column and the card across it (`crossSplit`);
 // - the lines between a template's sections (`frameSplit`);
 // - the line between two stacked docked windows (`dockSplit`, screen px);
@@ -35,7 +37,10 @@ export interface SplitLoc {
 }
 /** A drag in progress on a split. `apply` is pure: same deltas, same patches. */
 export interface SplitSession {
-  /** Deltas in world units (dock splits: world units, converted back with the zoom). `lock`: Cmd held. */
+  /**
+   * Deltas in world units (dock splits: world units, converted back with the zoom). `lock`: the second card keeps its
+   * size and is pushed (the caller decides when; D-123: on a seam, `lock = !meta`).
+   */
   apply(dx: number, dy: number, lock?: boolean): PatchMap;
 }
 /** A split handle. */
@@ -44,7 +49,7 @@ export interface Split {
   ax: SplitAx;
   /** The first card (left or top), the frame, or the cross card. */
   id: string;
-  /** The card that keeps its size under Cmd. */
+  /** The card that keeps its size when `lock` is on. */
   other?: string;
   cross?: boolean;
   dock?: boolean;
@@ -213,7 +218,7 @@ export function seamSplit(model: BoardModel, aId: string, bId: string, ax: Split
       if (!A || !B) return null;
       const g = A.glue?.g;
       const group = g ? groupItems(model, g) : [];
-      // the cards past B, which Cmd (B keeps its size) pushes along
+      // the cards past B, which `lock` (B keeps its size) pushes along
       const past = g
         ? model
             .members(g)

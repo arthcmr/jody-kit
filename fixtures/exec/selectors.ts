@@ -2,11 +2,14 @@
 // figure two cards share is computed once. Pure: same day in, same answer out.
 import type { PromiseStatus, Who } from 'jody-kit/exec';
 import { DAY } from '../clock';
+import { APPROVALS, designerIdOf, waitingOn, type ApprovalSeed } from './approvals';
 import { streamFor } from '../helpers';
 import {
   BOOKED_BEFORE_WEEK,
   BOOKED_BY_DAY,
   EXEC_DAYS,
+  ONE_ON_ONE_MINUTES,
+  ONE_ON_ONE_SLOTS,
   OVERDUE_LAST_WEEK,
   WEEK_DECISIONS,
   WEEK_EVENTS,
@@ -20,7 +23,10 @@ import {
   dayOfMonth,
   dayStart,
   seen,
+  slotStart,
+  slotWeeks,
   type ExecDay,
+  type OneOnOneSlot,
   type PromiseMoveKind,
   type WeekDecision,
   type WeekIncident,
@@ -71,7 +77,8 @@ export function promisesOn(day: ExecDay): PromiseOnDay[] {
       text: p.text,
       owner: whoOf(p.ownerId),
       ownerId: p.ownerId,
-      due: p.due,
+      // the last change that set a new date holds
+      due: [...p.states].reverse().find((s) => s.due !== undefined && seen(s.from, day))?.due ?? p.due,
       to: p.to,
       status: state.status,
       why: state.why,
@@ -86,6 +93,17 @@ export function promisesOn(day: ExecDay): PromiseOnDay[] {
 /** The promises a person made. */
 export const promisesByOwner = (day: ExecDay, ownerId: string): PromiseOnDay[] =>
   promisesOn(day).filter((p) => p.ownerId === ownerId);
+
+/** The promises made to someone (a customer's name, a person's name), as `to` names them. */
+export const promisesTo = (day: ExecDay, to: string): PromiseOnDay[] => promisesOn(day).filter((p) => p.to === to);
+
+/** The promises made to customers: those that move a customer (`moves` holds a `customer` with its id). */
+export function customerPromises(day: ExecDay, customerId?: string): Array<PromiseOnDay & { customerId: string }> {
+  return promisesOn(day).flatMap((p) => {
+    const m = p.moves.find((x) => x.kind === 'customer' && x.ref && (!customerId || x.ref === customerId));
+    return m ? [{ ...p, customerId: m.ref! }] : [];
+  });
+}
 
 /** The promises due on a day of the week. */
 export const promisesDueOn = (day: ExecDay, due: ExecDay): PromiseOnDay[] =>
@@ -123,6 +141,89 @@ export const messagesOn = (day: ExecDay): WeekMessage[] =>
 export const decisionsOn = (day: ExecDay): WeekDecision[] => WEEK_DECISIONS.filter((d) => seen(d.from, day));
 /** The incidents a morning's board knows. */
 export const incidentsOn = (day: ExecDay): WeekIncident[] => WEEK_INCIDENTS.filter((i) => seen(i.from, day));
+
+// ---------------------------------------------------------------------------------------------- approvals
+
+/** A piece of work waiting for sign-off on a morning, with who sent it and how many whole days it has waited. */
+export interface ApprovalOnDay extends ApprovalSeed {
+  /** Person id of the designer who sent it. */
+  designerId: string;
+  /** Whole days since it was sent, as the head of design's approval card counts them. */
+  waitedDays: number;
+}
+
+/** The work waiting for sign-off on a morning, oldest first; only what `approverId` has to sign off when given. */
+export function approvalsWaitingOn(day: ExecDay, approverId?: string): ApprovalOnDay[] {
+  const now = dayNow(day);
+  return APPROVALS.filter((s) => waitingOn(s, day) && (!approverId || s.approver === approverId))
+    .map((s) => ({
+      ...s,
+      designerId: designerIdOf(s),
+      waitedDays: Math.max(0, Math.floor((now - s.submittedAt) / DAY)),
+    }))
+    .sort((a, b) => a.submittedAt - b.submittedAt);
+}
+
+// ---------------------------------------------------------------------------------------------- 1:1s
+
+/** A person's standing 1:1 with their manager, or undefined (the chief executive has none). */
+export const oneOnOneSlotOf = (reportId: string): OneOnOneSlot | undefined =>
+  ONE_ON_ONE_SLOTS.find((s) => s.reportId === reportId);
+
+/** Every 1:1 a person has with their manager that takes place (not cancelled), oldest first, epoch ms of the start. */
+export function oneOnOneTimes(reportId: string): number[] {
+  const s = oneOnOneSlotOf(reportId);
+  return s ? slotWeeks(s).map((w) => slotStart(s, w)) : [];
+}
+
+/** The start of the last 1:1 a person had with their manager by a morning (it has ended), or null. */
+export function lastOneOnOne(reportId: string, day: ExecDay): number | null {
+  const now = dayNow(day);
+  const done = oneOnOneTimes(reportId).filter((t) => t + ONE_ON_ONE_MINUTES * 60_000 <= now);
+  return done.length ? done[done.length - 1]! : null;
+}
+
+/** The start of the next 1:1 a person has with their manager after a morning (or the one going on), or null. */
+export function nextOneOnOne(reportId: string, day: ExecDay): number | null {
+  const now = dayNow(day);
+  return oneOnOneTimes(reportId).find((t) => t + ONE_ON_ONE_MINUTES * 60_000 > now) ?? null;
+}
+
+/** How often a person's 1:1 is meant to happen, in days (7 or 14), or null without one. */
+export const oneOnOneCadence = (reportId: string): number | null => {
+  const s = oneOnOneSlotOf(reportId);
+  return s ? s.every * 7 : null;
+};
+
+/** A 1:1 of the week (Monday to Friday), with whether it has taken place by a morning. */
+export interface WeekOneOnOne {
+  reportId: string;
+  managerId: string;
+  day: ExecDay;
+  start: number;
+  end: number;
+  /** It has ended by the morning asked about. */
+  held: boolean;
+}
+
+/** The 1:1s that take place this week, in time order; `held` as of a morning (default Friday's). */
+export function weekOneOnOnes(day: ExecDay = 'fri'): WeekOneOnOne[] {
+  const now = dayNow(day);
+  return ONE_ON_ONE_SLOTS.filter((s) => slotWeeks(s).includes(0))
+    .map((s) => {
+      const start = slotStart(s, 0);
+      const end = start + ONE_ON_ONE_MINUTES * 60_000;
+      return {
+        reportId: s.reportId,
+        managerId: s.managerId,
+        day: EXEC_DAYS[s.weekday]!,
+        start,
+        end,
+        held: end <= now,
+      };
+    })
+    .sort((a, b) => a.start - b.start);
+}
 
 // ---------------------------------------------------------------------------------------------- deals, deliveries
 
@@ -206,8 +307,17 @@ export function spendOnDay(categoryId: string, monthDay: number): number {
   return base;
 }
 
-/** Each category's spend by day, month to date, with its usual level and its top vendor. */
-export function spendByCategory(day: ExecDay): Array<{
+/** The spend categories that are infrastructure: what the engineering chief's infra cost card reads. */
+export const INFRA_SPEND_CATEGORIES: readonly string[] = ['cloud', 'ai'];
+
+/**
+ * Each category's spend by day, month to date, with its usual level and its top vendor. Pass `ids` for a cut of the
+ * same figures (the engineering chief's infra card reads `INFRA_SPEND_CATEGORIES`), in that order.
+ */
+export function spendByCategory(
+  day: ExecDay,
+  ids?: readonly string[],
+): Array<{
   id: string;
   label: string;
   daily: number[];
@@ -215,7 +325,10 @@ export function spendByCategory(day: ExecDay): Array<{
   topVendor: { name: string; spent: number; usual: number };
 }> {
   const days = spendDays(day);
-  return EXEC_WORLD.spendCategories.map((c) => {
+  const cats = ids
+    ? ids.flatMap((id) => EXEC_WORLD.spendCategories.filter((c) => c.id === id))
+    : EXEC_WORLD.spendCategories;
+  return cats.map((c) => {
     const daily = days.map((_, i) => spendOnDay(c.id, i + 1));
     const spent = daily.reduce((a, v) => a + v, 0);
     const spiked = c.id === WEEK_EVENTS.spendSpike.categoryId && seen(WEEK_EVENTS.spendSpike.from, day);

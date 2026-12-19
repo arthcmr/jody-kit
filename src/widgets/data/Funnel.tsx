@@ -11,6 +11,9 @@ export interface FunnelStage {
   value: number;
   /** The same stage in the earlier period. With it the row shows the change. */
   previous?: number | null;
+  /** Which way the change is good news: `up` (the default: more reached the stage), `down`, or `none` to show the
+   * change without judging it (more work coming in is neither good nor bad). */
+  goodWhen?: 'up' | 'down' | 'none';
 }
 
 export interface FunnelLabels {
@@ -81,7 +84,7 @@ export function Funnel({ stages, label, unit = 'count', currency, locale, labels
                       value={change}
                       unit={unit}
                       currency={currency}
-                      goodWhen="up"
+                      goodWhen={s.goodWhen === 'none' ? undefined : (s.goodWhen ?? 'up')}
                       variant="plain"
                       locale={locale}
                       title={labels?.previous ?? 'vs last period'}

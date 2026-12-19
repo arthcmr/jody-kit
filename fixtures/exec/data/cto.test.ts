@@ -6,7 +6,14 @@ import { ExecCard, execCardsOf, execCto, isEmptyView, type ExecView } from 'jody
 import { FIXED_TIME_ZONE } from '../../clock';
 import { attentionArc, auditPersona, variantsOf } from '../audit';
 import { execSources } from '../connectors';
-import { incidentsOn, projectsOn, promisesMoving, promisesOn, spendByCategory } from '../selectors';
+import {
+  INFRA_SPEND_CATEGORIES,
+  incidentsOn,
+  projectsOn,
+  promisesMoving,
+  promisesOn,
+  spendByCategory,
+} from '../selectors';
 import { EXEC_DAYS, dayNow, type ExecDay } from '../week';
 import { EXEC_WORLD, STORY } from '../world';
 import { EXEC_SCENARIOS, execAsOf, execData, execEdges, execOwner, execState } from './index';
@@ -122,8 +129,8 @@ describe(`${PERSONA}: every variant renders in every state`, () => {
 });
 
 describe(`${PERSONA}: attention follows the week`, () => {
-  it('deliveries are calm until the identity work moves out on Wednesday, with two customers waiting', () => {
-    expect(attentionArc('cto.deliveries')).toEqual({ mon: 'calm', tue: 'calm', wed: 'act', thu: 'act', fri: 'act' });
+  it('deliveries act when the identity work moves out on Wednesday with two customers waiting, and watch once they accept the new date', () => {
+    expect(attentionArc('cto.deliveries')).toEqual({ mon: 'calm', tue: 'calm', wed: 'act', thu: 'act', fri: 'watch' });
   });
   it('incidents are calm, act the morning after the outage, and watch while the error budget is spent', () => {
     expect(attentionArc('cto.incidents')).toEqual({ mon: 'calm', tue: 'calm', wed: 'act', thu: 'watch', fri: 'watch' });
@@ -257,19 +264,11 @@ describe(`${PERSONA}: figures shared with other cards come from the same selecto
     for (const r of d.reviews) expect(names.has(r.author.name), r.author.name).toBe(false);
   });
 
-  it('infra cost reads the finance chief’s spend categories: the same ids, days and dollars, on every day', () => {
+  it('infra cost is a cut of the finance chief’s spend: the shared selector with the infra categories', () => {
     for (const day of EXEC_DAYS) {
       const d = infra(day);
-      const all = spendByCategory(day);
-      expect(
-        d.categories.map((c) => c.id),
-        day,
-      ).toEqual(['cloud', 'ai']);
-      for (const c of d.categories) expect(c, `${day} ${c.id}`).toEqual(all.find((x) => x.id === c.id));
-      const cfo = execData('cfo.spend', day) as { days: number[]; categories: Array<{ id: string; daily: number[] }> };
-      expect(d.days, day).toEqual(cfo.days);
-      for (const c of d.categories)
-        expect(c.daily, `${day} ${c.id}`).toEqual(cfo.categories.find((x) => x.id === c.id)!.daily);
+      expect(d.categories, day).toEqual(spendByCategory(day, INFRA_SPEND_CATEGORIES));
+      expect(d.days, day).toEqual((execData('cfo.spend', day) as { days: number[] }).days);
     }
   });
 

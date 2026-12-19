@@ -9,7 +9,8 @@
 // board shows it. Something that happened on Tuesday afternoon is `from: 'wed'`.
 import type { PromiseStatus } from 'jody-kit/exec';
 import { DAY, HOUR, MINUTE, januaryDay } from '../clock';
-import { EXEC_WORLD, STORY, execCustomer, jan } from './world';
+import { streamFor } from '../helpers';
+import { EXEC_SEED, EXEC_WORLD, STORY, execCustomer, jan } from './world';
 
 /** A day of the week. */
 export type ExecDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri';
@@ -46,6 +47,93 @@ const quoteCustomer = EXEC_WORLD.customers[5]!;
 const project = EXEC_WORLD.projects.find((p) => p.id === K.project)!;
 const seller = EXEC_WORLD.deals.find((d) => d.id === K.deal)!.ownerId;
 
+// ---------------------------------------------------------------------------------------------- the 1:1 schedule
+
+/**
+ * A standing 1:1 between a manager and a report: a weekly or fortnightly slot, some weeks cancelled. Weeks are counted
+ * from the week of the boards (0 is January 12 to 16, -1 the week before). Every card that shows a 1:1 (the chief
+ * executive's direct reports, the head of people's 1:1 rhythm, the briefing's meetings) reads these, so a date is the
+ * same on every board.
+ */
+export interface OneOnOneSlot {
+  /** Person id of the report. */
+  reportId: string;
+  /** Person id of the manager. */
+  managerId: string;
+  /** 0 Monday to 4 Friday. */
+  weekday: number;
+  hour: number;
+  minute: number;
+  /** Every one or two weeks. */
+  every: 1 | 2;
+  /** With `every: 2`, the weeks it falls in are those where `(week - phase)` is even. */
+  phase: number;
+  /** Weeks it was cancelled (or, from this week on, will not happen). */
+  skip: number[];
+}
+
+/** How long a 1:1 lasts. */
+export const ONE_ON_ONE_MINUTES = 30;
+/** First and last week the schedule is laid out for (ten weeks back, six ahead). */
+const SLOT_WEEKS = Array.from({ length: 17 }, (_, i) => i - 10);
+
+/** The chief executive's 1:1s with their direct reports. */
+const CEO_SLOTS: OneOnOneSlot[] = (
+  [
+    { reportId: 'exec-cfo', weekday: 3, hour: 15, minute: 0, every: 1, phase: 0, skip: [-2] },
+    { reportId: 'exec-cro', weekday: 1, hour: 11, minute: 30, every: 1, phase: 0, skip: [-2] },
+    // the chief technology officer's 1:1 this week gives way to the outage follow-up
+    { reportId: 'exec-cto', weekday: 2, hour: 16, minute: 0, every: 1, phase: 0, skip: [-2, 0] },
+    { reportId: 'exec-cpo', weekday: 4, hour: 10, minute: 30, every: 2, phase: 1, skip: [] },
+    { reportId: 'exec-cmo', weekday: 0, hour: 16, minute: 0, every: 1, phase: 0, skip: [-2] },
+    // the head of design has had no 1:1 since before the holidays: the one on January 5 was cancelled
+    { reportId: 'exec-design', weekday: 0, hour: 11, minute: 0, every: 2, phase: 1, skip: [-1] },
+    // Thursday afternoon: where the level bands for the new roles are agreed (`p-comp`)
+    { reportId: 'exec-people', weekday: 3, hour: 14, minute: 0, every: 1, phase: 0, skip: [-2] },
+    { reportId: 'ceo-report-1', weekday: 0, hour: 8, minute: 30, every: 1, phase: 0, skip: [-2] },
+  ] as Array<Omit<OneOnOneSlot, 'managerId'>>
+).map((s) => ({ ...s, managerId: 'exec-ceo' }));
+
+/** Pairs the week singles out: 1:1s that lapsed, so the head of people's rhythm card has something to say. */
+const LAPSED: Record<string, Omit<OneOnOneSlot, 'reportId' | 'managerId'>> = {
+  // past three weeks before the week opens, and not booked again this week
+  'cto-report-2': { weekday: 2, hour: 10, minute: 0, every: 1, phase: 0, skip: [-1, -2, -3, 0] },
+  'cmo-report-3': { weekday: 1, hour: 15, minute: 0, every: 1, phase: 0, skip: [-1, -2, -3, 0] },
+  // fortnightly; the one on January 5 was cancelled, so it crosses three weeks during the week
+  'cro-report-4': { weekday: 0, hour: 10, minute: 0, every: 2, phase: 1, skip: [-1] },
+};
+
+/** Everyone else's 1:1 with their manager: seeded, so it is the same every run. */
+function otherSlots(): OneOnOneSlot[] {
+  const r = streamFor(EXEC_SEED, 'one-on-ones');
+  return EXEC_WORLD.people
+    .filter((p) => p.managerId && p.managerId !== 'exec-ceo')
+    .map((p) => {
+      // drawn for every pair in a fixed order, so a pair the week singles out does not shift the others
+      const drawn = {
+        weekday: r.int(0, 4),
+        hour: r.pick([9, 10, 11, 13, 14, 15, 16]),
+        minute: r.pick([0, 0, 30]),
+        every: r.pick([1, 1, 2]) as 1 | 2,
+        phase: r.int(0, 1),
+        // now and then a week is cancelled
+        skip: r.next() < 0.5 ? [-r.int(1, 7)] : [],
+      };
+      return { reportId: p.id, managerId: p.managerId!, ...(LAPSED[p.id] ?? drawn) };
+    });
+}
+
+/** Every standing 1:1 in the company. */
+export const ONE_ON_ONE_SLOTS: OneOnOneSlot[] = [...CEO_SLOTS, ...otherSlots()];
+
+/** The start of a slot in a week, epoch ms. */
+export const slotStart = (s: OneOnOneSlot, week: number): number =>
+  januaryDay(12) + (7 * week + s.weekday) * DAY + s.hour * HOUR + s.minute * MINUTE;
+
+/** The weeks a slot takes place in (not cancelled), within the laid-out range. */
+export const slotWeeks = (s: OneOnOneSlot): number[] =>
+  SLOT_WEEKS.filter((w) => (((w - s.phase) % s.every) + s.every) % s.every === 0 && !s.skip.includes(w));
+
 // ---------------------------------------------------------------------------------------------- meetings, messages
 
 /** A meeting of the week. */
@@ -59,9 +147,33 @@ export interface WeekMeeting {
   attendees: string[];
   /** What was decided, one line each. */
   decisions: string[];
+  /** Set on a 1:1: who manages whom. */
+  oneOnOne?: { managerId: string; reportId: string };
 }
 
 const ALL = EXEC_WORLD.people.filter((p) => p.persona).map((p) => p.id);
+
+/** What the week's 1:1s with the chief executive decided, by report. */
+const ONE_ON_ONE_DECISIONS: Record<string, string[]> = {
+  'exec-cfo': ['The board gets the January forecast on Friday, with the new runway'],
+  'exec-people': ['Level bands for the four new engineering roles are agreed'],
+};
+const WEEK_DAY_OF: ExecDay[] = ['mon', 'tue', 'wed', 'thu', 'fri'];
+
+/** The chief executive's 1:1s that take place this week, as meetings. The finance chief's keeps its old id. */
+const CEO_WEEK_ONE_ON_ONES: WeekMeeting[] = CEO_SLOTS.filter((s) => slotWeeks(s).includes(0)).map((s) => {
+  const person = EXEC_WORLD.people.find((p) => p.id === s.reportId)!;
+  return {
+    id: s.reportId === 'exec-cfo' ? 'm-one-on-one' : `m-1on1-${s.reportId}`,
+    day: WEEK_DAY_OF[s.weekday]!,
+    start: slotStart(s, 0),
+    end: slotStart(s, 0) + ONE_ON_ONE_MINUTES * MINUTE,
+    title: `1:1 with ${person.name}`,
+    attendees: ['exec-ceo', s.reportId],
+    decisions: ONE_ON_ONE_DECISIONS[s.reportId] ?? [],
+    oneOnOne: { managerId: 'exec-ceo', reportId: s.reportId },
+  };
+});
 
 export const WEEK_MEETINGS: WeekMeeting[] = [
   {
@@ -131,15 +243,7 @@ export const WEEK_MEETINGS: WeekMeeting[] = [
     attendees: ['exec-cmo', 'exec-cro', 'exec-ceo', 'exec-design'],
     decisions: ['The pricing page refresh ships today', 'Two paid channels are paused for the rest of the month'],
   },
-  {
-    id: 'm-one-on-one',
-    day: 'thu',
-    start: at('thu', 15),
-    end: at('thu', 15, 30),
-    title: 'Chief executive and finance chief, 1:1',
-    attendees: ['exec-ceo', 'exec-cfo'],
-    decisions: ['The board gets the January forecast on Friday, with the new runway'],
-  },
+  ...CEO_WEEK_ONE_ON_ONES,
   {
     id: 'm-close',
     day: 'fri',
@@ -246,6 +350,14 @@ export const WEEK_MESSAGES: WeekMessage[] = [
     text: `${dealName} signed, a day early. Paid up front.`,
   },
   {
+    id: 'msg-told',
+    from: 'fri',
+    at: at('thu', 14, 20),
+    by: 'cro-report-4',
+    channel: 'deals',
+    text: `${custA} and ${custB} have the new single sign-on date. Both accepted it.`,
+  },
+  {
     id: 'msg-10',
     from: 'fri',
     at: at('thu', 16, 45),
@@ -294,8 +406,9 @@ export interface WeekPromise {
   to?: string;
   /** What it moves. */
   moves: PromiseMove[];
-  /** Status changes, in order: the status on a day is the last one whose `from` has come. */
-  states: Array<{ from: ExecDay | 'before'; status: PromiseStatus; why?: string }>;
+  /** Status changes, in order: the status on a day is the last one whose `from` has come. A change can set a new
+   * `due` (a promise made again for a later date, once the person waiting has been told). */
+  states: Array<{ from: ExecDay | 'before'; status: PromiseStatus; why?: string; due?: number }>;
 }
 
 const due = (day: number): number => jan(day) + 17 * HOUR;
@@ -348,6 +461,13 @@ export const WEEK_PROMISES: WeekPromise[] = [
     states: [
       { from: 'before', status: 'open' },
       { from: 'wed', status: 'at-risk', why: 'The delivery moved out two weeks' },
+      // told on Thursday: the promise is made again for the new date, and stays at risk until it is delivered
+      {
+        from: 'fri',
+        status: 'at-risk',
+        why: `${custA} was told on Thursday and accepted the new date`,
+        due: due(30 + STORY.slipDays),
+      },
     ],
   },
   {
@@ -365,6 +485,12 @@ export const WEEK_PROMISES: WeekPromise[] = [
     states: [
       { from: 'before', status: 'open' },
       { from: 'wed', status: 'at-risk', why: 'The pilot needs single sign-on, which moved out two weeks' },
+      {
+        from: 'fri',
+        status: 'at-risk',
+        why: `${custB} was told on Thursday; the pilot starts two weeks later`,
+        due: due(33 + STORY.slipDays),
+      },
     ],
   },
   {
@@ -445,7 +571,7 @@ export const WEEK_PROMISES: WeekPromise[] = [
   },
   {
     id: 'p-comp',
-    text: 'Decide the pay bands for the new engineering roles by Thursday',
+    text: 'Agree the level bands for the new engineering roles by Thursday',
     ownerId: 'exec-ceo',
     from: 'wed',
     madeIn: 'm-headcount',
@@ -454,7 +580,7 @@ export const WEEK_PROMISES: WeekPromise[] = [
     moves: [{ kind: 'hiring' }],
     states: [
       { from: 'wed', status: 'open' },
-      { from: 'fri', status: 'kept', why: 'Agreed in the Thursday 1:1' },
+      { from: 'fri', status: 'kept', why: 'Agreed in the Thursday 1:1 with the head of people' },
     ],
   },
   {
@@ -595,6 +721,13 @@ export const WEEK_EVENTS = {
   invoicePaid: { from: 'thu' as ExecDay, invoiceId: 'inv-1', amount: STORY.invoiceAmount },
   /** The evaluation job is capped: the category's daily spend returns to normal and stays there. */
   spendCapped: { from: 'fri' as ExecDay, categoryId: K.spikeCategory },
+  /** The two customers waiting on the delivery are told the new date (Thursday afternoon), as the escalation decided. */
+  customersTold: {
+    from: 'fri' as ExecDay,
+    at: at('thu', 14, 20),
+    customers: [K.rippleA, K.rippleB],
+    promises: ['p-sso-a', 'p-sso-b'],
+  },
 } as const;
 
 /** An invoice sent to a customer. */

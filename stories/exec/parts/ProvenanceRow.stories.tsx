@@ -68,3 +68,52 @@ export const Edge: Story = {
     </div>
   ),
 };
+
+const person = { name: 'Cyrus Adeyemi', role: 'Head of design and brand' };
+const fitAt = (w: number) => (
+  <div
+    key={w}
+    data-testid={`w${w}`}
+    className="flex rounded-[12px] border border-pline bg-panel px-4 py-2"
+    style={{ width: w }}
+  >
+    <ProvenanceRow
+      owner={person}
+      sources={sources}
+      asOf={FIXED_NOW - 13 * 60_000}
+      now={FIXED_NOW}
+      timeZone={FIXED_TIME_ZONE}
+    />
+  </div>
+);
+
+/**
+ * The same footer at three card widths. It gives way in a fixed order: the role first, then the time shortens
+ * ("9:28"), and only then is the owner's name cut.
+ */
+export const ThreeWidths: Story = {
+  decorators: [(S) => <S />],
+  render: () => <div className="flex flex-col gap-3">{[520, 340, 250].map(fitAt)}</div>,
+  play: async ({ canvasElement }) => {
+    const at = (w: number) => {
+      const row = canvasElement.querySelector(`[data-testid="w${w}"] [data-jk="provenance-row"]`) as HTMLElement;
+      const name = row.querySelector('[data-jk-part="owner-name"]') as HTMLElement;
+      const role = row.querySelector('[data-jk-part="owner-role"]') as HTMLElement;
+      return {
+        fit: row.dataset.fit,
+        nameCut: name.scrollWidth > name.clientWidth + 0.5,
+        roleShown: role.offsetWidth > 0,
+      };
+    };
+    // wide: everything; never a cut name next to a visible role
+    await expect(at(520)).toEqual({ fit: '0', nameCut: false, roleShown: true });
+    await expect(at(340)).toEqual({ fit: '1', nameCut: false, roleShown: false });
+    const narrow = at(250);
+    await expect(narrow.fit).toBe('2');
+    await expect(narrow.roleShown).toBe(false);
+    for (const w of [520, 340, 250]) {
+      const r = at(w);
+      await expect(r.nameCut && r.roleShown).toBe(false);
+    }
+  },
+};

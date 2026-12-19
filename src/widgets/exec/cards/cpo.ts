@@ -2,7 +2,7 @@
 // Per card: a typed and source-agnostic data schema, an attention rule with its thresholds, and four takes with two
 // treatments each. Plain data and pure functions: no JSX, no provider names, no clock, no formatted numbers.
 import { count, date, days, money, percent, ratio, say, shareOf, sum } from '../format';
-import { defineExecCard } from '../spec';
+import { defineExecCard, defineExecHeadline } from '../spec';
 import type {
   AgendaBlock,
   AnyExecCardSpec,
@@ -235,6 +235,8 @@ export const usage = defineExecCard<UsageHealthData>({
       b: (d) => ({
         kind: 'series',
         series: [{ label: 'Weekly active users', values: d.weeks.map((w) => w.wau) }],
+        // usage moves a few percent a week: from zero the line would look flat
+        yDomain: 'fit',
         unit: 'count',
         x: d.weeks.map((w) => w.t),
       }),
@@ -1113,3 +1115,18 @@ export const promises = defineExecCard<RoadmapPromisesData>({
 
 /** The chief product officer's cards, in the order of the brief. */
 export const CPO_CARDS: AnyExecCardSpec[] = [usage, launches, voice, promises];
+
+/**
+ * The product chief's headline (JK-76): customer promises at risk or late, from the roadmap promises card's data.
+ * `crit` when one is late, `warn` when one is at risk.
+ */
+export const CPO_HEADLINE = defineExecHeadline(promises, {
+  label: 'Customer promises at risk',
+  unit: 'count',
+  goodWhen: 'down',
+  read(d) {
+    const list = d.promises.filter((p) => p.audience === 'customer' && (p.status === 'at-risk' || p.status === 'late'));
+    const tone: Tone = list.some((p) => p.status === 'late') ? 'crit' : list.length ? 'warn' : 'neutral';
+    return { value: list.length, tone, target: 0, targetLabel: 'None' };
+  },
+});

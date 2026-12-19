@@ -2,7 +2,7 @@
 // Per card: a typed and source-agnostic data schema, an attention rule with its thresholds, and four takes with two
 // treatments each. Plain data and pure functions: no JSX, no provider names, no clock, no formatted numbers.
 import { count, date, days, money, percent, ratio, say, shareOf, sum } from '../format';
-import { defineExecCard } from '../spec';
+import { defineExecCard, defineExecHeadline } from '../spec';
 import type { AnyExecCardSpec, Fmt, PromiseRowData, PromiseStatus, Rich, Tone, Who } from '../types';
 
 const DAY = 86_400_000;
@@ -493,14 +493,17 @@ export const deals = defineExecCard<DecidingDealsData>({
       a(d) {
         return {
           kind: 'table',
+          // on a narrow card the owner goes first, then the date of the next step
           columns: [
             { label: 'Deal' },
+            { label: 'Owner', priority: 3 },
             { label: 'Value', align: 'end' },
             { label: 'Next step' },
-            { label: 'By', align: 'end' },
+            { label: 'By', align: 'end', priority: 2 },
           ],
           rows: decidingDeals(d).map((x) => [
             { text: x.name, tone: dealTone(x, d.today) },
+            first(x.owner.name),
             money(x.value, d.currency),
             { text: nextText(x), tone: x.status === 'open' && !x.next ? 'warn' : undefined },
             x.nextDue ? date(x.nextDue) : '',
@@ -713,13 +716,14 @@ const stalledTone = (x: { idle: number }, after: number): Tone =>
 function stalledAttention(d: StalledDealsData): 'calm' | 'watch' | 'act' {
   const list = stalledDeals(d);
   if (sum(list.map((x) => x.value)) >= 150_000 || list.some((x) => x.closeAt - d.today <= 7 * DAY)) return 'act';
-  return list.length >= 2 ? 'watch' : 'calm';
+  // one deal quiet half as long again as the limit (21 days) is off on its own
+  return list.length >= 2 || list.some((x) => idleTone(x.idle, d.after) === 'crit') ? 'watch' : 'calm';
 }
 
 /**
  * Stalled deals: open deals with no activity for more than `after` days (14), or flagged stalled by the host.
  * Attention: `act` when the stalled deals hold 150,000 or more, or one is due to close within 7 days; `watch` when two
- * or more are stalled; else `calm`.
+ * or more are stalled, or one has been quiet more than 1.5 times the limit (21 days); else `calm`.
  */
 export const stalled = defineExecCard<StalledDealsData>({
   id: 'cro.stalled',
@@ -753,10 +757,10 @@ export const stalled = defineExecCard<StalledDealsData>({
         kind: 'table',
         columns: [
           { label: 'Deal' },
-          { label: 'Owner' },
+          { label: 'Owner', priority: 3 },
           { label: 'Value', align: 'end' },
           { label: 'Quiet', align: 'end' },
-          { label: 'Stage' },
+          { label: 'Stage', priority: 2 },
         ],
         rows: stalledDeals(d).map((x) => [
           x.name,
@@ -1132,14 +1136,17 @@ export const risk = defineExecCard<AtRiskData>({
           cols,
           rows: rows.map(({ c }) => c.name),
           unit: 'count',
-          caption: 'Weeks of falling use, open cases, promises at risk or late.',
+          caption: 'How far weekly use fell, open cases, promises at risk or late.',
           cells: rows.flatMap(({ c, r }) => {
             const down = weeksDown(c.usage);
             const off = r.offPromises.length;
+            const fall = usageFall(c.usage);
             return [
               {
                 label: `${c.name}, usage`,
                 value: down > 1 ? down : null,
+                // the cell says the fall in its own unit (a percent) in a grid of counts
+                text: down > 1 && fall !== null ? say`${percent(-Math.round(fall))}` : undefined,
                 tone: r.signals.includes('usage') ? ('crit' as const) : ('warn' as const),
               },
               {
@@ -1254,3 +1261,19 @@ export const risk = defineExecCard<AtRiskData>({
 
 /** The revenue chief's cards, in the order of the brief. */
 export const CRO_CARDS: AnyExecCardSpec[] = [target, deals, stalled, risk];
+
+/**
+ * The sales chief's headline (JK-76): closed plus the weighted pipeline as a share of the quarter's target, from the
+ * quarter target card's data. `crit` under 85%, `warn` under 95%, as the card's own rule.
+ */
+export const CRO_HEADLINE = defineExecHeadline(target, {
+  label: 'Quarter, closed plus weighted',
+  unit: 'percent',
+  goodWhen: 'up',
+  read(d) {
+    const { coverage } = quarterFigures(d);
+    const pct = coverage === null ? null : coverage * 100;
+    const tone: Tone = coverage === null ? 'neutral' : coverage < 0.85 ? 'crit' : coverage < 0.95 ? 'warn' : 'neutral';
+    return { value: pct, tone, target: 100, targetLabel: 'Target' };
+  },
+});

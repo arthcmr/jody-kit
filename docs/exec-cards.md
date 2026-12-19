@@ -62,6 +62,24 @@ You do not lay anything out. `execBoard(persona, day)` (`fixtures/exec/boards.ts
 - `<P>.stories.tsx`: one story per card with `<VariantGrid cardId="..." />`, light and dark, plus `States` and `Week`. Keep the `eight` play function: it asserts that nothing inside a card body is cut off by its card (`overflowOffenders`). Cards are sized to their content by `execViewSize`; if your view is clipped, return fewer rows or shorter text, and tell the lead if the estimate for a kind is wrong.
 - Run: `npx vitest run --project unit fixtures/exec src/widgets/exec`, the story run for `stories/exec`, `npx tsc --noEmit -p tsconfig.json`, `node scripts/check-src.mjs`, `node scripts/check-fixtures.mjs`. Then render your stories and look at them: fix what is cramped, clipped or unclear.
 
+## Options worth knowing (JK-74 to JK-76)
+
+| Option | Where | Use it for |
+| :-- | :-- | :-- |
+| `summary` | `ranked`, `people`, `promises` | One sentence above the rows. With no rows it is the answer ("Nothing is late."), and the card shows it instead of its empty state. |
+| `yDomain: 'fit'` | `series` | Rates and usage, where a zero baseline flattens the line. Leave the default (`zero`) for money and counts. |
+| `partial: true` | a `series` line | The last point is a period that is not over: dashed last segment, "so far" in the tooltip. |
+| `domain`, `values` | `heat` | Shades span the cells' own range unless you give `[0, max]`; values are written in cells wide enough (`values: false` to stop). |
+| `text` | a `heat` cell | A value in its own unit (say`${money(n)}`) or a word; `value` still sets the shade. |
+| `priority: 2 \| 3` | a `table` column | Left out, 3 first, when the card is too narrow. Keep the row's name and main figure at 1. Never trim columns by hand. |
+| `{ text: say\`...\`, tone }` | a `table` cell | A status word with its judgement. |
+| `layout: 'hero'`, `badge: { label, tone }` | `thumbs` | The first item large; an age (say`${days(n)}`) or a word on the badge. |
+| `goodWhen: 'none'` | a `funnel` stage | A count that is neither good nor bad when it rises (work coming in). |
+| `minutes()`, `sameLocalDay()`, `localDayStart()` | format | Durations; "is this today" in the host's zone, never UTC's. |
+| `defineExecHeadline(card, {...})` | `cards/<p>.ts` | Your one number on the chief executive's company panel, read from your own card's data with your card's thresholds. Export it as `<P>_HEADLINE`; the registry lists it in `EXEC_HEADLINES`. |
+
+Fixture selectors added for shared facts: `lastOneOnOne`, `nextOneOnOne`, `weekOneOnOnes` (one 1:1 schedule for every reporting line), `approvalsWaitingOn` (what someone has to sign off, at the same age on every board), `promisesTo`, `customerPromises`, `spendByCategory(day, ids)`. A card's data never names pay, health or anything else private about a person: `auditPersona` checks.
+
 ## Which kind for what
 
 | Kind | Use it for |
@@ -74,7 +92,7 @@ You do not lay anything out. `execBoard(persona, day)` (`fixtures/exec/boards.ts
 | `timeline` | Bars and due dates on a date axis, with today |
 | `funnel` | Stages with the drop between them |
 | `stacked` | A few bars split by the same categories |
-| `heat` | A strip of days, or a small grid |
+| `heat` | A strip of days, or a small grid (shaded over its own range) |
 | `series` | Lines over time, with a plan line |
 | `table` | A small table |
 | `thumbs` | Thumbnails with an age badge |

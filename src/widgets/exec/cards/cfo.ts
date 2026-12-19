@@ -2,7 +2,7 @@
 // per card, a typed and source-agnostic data schema, an attention rule with its thresholds, and four takes with two
 // treatments each. Plain data and pure functions: no JSX, no provider names, no clock, no formatted numbers.
 import { count, date, days, money, monthYear, months, percent, ratio, say, shareOf, sum } from '../format';
-import { defineExecCard } from '../spec';
+import { defineExecCard, defineExecHeadline } from '../spec';
 import type { AnyExecCardSpec, PromiseStatus, RankedRowData, Tone, Who } from '../types';
 
 const DAY = 86_400_000;
@@ -339,9 +339,10 @@ const spendTone = (r: SpendRow, d: UnusualSpendData): Tone => {
 
 /**
  * Unusual spend: categories that rose above their normal level.
- * Attention: `act` when a category is at twice its usual level or more, or the total is 15% over; `watch` when a
- * category is over the band (`band`, 1.25 by default in the fixtures), or the total is 5% over; else `calm`. A
- * category counts only once it is over by `floor` (2,000) or more.
+ * Attention: `act` when a category is at twice its usual level or more, or the total is 15% over, and the latest day
+ * is still over the band (the spike is still running); `watch` when a category is over the band (`band`, 1.25 by
+ * default in the fixtures), or the total is 5% over, or a spike has stopped but still weighs on the month; else
+ * `calm`. A category counts only once it is over by `floor` (2,000) or more.
  */
 export const spend = defineExecCard<UnusualSpendData>({
   id: 'cfo.spend',
@@ -357,8 +358,18 @@ export const spend = defineExecCard<UnusualSpendData>({
     const usual = sum(rows.map((r) => r.usual));
     const tones = rows.map((r) => spendTone(r, d));
     const over = usual > 0 ? total / usual : 1;
-    if (tones.includes('crit') || over >= 1.15) return 'act';
-    if (tones.includes('warn') || over >= 1.05) return 'watch';
+    // a spike that stopped (its category's latest day is back inside the band) no longer needs action
+    const running = rows.some(
+      (r, i) =>
+        tones[i] === 'crit' &&
+        r.daily.length > 0 &&
+        r.usual > 0 &&
+        (r.daily[r.daily.length - 1] ?? 0) > (r.usual / r.daily.length) * d.band,
+    );
+    const lastDay = d.categories.reduce((a, c) => a + (c.daily[c.daily.length - 1] ?? 0), 0);
+    const lastUsual = d.categories.reduce((a, c) => a + c.usualPerDay, 0);
+    if (running || (over >= 1.15 && lastUsual > 0 && lastDay / lastUsual >= 1.05)) return 'act';
+    if (tones.includes('crit') || tones.includes('warn') || over >= 1.05) return 'watch';
     return 'calm';
   },
   takes: [
@@ -1263,3 +1274,21 @@ export const impact = defineExecCard<PromiseImpactData>({
 
 /** The chief financial officer's cards, in the order of the brief. */
 export const CFO_CARDS: AnyExecCardSpec[] = [runway, spend, revenue, receivablesCard, impact];
+
+/**
+ * The finance chief's headline (JK-76): months of cash, from the runway card's data. Off track as the card's own rule
+ * says: `crit` under 12 months or 3 months down on last month, `warn` under the board's floor or 1.5 months down.
+ */
+export const CFO_HEADLINE = defineExecHeadline(runway, {
+  label: 'Months of cash',
+  unit: 'months',
+  goodWhen: 'up',
+  read(d) {
+    const m = runwayMonths(d.cash, d.burn);
+    const last = runwayMonths(d.lastMonth.cash, d.lastMonth.burn);
+    const fell = m === null || last === null ? 0 : last - m;
+    const tone: Tone =
+      m === null ? 'neutral' : m < 12 || fell >= 3 ? 'crit' : m < d.floorMonths || fell >= 1.5 ? 'warn' : 'neutral';
+    return { value: m, tone, target: d.floorMonths, targetLabel: 'Board floor' };
+  },
+});

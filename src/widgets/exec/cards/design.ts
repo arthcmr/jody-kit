@@ -2,8 +2,8 @@
 // waiting for sign-off, the week's gallery of what shipped, and the usability friction customers report. Per card: a
 // typed, source-agnostic data schema, an attention rule with its thresholds, and four takes with two treatments each.
 // Plain data and pure functions: no JSX, no provider names, no clock, no formatted numbers.
-import { count, date, days, percent, say, shareOf, sum } from '../format';
-import { defineExecCard } from '../spec';
+import { count, date, days, percent, ratio, say, shareOf, sum } from '../format';
+import { defineExecCard, defineExecHeadline } from '../spec';
 import type {
   AgendaBlock,
   AnyExecCardSpec,
@@ -14,6 +14,7 @@ import type {
   PromiseStatus,
   RankedRowData,
   Thumb,
+  ThumbBadge,
   Tone,
   Who,
 } from '../types';
@@ -299,8 +300,10 @@ export const queue = defineExecCard<DesignQueueData>({
         const rows = queueRows(d).sort(
           (a, b) => (a.due ?? Number.MAX_SAFE_INTEGER) - (b.due ?? Number.MAX_SAFE_INTEGER),
         );
+        // the soonest seven, each with its team and who has it: as many as a card holds without scrolling
+        const shown = new Set(rows.slice(0, AGENDA_ITEMS).map((r) => r.id));
         const blocks: AgendaBlock[] = BUCKETS.flatMap(([id, label]) => {
-          const mine = rows.filter((r) => bucket(r) === id);
+          const mine = rows.filter((r) => bucket(r) === id && shown.has(r.id));
           return mine.length || id === 'today'
             ? [
                 {
@@ -309,7 +312,8 @@ export const queue = defineExecCard<DesignQueueData>({
                   today: id === 'today',
                   items: mine.slice(0, 8).map((r) => ({
                     id: r.id,
-                    title: `${r.title}, ${r.team}`,
+                    title: r.title,
+                    sub: say`${r.team}, ${r.assignee ? first(r.assignee.name) : 'nobody yet'}`,
                     tone: rowTone(r),
                     value: days(Math.round(r.left * 10) / 10),
                   })),
@@ -494,7 +498,13 @@ export function approvers(d: ApprovalData) {
     .sort((a, b) => b.oldest - a.oldest || b.items.length - a.items.length);
 }
 
-const ageBadge = (waited: number): string => (waited < 1 ? 'Today' : `${waited} d`);
+/** Items with a second line an agenda card holds without scrolling. */
+const AGENDA_ITEMS = 7;
+
+const ageBadge = (waited: number, tone?: Tone): ThumbBadge => ({
+  label: waited < 1 ? 'Today' : say`${days(waited)}`,
+  tone,
+});
 
 /**
  * Awaiting approval: screens and assets waiting for sign-off, for how many days, and from whom.
@@ -543,17 +553,18 @@ export const approval = defineExecCard<ApprovalData>({
         };
       },
       b(d) {
+        // the one waiting longest is the hero: it is the card's answer
         return {
           kind: 'thumbs',
+          layout: 'hero',
           items: approvals(d)
-            .slice(0, 6)
+            .slice(0, 5)
             .map((r): Thumb => ({
               id: r.id,
               title: r.title,
               src: r.thumb,
               meta: `${first(r.approver.name)}, ${r.project}`,
-              badge: ageBadge(r.waited),
-              tone: r.tone,
+              badge: ageBadge(r.waited, r.tone),
             })),
         };
       },
@@ -761,8 +772,8 @@ export function makers(d: GalleryData) {
 
 /**
  * Weekly gallery: thumbnails of what shipped or was finished, with what went out without a design review.
- * Attention: `act` when two or more pieces shipped without a design review in the window (7 days); `watch` when one
- * did; else `calm`.
+ * Attention: `act` when three or more pieces shipped without a design review in the window (7 days); `watch` when one
+ * or two did; else `calm`. Two pieces out without review is worth a look, not an alarm.
  */
 export const gallery = defineExecCard<GalleryData>({
   id: 'design.gallery',
@@ -773,7 +784,7 @@ export const gallery = defineExecCard<GalleryData>({
   emptyText: 'Thumbnails of what shipped or was finished this week will show here. Connect a design source.',
   attention(d) {
     const n = unreviewed(d).length;
-    return n >= 2 ? 'act' : n === 1 ? 'watch' : 'calm';
+    return n >= 3 ? 'act' : n >= 1 ? 'watch' : 'calm';
   },
   takes: [
     {
@@ -790,23 +801,29 @@ export const gallery = defineExecCard<GalleryData>({
               title: it.title,
               src: it.thumb,
               meta: `${it.team}, ${first(it.madeBy.name)}`,
-              badge: it.reviewed ? ageBadge(waitedDays(d.today, it.finishedAt)) : 'No review',
-              tone: it.reviewed ? 'neutral' : 'warn',
+              badge: it.reviewed
+                ? ageBadge(waitedDays(d.today, it.finishedAt), 'neutral')
+                : { label: 'No review', tone: 'warn' },
             })),
         };
       },
       b(d) {
         const groups = new Map<string, ShippedItem[]>();
-        for (const it of shipped(d)) groups.set(it.team, [...(groups.get(it.team) ?? []), it]);
+        // the newest seven, grouped by team: as many as a card holds without scrolling
+        for (const it of shipped(d).slice(0, AGENDA_ITEMS)) groups.set(it.team, [...(groups.get(it.team) ?? []), it]);
         return {
           kind: 'agenda',
-          blocks: [...groups.entries()].slice(0, 6).map(([team, list]) => ({
+          blocks: [...groups.entries()].map(([team, list]) => ({
             id: team,
             label: team,
             items: list.slice(0, 4).map((it) => ({
               id: it.id,
-              title: it.reviewed ? it.title : `${it.title}, no review`,
+              title: it.title,
+              sub: it.reviewed
+                ? say`${first(it.madeBy.name)}, ${date(it.finishedAt)}`
+                : say`${first(it.madeBy.name)}, ${date(it.finishedAt)}, no design review`,
               who: it.madeBy,
+              tone: it.reviewed ? undefined : ('warn' as const),
             })),
           })),
         };
@@ -868,7 +885,7 @@ export const gallery = defineExecCard<GalleryData>({
               kind: 'stat',
               value: count(bad.length),
               label: 'Without a design review',
-              tone: bad.length >= 2 ? 'crit' : bad.length === 1 ? 'warn' : 'good',
+              tone: bad.length >= 3 ? 'crit' : bad.length >= 1 ? 'warn' : 'good',
               note: bad.length
                 ? say`${bad
                     .slice(0, 3)
@@ -1057,8 +1074,14 @@ export const friction = defineExecCard<FrictionData>({
       a(d) {
         const rows = frictionScreens(d);
         const top = Math.max(...rows.map((s) => Math.max(s.now, s.usual)), 0);
+        const worst = rows.find((s) => s.tone === 'crit') ?? rows.find((s) => s.tone === 'warn');
         return {
           kind: 'ranked',
+          // why it is loud: the count is over the last 7 days, so a spike keeps the card urgent until it rolls out
+          summary:
+            worst && worst.usual > 0
+              ? say`${worst.screen}: ${count(worst.now)} complaints in 7 days, ${ratio(worst.now / worst.usual)} the usual. It stays urgent while the last 7 days hold them.`
+              : undefined,
           total: count(sum(rows.map((s) => s.now))),
           totalLabel: 'Complaints in 7 days',
           rows: rows.slice(0, 7).map((s): RankedRowData => ({
@@ -1218,3 +1241,18 @@ export const friction = defineExecCard<FrictionData>({
 
 /** The head of design and brand's cards, in the order of the brief. */
 export const DESIGN_CARDS: AnyExecCardSpec[] = [queue, approval, gallery, friction];
+
+/**
+ * The head of design's headline (JK-76): the longest wait for a sign-off, in days, from the approval card's data.
+ * `crit` at the window plus two days, `warn` at the window, as the card's own rule.
+ */
+export const DESIGN_HEADLINE = defineExecHeadline(approval, {
+  label: 'Longest wait for sign-off',
+  unit: 'days',
+  goodWhen: 'down',
+  read(d) {
+    const win = windowOf(d);
+    const oldest = Math.max(0, ...d.items.map((it) => waitedDays(d.today, it.submittedAt)));
+    return { value: oldest, tone: waitTone(oldest, win), target: win, targetLabel: 'Window' };
+  },
+});

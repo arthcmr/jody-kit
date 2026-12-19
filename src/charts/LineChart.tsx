@@ -5,7 +5,7 @@ import { formatPeriod, formatValue, grainFromStep, type Grain } from './core/for
 import { areaPath, bandPath, linePath, type Pt } from './core/paths';
 import { linearScale, pointScale, timeScale } from './core/scales';
 import { stackExtent, stackSeries } from './core/stack';
-import { estimateTextWidth, fitLabelIndices, niceTicks } from './core/ticks';
+import { estimateTextWidth, fitLabelIndices, fitTicks, niceTicks } from './core/ticks';
 import { ChartFrame } from './ChartFrame';
 import { ChartTable } from './ChartTable';
 import { ChartTooltip, type TooltipRow } from './ChartTooltip';
@@ -47,6 +47,11 @@ export interface LineChartProps extends ChartBaseProps, SeriesToggleProps {
   directLabels?: boolean;
   /** Draw a marker at every point. Always on with `patterns`. */
   markers?: boolean;
+  /**
+   * Where the value axis starts. `zero` (default): nice ticks from zero, as the app draws them, for amounts and counts.
+   * `fit`: nice ticks around the data, for rates and usage where zero would flatten the line (not with `stacked`).
+   */
+  yDomain?: 'zero' | 'fit';
   /** @internal Which component this is, for `data-jk`. */
   variant?: 'line' | 'area';
 }
@@ -80,6 +85,7 @@ export function LineChart({
   stacked,
   directLabels,
   markers,
+  yDomain = 'zero',
   variant = 'line',
   legend = 'auto',
   hiddenSeries,
@@ -224,7 +230,10 @@ export function LineChart({
           .flatMap((i) => (series[i] as ChartSeries).values)
           .filter((v): v is number => v !== null && v !== undefined);
         const [dmin, dmax] = stack ? stackExtent(stack) : [Math.min(0, ...vals), Math.max(0, ...vals)];
-        const tk = niceTicks(dmin, dmax);
+        const tk =
+          yDomain === 'fit' && !stack && vals.length
+            ? fitTicks(Math.min(...vals), Math.max(...vals))
+            : niceTicks(dmin, dmax);
         const lo = tk[0] as number;
         const top = (tk[tk.length - 1] as number) || 1;
         const Y = linearScale([lo, top], [H - B, TOP]);

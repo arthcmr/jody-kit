@@ -236,7 +236,8 @@ describe(`${PERSONA}: figures shared with other cards come from the same selecto
     const search = (day: Day) => execCmo.channelCosts(cac(day)).find((c) => c.id === 'paid-search')!;
     expect(search('thu').customers - search('wed').customers).toBe(1);
     expect(search('thu').cost!).toBeLessThan(search('wed').cost!);
-    expect(cmoFacts.wins.find((w) => w.id === EXEC_WORLD.keys.deal)!.value).toBe(STORY.dealValue);
+    expect(cmoFacts.winsOn('thu').find((w) => w.id === EXEC_WORLD.keys.deal)!.value).toBe(STORY.dealValue);
+    expect(cmoFacts.winsOn('wed').find((w) => w.id === EXEC_WORLD.keys.deal)).toBeUndefined();
   });
 
   it('the share falls under target on Thursday by exactly what the closed deal took out', () => {
@@ -251,16 +252,45 @@ describe(`${PERSONA}: figures shared with other cards come from the same selecto
   it('funnel customers are the customers won in the week, and agree with cost per customer', () => {
     for (const day of EXEC_DAYS) {
       const m = 12 + EXEC_DAYS.indexOf(day);
-      const won = cmoFacts.wins.filter((w) => w.k >= m - 7 && w.k <= m - 1).length;
+      const won = cmoFacts.winsOn(day).filter((w) => w.k >= m - 7 && w.k <= m - 1).length;
       expect(funnel(day).stages.find((s) => s.id === 'customers')!.count, day).toBe(won);
-      const paid = cmoFacts.wins.filter(
-        (w) => w.k >= m - 28 && w.k <= m - 1 && cmoFacts.paidChannels.some((c) => c.id === w.channel),
-      );
+      const paid = cmoFacts
+        .winsOn(day)
+        .filter((w) => w.k >= m - 28 && w.k <= m - 1 && cmoFacts.paidChannels.some((c) => c.id === w.channel));
       expect(
         execCmo.latestWindow(cac(day)).reduce((a, b) => a + b.customers, 0),
         day,
       ).toBe(paid.length);
     }
+  });
+
+  it('the funnel’s opportunities and customers hold the world’s marketing-sourced deals: a cut of dealsOn', () => {
+    for (const day of EXEC_DAYS) {
+      const m = 12 + EXEC_DAYS.indexOf(day);
+      const deals = dealsOn(day);
+      const marketing = new Set(['paid-search', 'content', 'webinars', 'events']);
+      const opened = cmoFacts.dealOpportunities(day, m - 7, m - 1);
+      for (const x of opened) {
+        expect(
+          deals.find((y) => y.id === x.id),
+          day,
+        ).toEqual(x);
+        expect(marketing.has(x.source), x.id).toBe(true);
+      }
+      const won = cmoFacts.dealWins(day);
+      expect(
+        won.map((w) => w.id),
+        day,
+      ).toEqual(deals.filter((x) => x.stage === 'won' && marketing.has(x.source)).map((x) => x.id));
+      for (const w of won) expect(w.value).toBe(deals.find((x) => x.id === w.id)!.value);
+    }
+    // the deal opened after the pricing webinar of January 6 is an opportunity in Monday's week
+    expect(cmoFacts.dealOpportunities('mon', 5, 11).map((x) => x.source)).toEqual(['webinars']);
+    // the key deal, won on Wednesday evening, is a customer of Thursday's week and not of Wednesday's
+    expect(cmoFacts.dealWins('thu').map((w) => [w.id, w.k, w.channel])).toEqual([
+      [EXEC_WORLD.keys.deal, 14, 'paid-search'],
+    ]);
+    expect(cmoFacts.dealWins('wed')).toEqual([]);
   });
 
   it('the funnel’s latest week is its stage counts, and its rates are the counts divided', () => {

@@ -3,7 +3,7 @@
 // with two treatments each (docs/exec-cards.md). Plain data and pure functions: no JSX, no provider names, no clock,
 // no formatted numbers.
 import { count, date, money, percent, say, shareOf, sum } from '../format';
-import { defineExecCard } from '../spec';
+import { defineExecCard, defineExecHeadline } from '../spec';
 import type {
   AnyExecCardSpec,
   ExecView,
@@ -317,6 +317,8 @@ export const funnel = defineExecCard<FunnelData>({
             label: steps[i]?.label ?? `Step ${i + 1}`,
             values: d.weeks.map((w) => rate(w, i)),
           })),
+          // conversion rates: a zero baseline would flatten a two-point move
+          yDomain: 'fit',
           unit: 'percent',
           x: d.weeks.map((w) => w.end),
         };
@@ -1246,3 +1248,24 @@ export const pipeline = defineExecCard<PipelineContributionData>({
 
 /** The marketing chief's cards, in the order of the brief. */
 export const CMO_CARDS: AnyExecCardSpec[] = [funnel, cac, calendar, pipeline];
+
+/**
+ * The marketing chief's headline (JK-76): the share of the open pipeline marketing sourced, from the pipeline card's
+ * data. `crit` 15 points or more under the target, `warn` 5 points or more under, as the card's own rule.
+ */
+export const CMO_HEADLINE = defineExecHeadline(pipeline, {
+  label: 'Pipeline marketing sourced',
+  unit: 'percent',
+  goodWhen: 'up',
+  read(d) {
+    const { share } = pipelineShare(d);
+    const under = share === null ? 0 : d.targetShare - share;
+    const tone: Tone = under >= 15 ? 'crit' : under >= 5 ? 'warn' : 'neutral';
+    return {
+      value: share === null ? null : Math.round(share * 10) / 10,
+      tone,
+      target: d.targetShare,
+      targetLabel: 'Target',
+    };
+  },
+});

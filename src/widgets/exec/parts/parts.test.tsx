@@ -1,6 +1,6 @@
 // The row parts of the executive cards: RankedRow, PromiseRow, PersonPulseRow, ThumbGrid, ProvenanceRow.
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ClockProvider } from '../../../internal/clock';
 import { PersonPulseRow } from './PersonPulseRow';
 import { PromiseRow, promiseStatusLabel } from './PromiseRow';
@@ -258,6 +258,78 @@ describe('ProvenanceRow', () => {
     expect(container.querySelector('[data-jk-part="as-of"]')).toHaveTextContent('Read Jan 12');
     expect(container.querySelector('[data-jk-part="more"]')).toHaveTextContent('+4');
     expect(within(screen.getByRole('list')).getAllByRole('img')[0]).toHaveTextContent('So');
+  });
+  describe('at three widths: the role goes first, then the time shortens, and only then is the name cut', () => {
+    // jsdom has no layout: a small model of the row stands in. The row's width is shared out to the avatar, the
+    // source tiles, the time (long or short, by the row's data-fit) and the role (unless data-fit drops it); the name
+    // gets what is left. The component measures the name and steps data-fit down until the name fits.
+    const NAME = 'Cyrus Adeyemi-Okonkwo';
+    const ROLE = 'Head of design and brand';
+    const CH = 6.5;
+    let width = 0;
+    const fitOf = (el: Element) => (el.closest('[data-jk="provenance-row"]') as HTMLElement | null)?.dataset.fit ?? '0';
+    const room = (el: Element) => {
+      const fit = fitOf(el);
+      const time = fit === '2' ? 4 * CH : 13 * CH;
+      const role = fit === '0' ? ROLE.length * CH : 0;
+      return Math.max(0, width - 26 - 2 * 24 - time - role - 30);
+    };
+    const proto = HTMLElement.prototype;
+    const sw = Object.getOwnPropertyDescriptor(proto, 'scrollWidth');
+    const cw = Object.getOwnPropertyDescriptor(proto, 'clientWidth');
+    beforeAll(() => {
+      Object.defineProperty(proto, 'scrollWidth', {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.dataset.jkPart === 'owner-name' ? NAME.length * CH : 0;
+        },
+      });
+      Object.defineProperty(proto, 'clientWidth', {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.dataset.jkPart === 'owner-name' ? Math.min(NAME.length * CH, room(this)) : 0;
+        },
+      });
+    });
+    afterAll(() => {
+      if (sw) Object.defineProperty(proto, 'scrollWidth', sw);
+      if (cw) Object.defineProperty(proto, 'clientWidth', cw);
+    });
+    const row = (w: number) => {
+      width = w;
+      const r = render(
+        <ProvenanceRow
+          owner={{ name: NAME, role: ROLE }}
+          sources={sources}
+          asOf={NOW - 13 * 60_000}
+          now={NOW}
+          timeZone="America/Los_Angeles"
+        />,
+      );
+      return r.container.querySelector('[data-jk="provenance-row"]') as HTMLElement;
+    };
+    it('wide: name, role and "As of 9:28 AM"', () => {
+      const el = row(520);
+      expect(el.dataset.fit).toBe('0');
+      expect(el.querySelector('[data-jk-part="as-of"]')).toHaveTextContent('As of 9:28 AM');
+    });
+    it('narrower: the role is dropped and the name is whole', () => {
+      const el = row(330);
+      expect(el.dataset.fit).toBe('1');
+      const name = el.querySelector('[data-jk-part="owner-name"]') as HTMLElement;
+      expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+    });
+    it('narrowest: the time shortens to "9:28" before the name is cut, and the full name is in the tooltip', () => {
+      const el = row(270);
+      expect(el.dataset.fit).toBe('2');
+      expect(el.querySelector('.jk-exec-prov-asof-short')?.textContent).toBe('9:28');
+      const name = el.querySelector('[data-jk-part="owner-name"]') as HTMLElement;
+      expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+      // past that, the name truncates last; its owner tooltip still says it in full
+      const tight = row(200);
+      expect(tight.dataset.fit).toBe('2');
+      expect(tight.querySelector('[data-jk-part="owner"]')).toHaveAttribute('title', `${NAME}, ${ROLE}`);
+    });
   });
   it('draws only what it is given', () => {
     const { container } = render(<ProvenanceRow now={NOW} />);

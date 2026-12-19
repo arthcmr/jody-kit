@@ -1,15 +1,15 @@
 // The card registry: every executive card the kit ships, one file per persona plus the cross-area cards (JK-73). A
 // persona worker touches only its own file; this file changes only when a persona or a cross-area card is added.
-import type { AnyExecCardSpec, PersonaId } from '../types';
+import type { AnyExecCardSpec, AnyExecHeadline, PersonaId } from '../types';
 import { CEO_CARDS } from './ceo';
-import { CFO_CARDS } from './cfo';
-import { CMO_CARDS } from './cmo';
-import { CPO_CARDS } from './cpo';
+import { CFO_CARDS, CFO_HEADLINE } from './cfo';
+import { CMO_CARDS, CMO_HEADLINE } from './cmo';
+import { CPO_CARDS, CPO_HEADLINE } from './cpo';
 import { CROSS_CARDS } from './cross';
-import { CRO_CARDS } from './cro';
-import { CTO_CARDS } from './cto';
-import { DESIGN_CARDS } from './design';
-import { PEOPLE_CARDS } from './people';
+import { CRO_CARDS, CRO_HEADLINE } from './cro';
+import { CTO_CARDS, CTO_HEADLINE } from './cto';
+import { DESIGN_CARDS, DESIGN_HEADLINE } from './design';
+import { PEOPLE_CARDS, PEOPLE_HEADLINE } from './people';
 
 /** Cards by persona, in the order of the brief. */
 export const EXEC_CARDS_BY_PERSONA: Record<PersonaId, readonly AnyExecCardSpec[]> = {
@@ -28,6 +28,24 @@ export const EXEC_CROSS_CARDS: readonly AnyExecCardSpec[] = CROSS_CARDS;
 
 /** Every card, persona by persona, then the cross-area cards. */
 export const EXEC_CARDS: readonly AnyExecCardSpec[] = [...Object.values(EXEC_CARDS_BY_PERSONA).flat(), ...CROSS_CARDS];
+
+/**
+ * Each executive's headline (JK-76), in the order of the brief: the number the chief executive's company panel shows
+ * for them, read from one of their own cards with that card's thresholds. The chief executive has none.
+ */
+export const EXEC_HEADLINES: readonly AnyExecHeadline[] = [
+  CFO_HEADLINE,
+  CRO_HEADLINE,
+  CTO_HEADLINE,
+  CPO_HEADLINE,
+  CMO_HEADLINE,
+  DESIGN_HEADLINE,
+  PEOPLE_HEADLINE,
+];
+
+/** A persona's headline, or undefined (the chief executive). */
+export const execHeadlineOf = (persona: PersonaId): AnyExecHeadline | undefined =>
+  EXEC_HEADLINES.find((h) => h.persona === persona);
 
 /** The card with an id, from `specs` (default: the kit's registry), or undefined. */
 export function execCard(id: string, specs: readonly AnyExecCardSpec[] = EXEC_CARDS): AnyExecCardSpec | undefined {

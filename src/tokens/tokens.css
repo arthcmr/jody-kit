@@ -404,7 +404,8 @@
    Existing values are aliased where they are right: good is the board's `--ok`, warn is the alvo warning set, crit is the
    alvo loss set (`--loss` still means "money down" and `--danger` "destructive"; `crit` means "this needs you").
    Attention is what a card shows only when something is off: `watch` and `act`. `--viz-plan` is the plan, target or
-   reference line of a chart. `--heat-1` to `--heat-5` is one hue, lightest to strongest, for heat strips.
+   reference line of a chart. `--heat-1` to `--heat-5` is one hue, lightest to strongest, for heat strips;
+   `--heat-ink-n` is the text written on step n.
    Figure sizes follow the Design area's display scale. */
 :root {
   --state-good: var(--ok);
@@ -427,6 +428,12 @@
   --heat-3: #86b7ee;
   --heat-4: #4a92e2;
   --heat-5: #1c62bd;
+  /* text written on a heat step: AA on every step in both themes (state.test.ts) */
+  --heat-ink-1: rgb(var(--ink));
+  --heat-ink-2: rgb(var(--ink));
+  --heat-ink-3: rgb(var(--ink));
+  --heat-ink-4: rgb(var(--ink));
+  --heat-ink-5: #ffffff;
   --figure-size: calc(34px * var(--ts-display, 1));
   --figure-size-sm: calc(24px * var(--ts-display, 1));
 }
@@ -443,4 +450,6 @@
   --heat-3: #2a659f;
   --heat-4: #3d8ad6;
   --heat-5: #8cc2f7;
+  --heat-ink-4: #111111;
+  --heat-ink-5: #111111;
 }

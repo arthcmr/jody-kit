@@ -183,6 +183,8 @@ export interface Stage {
   value: number;
   /** The same stage in the earlier period, for the change. */
   previous?: number | null;
+  /** Which way the change is good news: `up` (default), `down`, or `none` to show it unjudged. */
+  goodWhen?: 'up' | 'down' | 'none';
 }
 
 /** One bar of a stacked chart: one value per legend entry. */
@@ -213,6 +215,11 @@ export interface HeatCell {
   value: number | null;
   /** Colour by judgement, for the `status` scale. */
   tone?: Tone;
+  /**
+   * What the cell writes and is read as, instead of `value` in the view's unit: a value in its own unit, built with
+   * `say` (say`${money(84_000)}` in a grid of counts), or a short word. `value` still sets the shade.
+   */
+  text?: Rich;
 }
 
 /** A line of a series chart. */
@@ -221,7 +228,10 @@ export interface Series {
   label: string;
   /** One value per x position; `null` leaves a gap. */
   values: Array<number | null>;
-  /** The last point is for a period that is not over (drawn dashed). */
+  /**
+   * The last point is for a period that is not over (this week so far): the last segment is drawn dashed, its point
+   * hollow, and its tooltip says "so far", so a dip that is only a partial period does not read as a fall.
+   */
   partial?: boolean;
 }
 
@@ -231,10 +241,18 @@ export interface Column {
   label: string;
   /** `end` right-aligns (numbers). Default `start`. */
   align?: 'start' | 'end';
+  /**
+   * How much the column matters when the card is narrow: 1 (the default) is always shown; 2 and 3 are left out, 3
+   * first, when the columns would not fit the card's width. Give the row's name and its main figure 1.
+   */
+  priority?: 1 | 2 | 3;
 }
 
-/** A table cell: text, a value, or either with a judgement. */
-export type Cell = string | Fmt | { text?: string; value?: Fmt; tone?: Tone };
+/**
+ * A table cell: text, a value, or a rich sentence (`say`), any of them with a judgement. A toned cell is bold in its
+ * ink; give a status column its word ("Late") as the text, so colour is never the only cue.
+ */
+export type Cell = string | Fmt | { text?: Rich; value?: Fmt; tone?: Tone };
 
 /** A thumbnail. */
 export interface Thumb {
@@ -245,10 +263,16 @@ export interface Thumb {
   /** Image URL. A neutral placeholder shows without it. */
   src?: string;
   /** Muted second line (project, author). */
-  meta?: string;
-  /** A short badge on the image ("4 d"). */
-  badge?: string;
-  /** Judgement of the badge. */
+  meta?: Rich;
+  /** A short badge on the image: an age (say`${days(4)}`) or a word ("No review"), with its judgement. */
+  badge?: ThumbBadge;
+}
+
+/** The badge on a thumbnail. */
+export interface ThumbBadge {
+  /** What it says. */
+  label: Rich;
+  /** Its judgement. Default `neutral`. */
   tone?: Tone;
 }
 
@@ -322,6 +346,11 @@ export type ExecView =
       total?: Fmt;
       /** Name of the total. */
       totalLabel?: string;
+      /**
+       * One sentence above the rows. With no rows it is the answer ("Nothing is late."): the card shows it, not its
+       * empty state, because "nothing" is what the card was asked.
+       */
+      summary?: Rich;
     }
   | {
       /** Promises with owner, date, status and stake. */
@@ -334,6 +363,8 @@ export type ExecView =
       /** People with chips. */
       kind: 'people';
       rows: PersonPulse[];
+      /** One sentence above the rows. With no rows it is the answer ("Everyone has met their manager this month."). */
+      summary?: Rich;
     }
   | {
       /** Bars and points on a date axis. */
@@ -375,6 +406,13 @@ export type ExecView =
       currency?: string | null;
       /** One supporting sentence. */
       caption?: Rich;
+      /**
+       * The values the lightest and the strongest shade stand for (`sequential`). Default: the cells' own smallest and
+       * largest values, so close values still show a pattern. Give `[0, max]` when the distance from zero is the point.
+       */
+      domain?: [number, number];
+      /** Write each value (or `text`) in its cell when the cells are wide enough. Default true. */
+      values?: boolean;
     }
   | {
       /** Lines over time, with an optional plan line. */
@@ -383,6 +421,11 @@ export type ExecView =
       plan?: Series;
       unit: ValueUnit;
       currency?: string | null;
+      /**
+       * Where the value axis starts. `zero` (the default) for money and counts, whose size must not be exaggerated;
+       * `fit` for rates and usage, where a zero baseline flattens a real change into a straight line (JK-74).
+       */
+      yDomain?: 'zero' | 'fit';
       /** X positions, epoch ms. A day is best given as noon in the host's zone, so it is the same date in UTC (the axis) and locally. */
       x: number[];
     }
@@ -396,6 +439,8 @@ export type ExecView =
       /** Thumbnails. */
       kind: 'thumbs';
       items: Thumb[];
+      /** `grid` (default): equal tiles. `hero`: the first item large across the card, the rest in a row under it. */
+      layout?: 'grid' | 'hero';
     }
   | {
       /** Items grouped under headings (days). */
@@ -551,6 +596,37 @@ export interface ExecCardSpec<D = unknown> {
   /** Four takes, the default first. A cross-area card (`scope: 'cross'`) has exactly one. */
   takes: ExecTakes<D>;
 }
+
+/**
+ * An executive's headline: the one number the chief executive's company panel shows for them, read off one of their
+ * own cards' data with that card's thresholds (JK-76). Because the panel reads the same data through the same rule, the
+ * panel and the executive's own card can never disagree.
+ */
+export interface ExecHeadline<D = unknown> {
+  /** Whose number it is. */
+  persona: PersonaId;
+  /** The card whose data it reads: one of the persona's own (`<persona>.<card>`). */
+  cardId: string;
+  /** What the number is, sentence case ("Months of cash"). */
+  label: string;
+  /** What it measures. */
+  unit: ValueUnit;
+  /** Which direction is good news. */
+  goodWhen: 'up' | 'down';
+  /** The number and its judgement from the card's data. `tone` is the off-track rule: `neutral` on track, `warn` at
+   * risk, `crit` off track, from the card's own thresholds. `target` is the line it is held to, when there is one. */
+  read(d: D): {
+    value: number | null;
+    tone: Tone;
+    target?: number | null;
+    targetLabel?: string;
+    currency?: string | null;
+  };
+}
+
+/** A headline whose data type is not known here (a registry entry). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnyExecHeadline = ExecHeadline<any>;
 
 /** A spec whose data type is not known here (a registry entry). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

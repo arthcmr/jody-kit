@@ -215,33 +215,48 @@ function buildWins(): Win[] {
     const channel = weights.find(([, w]) => (x -= w) <= 0)?.[0] ?? 'content';
     out.push({ id: `win-q-${k}`, customer: name(), k, channel, value: value() });
   }
-  // the key deal, won on Wednesday evening: the value every board shows for it
-  const key = EXEC_WORLD.deals.find((x) => x.id === EXEC_WORLD.keys.deal)!;
-  out.push({ id: key.id, customer: key.name, k: 14, channel: DEAL_SOURCES[0]!, value: STORY.dealValue });
   return out.sort((a, b) => a.k - b.k || a.id.localeCompare(b.id));
 }
 
-/** Where each deal of the world came from, in the order of `EXEC_WORLD.deals`. The first is the key deal. */
-const DEAL_SOURCES = [
-  'paid-search',
-  'content',
-  'webinars',
-  'outbound',
-  'outbound',
-  'events',
-  'partners',
-  'customer-success',
-  'referrals',
-] as const;
+/** The day of January a time falls on (zero and below: December and before). */
+const kOf = (t: number): number => Math.floor((t - jan(0)) / DAY);
+/** True for a source marketing counts as its own. */
+const isMarketing = (source: string): boolean => SOURCES.some((x) => x.id === source && x.marketing);
 
+/**
+ * The world's deals that marketing sourced and that were won by a morning, as wins: a cut of `dealsOn`, so the key deal
+ * the sales chief closes on Wednesday evening is the same customer, at the same value, in the funnel and in cost per
+ * customer.
+ */
+function dealWins(day: ExecDay): Win[] {
+  return dealsOn(day)
+    .filter((x) => x.stage === 'won' && isMarketing(x.source))
+    .map((x) => ({
+      id: x.id,
+      customer: x.name,
+      k: kOf(x.id === WEEK_EVENTS.dealClosed.dealId ? WEEK_EVENTS.dealClosed.at : x.lastActivityAt),
+      channel: x.source,
+      value: x.value,
+    }));
+}
+
+/** The world's deals that marketing sourced and that became opportunities between two days of January (inclusive). */
+function dealOpportunities(day: ExecDay, from: number, to: number) {
+  return dealsOn(day).filter((x) => isMarketing(x.source) && kOf(x.createdAt) >= from && kOf(x.createdAt) <= to);
+}
+
+/** The smaller customers marketing won by itself (self-serve and inside sales): not deals of the sales pipeline. */
 const WINS: Win[] = buildWins();
-const winsIn = (from: number, to: number, channel?: string): Win[] =>
-  WINS.filter((w) => w.k >= from && w.k <= to && (!channel || w.channel === channel));
+/** Every marketing win a morning's board knows: the smaller ones and the pipeline deals marketing sourced. */
+const winsOn = (day: ExecDay): Win[] =>
+  [...WINS, ...dealWins(day)].sort((a, b) => a.k - b.k || a.id.localeCompare(b.id));
+const winsIn = (day: ExecDay, from: number, to: number, channel?: string): Win[] =>
+  winsOn(day).filter((w) => w.k >= from && w.k <= to && (!channel || w.channel === channel));
 
 /** Customers won through marketing in the last `n` days up to a morning (the marketing-sourced customers). */
 export const customersIn = (day: ExecDay, n: number, back = 0): number => {
   const m = dayOfMonth(day) - back;
-  return winsIn(m - n, m - 1).length;
+  return winsIn(day, m - n, m - 1).length;
 };
 
 // ---------------------------------------------------------------------------------------------- promises
@@ -326,18 +341,22 @@ const flowIn = (from: number, to: number) => {
   }
   return { visitors, leads, opps };
 };
-const stageCounts = (from: number, to: number): number[] => {
+/**
+ * Visitors, leads, opportunities and customers between two days of January. The last two stages hold the world's
+ * marketing-sourced deals (`dealsOn`) opened or won in those days, on top of the smaller self-serve flow.
+ */
+const stageCounts = (day: ExecDay, from: number, to: number): number[] => {
   const f = flowIn(from, to);
-  return [f.visitors, f.leads, f.opps, winsIn(from, to).length];
+  return [f.visitors, f.leads, f.opps + dealOpportunities(day, from, to).length, winsIn(day, from, to).length];
 };
 
 function funnel(day: ExecDay): FunnelData {
   const m = dayOfMonth(day);
-  const now = stageCounts(m - 7, m - 1);
-  const before = stageCounts(m - 14, m - 8);
+  const now = stageCounts(day, m - 7, m - 1);
+  const before = stageCounts(day, m - 14, m - 8);
   const weeks = Array.from({ length: 8 }, (_, i) => {
     const end = m - 1 - 7 * (7 - i);
-    return { label: label(noonOf(end)), end: noonOf(end), counts: stageCounts(end - 6, end) };
+    return { label: label(noonOf(end)), end: noonOf(end), counts: stageCounts(day, end - 6, end) };
   });
   const first = noonOf(m - 56);
   return {
@@ -356,11 +375,11 @@ function funnel(day: ExecDay): FunnelData {
 
 // ---------------------------------------------------------------------------------------------- cost per customer
 
-const windowOf = (endK: number): ChannelWindow[] =>
+const windowOf = (day: ExecDay, endK: number): ChannelWindow[] =>
   PAID.map((c) => ({
     channel: c.id,
     spend: spendIn(c.id, endK - WINDOW + 1, endK),
-    customers: winsIn(endK - WINDOW + 1, endK, c.id).length,
+    customers: winsIn(day, endK - WINDOW + 1, endK, c.id).length,
   }));
 
 function cac(day: ExecDay): CostPerCustomerData {
@@ -374,7 +393,7 @@ function cac(day: ExecDay): CostPerCustomerData {
     windowDays: WINDOW,
     target: COST_TARGET,
     channels: PAID.map((c) => {
-      const last = winsIn(-200, m - 1, c.id).pop();
+      const last = winsIn(day, -200, m - 1, c.id).pop();
       return {
         id: c.id,
         label: c.label,
@@ -385,9 +404,9 @@ function cac(day: ExecDay): CostPerCustomerData {
     }),
     windows: Array.from({ length: 8 }, (_, i) => {
       const end = m - 1 - 7 * (7 - i);
-      return { label: label(noonOf(end)), end: noonOf(end), by: windowOf(end) };
+      return { label: label(noonOf(end)), end: noonOf(end), by: windowOf(day, end) };
     }),
-    previous: windowOf(m - 1 - WINDOW),
+    previous: windowOf(day, m - 1 - WINDOW),
     month: {
       days: m - 1,
       daysInMonth: STORY.monthDays,
@@ -518,10 +537,7 @@ const STAGE_NAMES: Record<string, string> = {
   negotiation: 'Negotiation',
   verbal: 'Verbal',
 };
-const sourceOf = (dealId: string): string => {
-  const i = EXEC_WORLD.deals.findIndex((x) => x.id === dealId);
-  return DEAL_SOURCES[i] ?? 'outbound';
-};
+const sourceOf = (dealId: string): string => EXEC_WORLD.deals.find((x) => x.id === dealId)?.source ?? 'outbound';
 
 /** The open pipeline at the end of each of the five months before, and the share marketing sourced of it. */
 const MONTHS: ReadonlyArray<[string, number, number, number, number]> = [
@@ -738,8 +754,15 @@ export const cmoFacts = {
   pausedChannels: PAUSED_IDS,
   costTarget: COST_TARGET,
   targetShare: TARGET_SHARE,
+  /** The smaller wins marketing made by itself, without the pipeline deals. */
   wins: WINS,
-  dealSources: DEAL_SOURCES,
+  /** Every marketing win a morning knows: the smaller ones and the marketing-sourced deals won (a cut of `dealsOn`). */
+  winsOn,
+  /** The marketing-sourced deals of the world opened between two days of January, as a morning knows them. */
+  dealOpportunities,
+  dealWins,
+  /** Where each deal of the world came from, in the world's order. A function, so importing this module computes nothing. */
+  dealSources: () => EXEC_WORLD.deals.map((x) => x.source),
   /** Paid spend by channel from January 1 to the day before a morning: the "Paid marketing" category of the spend source. */
   paidSpendToDate: (day: ExecDay): number => sum(PAID.map((c) => spendIn(c.id, 1, dayOfMonth(day) - 1))),
   /** The same figure as the finance chief's spend card reads it. */

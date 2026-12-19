@@ -36,6 +36,9 @@ export type {
   TakeIndex,
   Target,
   Thumb,
+  ThumbBadge,
+  ExecHeadline,
+  AnyExecHeadline,
   Tone,
   TreatmentId,
   Who,
@@ -51,19 +54,22 @@ export {
   fmtDelta,
   fmtFull,
   fmtValue,
+  localDayStart,
+  minutes,
   money,
   monthYear,
   months,
   percent,
   ratio,
   rich,
+  sameLocalDay,
   say,
   shareOf,
   sum,
   type ExecFormatOptions,
 } from './format';
 export { checkSpec, checkView, isEmptyView } from './check';
-export { defineExecCard } from './spec';
+export { defineExecCard, defineExecHeadline } from './spec';
 export { EXEC_LABELS, resolveExecLabels, type ExecLabels } from './labels';
 
 export { ExecCard, type ExecCardProps } from './ExecCard';
@@ -87,9 +93,11 @@ export {
   EXEC_CARDS,
   EXEC_CARDS_BY_PERSONA,
   EXEC_CROSS_CARDS,
+  EXEC_HEADLINES,
   execCard,
   execCardsOf,
   execCrossCards,
+  execHeadlineOf,
   execCeo,
   execCfo,
   execCmo,
@@ -106,6 +114,7 @@ export {
   EXEC_SOURCE_W,
   MAX_H as EXEC_MAX_H,
   execSourceSize,
+  execTableColumns,
   execViewSize,
   type ExecViewSizeOptions,
 } from './size';

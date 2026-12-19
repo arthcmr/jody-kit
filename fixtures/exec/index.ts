@@ -12,6 +12,8 @@ export {
   WEEK_INCIDENTS,
   WEEK_INVOICES,
   WEEK_EVENTS,
+  ONE_ON_ONE_SLOTS,
+  ONE_ON_ONE_MINUTES,
   dayIndex,
   dayOfMonth,
   dayStart,
@@ -28,13 +30,23 @@ export type {
   WeekInvoice,
   PromiseMove,
   PromiseMoveKind,
+  OneOnOneSlot,
 } from './week';
 export {
   promisesOn,
   promisesByOwner,
   promisesDueOn,
   promisesMoving,
+  promisesTo,
+  customerPromises,
   promiseCounts,
+  oneOnOneSlotOf,
+  oneOnOneTimes,
+  oneOnOneCadence,
+  lastOneOnOne,
+  nextOneOnOne,
+  weekOneOnOnes,
+  approvalsWaitingOn,
   meetingsOn,
   meetingsFor,
   messagesOn,
@@ -48,6 +60,7 @@ export {
   spendDays,
   spendOnDay,
   spendByCategory,
+  INFRA_SPEND_CATEGORIES,
   runwayChanges,
   cashOn,
   burnOn,
@@ -60,12 +73,23 @@ export {
   overdueLastWeek,
   weekStarts,
 } from './selectors';
-export type { PromiseOnDay, DealOnDay, ProjectOnDay } from './selectors';
+export type { PromiseOnDay, DealOnDay, ProjectOnDay, WeekOneOnOne, ApprovalOnDay } from './selectors';
+export type { ApprovalSeed } from './approvals';
 export { EXEC_CONNECTORS, connectorsFor, cardsUnlockedBy, execSources, asSource } from './connectors';
 export type { ExecConnector } from './connectors';
-export { EXEC_DATA, EXEC_CROSS_DATA, EXEC_SCENARIOS, execData, execEdges, execState, execOwner, execAsOf, execHost } from './data';
+export {
+  EXEC_DATA,
+  EXEC_CROSS_DATA,
+  EXEC_SCENARIOS,
+  execData,
+  execEdges,
+  execState,
+  execOwner,
+  execAsOf,
+  execHost,
+} from './data';
 export type { ExecScenario, PersonaData } from './data';
-export { auditPersona, attentionArc, variantsOf } from './audit';
+export { auditPersona, attentionArc, variantsOf, sensitiveText, SENSITIVE_WORDS } from './audit';
 export type { ExecVariantRef } from './audit';
 export { sampleView } from './views';
 export {

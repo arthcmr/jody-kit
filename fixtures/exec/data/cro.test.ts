@@ -132,8 +132,8 @@ describe(`${PERSONA}: attention follows the week`, () => {
   it('the deals that decide turn urgent when the biggest one stalls days before its close date, then watchful', () => {
     expect(attentionArc('cro.deals')).toEqual({ mon: 'calm', tue: 'act', wed: 'act', thu: 'watch', fri: 'watch' });
   });
-  it('stalled deals are calm on Monday, urgent while the key deal is quiet, and calm again once it signs', () => {
-    expect(attentionArc('cro.stalled')).toEqual({ mon: 'calm', tue: 'act', wed: 'act', thu: 'calm', fri: 'calm' });
+  it('stalled deals watch the deal quiet for 25 days, are urgent while the key deal is quiet, and watch once it signs', () => {
+    expect(attentionArc('cro.stalled')).toEqual({ mon: 'watch', tue: 'act', wed: 'act', thu: 'watch', fri: 'watch' });
   });
   it('at-risk customers: calm, then a complaint, then the slipped delivery makes a renewal urgent', () => {
     expect(attentionArc('cro.risk')).toEqual({ mon: 'calm', tue: 'watch', wed: 'act', thu: 'act', fri: 'watch' });

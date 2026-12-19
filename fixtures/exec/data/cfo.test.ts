@@ -120,8 +120,8 @@ describe(`${PERSONA}: attention follows the week`, () => {
   it('runway is calm until the hiring decision lands on Wednesday', () => {
     expect(attentionArc('cfo.runway')).toEqual({ mon: 'calm', tue: 'calm', wed: 'watch', thu: 'watch', fri: 'watch' });
   });
-  it('unusual spend flips on Tuesday, when the inference bill lands', () => {
-    expect(attentionArc('cfo.spend')).toEqual({ mon: 'calm', tue: 'act', wed: 'act', thu: 'act', fri: 'act' });
+  it('unusual spend acts on Tuesday, when the inference bill lands, and watches while the spike weighs on the month', () => {
+    expect(attentionArc('cfo.spend')).toEqual({ mon: 'calm', tue: 'act', wed: 'watch', thu: 'watch', fri: 'watch' });
   });
   it('revenue slides behind plan while the deal is stalled, and is calm once it closes', () => {
     expect(attentionArc('cfo.revenue')).toEqual({ mon: 'calm', tue: 'watch', wed: 'act', thu: 'calm', fri: 'calm' });

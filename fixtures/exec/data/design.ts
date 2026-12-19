@@ -6,6 +6,7 @@
 import type { PersonaId, Who, execDesign } from 'jody-kit/exec';
 import { DAY, HOUR, MINUTE } from '../../clock';
 import { streamFor } from '../../helpers';
+import { APPROVALS, waitingOn } from '../approvals';
 import { noonOf, promisesOn } from '../selectors';
 import { WEEK_EVENTS, WEEK_INCIDENTS, dayIndex, dayNow, dayStart, seen, type ExecDay } from '../week';
 import { EXEC_SEED, EXEC_WORLD, execPerson, jan, whoOf } from '../world';
@@ -241,139 +242,6 @@ function queue(day: ExecDay): DesignQueueData {
 }
 
 // ---------------------------------------------------------------------------------------------- design.approval
-
-interface ApprovalSeed {
-  id: string;
-  title: string;
-  kind: 'screen' | 'asset';
-  project: string;
-  /** Index of the designer. */
-  designer: number;
-  approver: string;
-  submittedAt: number;
-  /** First morning it is waiting, and the first morning it is gone (approved). */
-  from: ExecDay;
-  until?: ExecDay;
-  /** Team the work is for, for its placeholder tile. */
-  team: string;
-  promise?: string;
-}
-
-const APPROVALS: ApprovalSeed[] = [
-  {
-    id: 'ap-wordmark',
-    title: 'Brand refresh: wordmark and colours',
-    kind: 'asset',
-    project: 'Brand refresh',
-    designer: 2,
-    approver: 'exec-ceo',
-    submittedAt: at(-3, 14, 30),
-    from: 'mon',
-    team: 'Leadership',
-  },
-  {
-    id: 'ap-pricing',
-    title: 'Pricing page, desktop and mobile',
-    kind: 'screen',
-    project: 'Pricing page refresh',
-    designer: 1,
-    approver: 'exec-cmo',
-    submittedAt: at(-3, 16, 20),
-    from: 'mon',
-    until: 'thu',
-    team: 'Marketing',
-    promise: 'p-pricing-page',
-  },
-  {
-    id: 'ap-webinar',
-    title: 'Webinar slide template',
-    kind: 'asset',
-    project: 'Spring campaign',
-    designer: 3,
-    approver: 'exec-cmo',
-    submittedAt: at(-3, 17, 30),
-    from: 'mon',
-    until: 'wed',
-    team: 'Marketing',
-  },
-  {
-    id: 'ap-hero',
-    title: 'Spring campaign hero images',
-    kind: 'asset',
-    project: 'Spring campaign',
-    designer: 1,
-    approver: 'exec-cmo',
-    submittedAt: at(0, 7, 45),
-    from: 'mon',
-    until: 'wed',
-    team: 'Marketing',
-  },
-  {
-    id: 'ap-sso',
-    title: 'Single sign-on settings, 6 screens',
-    kind: 'screen',
-    project: 'Single sign-on',
-    designer: 0,
-    approver: 'exec-cpo',
-    submittedAt: at(0, 8, 50),
-    from: 'mon',
-    team: 'Product',
-    promise: 'p-sso-b',
-  },
-  {
-    id: 'ap-deck',
-    title: 'Sales deck, 12 of 14 slides',
-    kind: 'asset',
-    project: 'Sales deck',
-    designer: 2,
-    approver: 'exec-design',
-    submittedAt: at(1, 16, 0),
-    from: 'wed',
-    until: 'fri',
-    team: 'Sales',
-    promise: 'p-deck',
-  },
-  {
-    id: 'ap-careers',
-    title: 'Careers page, four engineering roles',
-    kind: 'screen',
-    project: 'Engineering hiring',
-    designer: 0,
-    approver: 'exec-people',
-    submittedAt: at(2, 14, 10),
-    from: 'thu',
-    until: 'fri',
-    team: 'People',
-    promise: 'p-roles',
-  },
-  {
-    id: 'ap-charts',
-    title: 'Runway charts for the board',
-    kind: 'asset',
-    project: 'January board forecast',
-    designer: 3,
-    approver: 'exec-cfo',
-    submittedAt: at(2, 16, 0),
-    from: 'thu',
-    until: 'fri',
-    team: 'Finance',
-    promise: 'p-forecast',
-  },
-  {
-    id: 'ap-timeline',
-    title: 'Timeline page for the two customers',
-    kind: 'asset',
-    project: 'Customer escalation',
-    designer: 2,
-    approver: 'exec-cro',
-    submittedAt: at(3, 17, 45),
-    from: 'fri',
-    team: 'Sales',
-    promise: 'p-sso-a',
-  },
-];
-
-const waitingOn = (s: ApprovalSeed, day: ExecDay): boolean => seen(s.from, day) && !(s.until && seen(s.until, day));
 
 /** How many were waiting each working day of the week before, and how many were cleared that day. */
 const WEEK_BEFORE = { waiting: [4, 5, 4, 5, 4], cleared: [2, 1, 3, 1, 2] };

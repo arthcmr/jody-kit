@@ -4,8 +4,11 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ExecDisplay } from '../ExecDisplay';
 import { ExecSkeleton } from '../ExecSkeleton';
-import { count, days, money, percent, say } from '../format';
-import { EXEC_VIEW_KINDS, type ExecView, type RankedRowData } from '../types';
+import { fitTicks } from '../../../charts';
+import { checkView, isEmptyView } from '../check';
+import { count, days, fmt, localDayStart, minutes, money, percent, sameLocalDay, say } from '../format';
+import { execTableColumns } from '../size';
+import { EXEC_VIEW_KINDS, type ExecView, type ExecViewOf, type RankedRowData } from '../types';
 import { MAX_ROWS } from './shared';
 
 const NOW = Date.UTC(2026, 0, 15, 17, 41);
@@ -147,7 +150,10 @@ const SAMPLES: { [K in ExecView['kind']]: Extract<ExecView, { kind: K }> } = {
     columns: [{ label: 'Customer' }, { label: 'Overdue', align: 'end' }, { label: 'Late', align: 'end' }],
     rows: [['Halcyon Press', money(64_000), { value: days(60), tone: 'crit' }]],
   },
-  thumbs: { kind: 'thumbs', items: [{ id: 't', title: 'Pricing page', meta: 'Cyrus', badge: '4 d', tone: 'warn' }] },
+  thumbs: {
+    kind: 'thumbs',
+    items: [{ id: 't', title: 'Pricing page', meta: 'Cyrus', badge: { label: '4 d', tone: 'warn' } }],
+  },
   agenda: {
     kind: 'agenda',
     blocks: [
@@ -528,5 +534,122 @@ describe('split', () => {
     const split = container.querySelector('[data-jk="exec-split"]')!;
     expect(container.querySelectorAll('[data-jk="exec-split"]')).toHaveLength(1);
     expect(split.querySelectorAll(':scope > [data-jk="exec-view"]')).toHaveLength(2);
+  });
+});
+
+describe('options added after the persona cards (JK-74 to JK-76)', () => {
+  it('ranked and people: a summary sentence, which is the answer when there are no rows', () => {
+    const { container, rerender } = show({ kind: 'ranked', rows: [], summary: 'Nothing is late.' });
+    expect(container.querySelector('[data-jk-part="summary"]')).toHaveTextContent('Nothing is late.');
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(isEmptyView({ kind: 'ranked', rows: [], summary: 'Nothing is late.' })).toBe(false);
+    expect(isEmptyView({ kind: 'ranked', rows: [] })).toBe(true);
+    rerender(
+      <ExecDisplay
+        title="Card"
+        now={NOW}
+        view={{ kind: 'people', rows: [], summary: say`Everyone met their manager in the last ${days(14)}.` }}
+      />,
+    );
+    expect(container.querySelector('[data-jk-part="summary"]')).toHaveTextContent(
+      'Everyone met their manager in the last 14 d.',
+    );
+    expect(isEmptyView({ kind: 'people', rows: [], summary: 'x' })).toBe(false);
+    expect(checkView({ kind: 'people', rows: [], summary: 'Fine.' })).toEqual([]);
+  });
+  it('table: a cell holds a rich value, and a low-priority column is left out, never clipped, when the card is narrow', () => {
+    const view: ExecViewOf<'table'> = {
+      kind: 'table',
+      columns: [
+        { label: 'Deal' },
+        { label: 'Owner', priority: 3 },
+        { label: 'Value', align: 'end' },
+        { label: 'Stage', priority: 2 },
+      ],
+      rows: [
+        [
+          'Harborline Freight',
+          'Mariana Okafor-Lindqvist',
+          money(186_000),
+          { text: say`Quiet ${days(25)}`, tone: 'warn' },
+        ],
+      ],
+    };
+    expect(checkView(view)).toEqual([]);
+    expect(execTableColumns(view, 1000)).toEqual([0, 1, 2, 3]);
+    // the owner (3) goes first, then the stage (2); the deal and its value always stay
+    expect(execTableColumns(view, 260)).toEqual([0, 2, 3]);
+    expect(execTableColumns(view, 150)).toEqual([0, 2]);
+    expect(execTableColumns(view, 10)).toEqual([0, 2]);
+    show(view);
+    // without a measured width (tests, the server) every column shows
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Deal', 'Owner', 'Value', 'Stage']);
+    expect(screen.getAllByRole('cell')[3]).toHaveTextContent('Quiet 25 d');
+    expect(checkView({ ...view, columns: [{ label: 'X', priority: 4 as 1 }], rows: [] })).toEqual([
+      'view.columns[0].priority: 1, 2 or 3',
+    ]);
+  });
+  it('thumbs: a hero layout puts the first one large, and a badge is typed with its tone', () => {
+    const { container } = show({
+      kind: 'thumbs',
+      layout: 'hero',
+      items: [
+        { id: 'a', title: 'Wordmark', badge: { label: say`${days(5)}`, tone: 'crit' } },
+        { id: 'b', title: 'Pricing page', badge: { label: 'Today' } },
+      ],
+    });
+    expect(container.querySelector('[data-jk="thumb-grid"]')).toHaveAttribute('data-layout', 'hero');
+    const badges = [...container.querySelectorAll('[data-jk-part="badge"]')];
+    expect(badges.map((b) => b.textContent)).toEqual(['5 d', 'Today']);
+    expect(badges[0]!.className).toContain('crit');
+    expect(checkView({ kind: 'thumbs', items: [{ id: 'a', title: 'A', badge: '4 d' as never }] })).toEqual([
+      'view.items[0].badge: { label, tone }',
+    ]);
+  });
+  it('series: the value axis starts at zero by default, and fits the data when asked', () => {
+    const base: ExecViewOf<'series'> = {
+      kind: 'series',
+      unit: 'count',
+      x: [0, 1, 2, 3].map((i) => NOW - (3 - i) * 7 * DAY),
+      series: [{ label: 'Weekly actives', values: [4120, 4180, 4210, 3600], partial: true }],
+    };
+    const ticks = (v: ExecView) => {
+      const { container, unmount } = show(v);
+      const out = [...container.querySelectorAll('svg text')].map((t) => t.textContent);
+      unmount();
+      return out;
+    };
+    expect(ticks(base)).toContain('0');
+    const fit = ticks({ ...base, yDomain: 'fit' });
+    expect(fit).not.toContain('0');
+    expect(checkView({ ...base, yDomain: 'fit' })).toEqual([]);
+    expect(checkView({ ...base, yDomain: 'log' as never })).toEqual(['view.yDomain: "zero" or "fit"']);
+    expect(fitTicks(3600, 4210)[0]).toBeGreaterThan(0);
+    expect(fitTicks(3600, 4210)[0]).toBeLessThanOrEqual(3600);
+  });
+  it('heat: a cell can carry its own unit or a word, and a strip shades by its own range', () => {
+    const { container } = show({
+      kind: 'heat',
+      scale: 'sequential',
+      cells: [
+        { label: 'Deals', value: 3 },
+        { label: 'At stake', value: 4, text: say`${money(84_000)}` },
+        { label: 'Days quiet', value: 5 },
+      ],
+    });
+    const cells = [...container.querySelectorAll('[data-jk-part="cell"]')] as HTMLElement[];
+    expect(cells[1]).toHaveAttribute('aria-label', 'At stake: $84K');
+    expect(cells.map((c) => c.style.background)).toEqual(['var(--heat-1)', 'var(--heat-3)', 'var(--heat-5)']);
+    expect(container.querySelector('[data-jk="heat-strip"]')).toHaveAttribute('data-values', 'auto');
+  });
+  it('format: minutes, and the same local day in a zone', () => {
+    expect(fmt(minutes(47))).toBe('47 min');
+    const la = 'America/Los_Angeles';
+    // 11 pm and 1 am Pacific are different days, though both are January 15 in UTC
+    const a = Date.UTC(2026, 0, 15, 7);
+    const b = Date.UTC(2026, 0, 15, 9);
+    expect(sameLocalDay(a, b, la)).toBe(false);
+    expect(sameLocalDay(a, b, 'UTC')).toBe(true);
+    expect(localDayStart(b, la)).toBe(Date.UTC(2026, 0, 15, 8));
   });
 });

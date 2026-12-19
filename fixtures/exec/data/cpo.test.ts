@@ -131,8 +131,8 @@ describe(`${PERSONA}: attention follows the week`, () => {
   it('the voice of the customer flips as single sign-on mentions climb: watch on Wednesday, act on Thursday', () => {
     expect(attentionArc('cpo.voice')).toEqual({ mon: 'calm', tue: 'calm', wed: 'watch', thu: 'act', fri: 'act' });
   });
-  it('roadmap promises are calm until the delivery slips on Wednesday, then act while two customers are promised the old date', () => {
-    expect(attentionArc('cpo.promises')).toEqual({ mon: 'calm', tue: 'calm', wed: 'act', thu: 'act', fri: 'act' });
+  it('roadmap promises act while two customers are promised the old date, and watch once they are told (Friday)', () => {
+    expect(attentionArc('cpo.promises')).toEqual({ mon: 'calm', tue: 'calm', wed: 'act', thu: 'act', fri: 'watch' });
   });
 });
 

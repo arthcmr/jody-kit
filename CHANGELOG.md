@@ -2,6 +2,27 @@
 
 All notable changes to jody-kit. Dates in US Pacific Time. Semantic versioning; `0.x` until jody-app runs on the kit.
 
+## Unreleased: executive cards, shared follow-up (Dec 19, 2026)
+
+Decisions JK-74 to JK-76 in [docs/08-decisions.md](docs/08-decisions.md). Nothing is removed; every new option is optional and the defaults draw as before except where noted.
+
+### Added
+
+- Views: series `yDomain` (`zero` default, `fit`); heat `domain`, `values` and a cell's own `text` (a value in its own unit or a word); table column `priority` and `Rich` toned cells, with `execTableColumns`; `ranked` and `people` `summary` (the answer when there are no rows); thumbs `layout: 'hero'` and a typed `ThumbBadge`; funnel stage `goodWhen` (JK-74, JK-75).
+- Headlines: `ExecHeadline`, `defineExecHeadline`, `EXEC_HEADLINES`, `execHeadlineOf`; one per persona but the chief executive, read by the company panel (JK-76).
+- Format: `minutes`, `localDayStart`, `sameLocalDay`. Charts: `LineChart` `yDomain`, `fitTicks`. Tokens: `--heat-ink-1` to `--heat-ink-5`, `heatInkVar`.
+- Fixtures: a shared 1:1 schedule (`ONE_ON_ONE_SLOTS`, `lastOneOnOne`, `nextOneOnOne`, `oneOnOneCadence`, `weekOneOnOnes`; the chief executive's 1:1s of the week are meetings); `approvalsWaitingOn`; `promisesTo`, `customerPromises`; `spendByCategory(day, ids)` and `INFRA_SPEND_CATEGORIES`; deals carry `source` and `createdAt`; a promise state can set a new `due`; `WEEK_EVENTS.customersTold`; `auditPersona` checks for private details (`SENSITIVE_WORDS`).
+- Stories: `widgets-exec-displays` `Options`, `OptionsDark`, `AgendaSizes`; `widgets-exec-parts-provenancerow` `ThreeWidths`.
+
+### Changed
+
+- `StatusTimeline`: marks on round hours (under two days), days and weeks, or months, in the zone; lane names on one line with a tooltip; a bar's done part is what is done inside the axis; bars at least 6 px wide.
+- `ProvenanceRow`: on a narrow card the role goes first, then the time shortens ("9:28"), and only then is the owner's name cut.
+- `HeatStrip`: shades by the data's own range by default (a strip of close values no longer reads all dark); the legend says the range.
+- `execViewSize`: agenda items with a second line, one-line timeline lanes, summaries and the hero layout are estimated to the real layout.
+- Week: `p-comp` is "Agree the level bands" and is agreed in a Thursday 1:1 with the head of people; the two customers waiting on single sign-on are told on Thursday and the promises move to the new date from Friday.
+- Attention: the company panel acts at two numbers off track; unusual spend acts while a spike is still running; stalled deals watch a deal quiet over 21 days; the gallery acts at three pieces without review; deliveries step down once a customer accepts the new date.
+
 ## Unreleased: executive cards, own subpaths and persona boards (Dec 19, 2026)
 
 Decisions JK-69 to JK-73 in [docs/08-decisions.md](docs/08-decisions.md). Sizes (gzip, `import *`): `widgets` 96.64 kB, `board/full` 245.27 kB, `fixtures` 12.61 kB, all back under their budgets; new `exec` 80.67 kB (budget 88.6), `fixtures/exec` 45.45 kB (budget 50.1).

@@ -3,12 +3,20 @@
 import { createElement } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EXEC_CARDS, ExecCard, execCardsOf, execPeople, isEmptyView, type ExecView } from 'jody-kit/exec';
+import { EXEC_CARDS, ExecCard, execCardsOf, execCeo, execPeople, isEmptyView, type ExecView } from 'jody-kit/exec';
 import { FIXED_TIME_ZONE } from '../../clock';
 import { attentionArc, auditPersona, variantsOf } from '../audit';
 import { execSources } from '../connectors';
-import { decisionsOn, meetingsFor, promisesMoving } from '../selectors';
-import { EXEC_DAYS, WEEK_MEETINGS, dayNow, dayStart, type ExecDay } from '../week';
+import {
+  decisionsOn,
+  lastOneOnOne,
+  meetingsFor,
+  nextOneOnOne,
+  promisesMoving,
+  promisesOn,
+  weekOneOnOnes,
+} from '../selectors';
+import { EXEC_DAYS, WEEK_MEETINGS, dayNow, type ExecDay } from '../week';
 import { EXEC_WORLD, STORY } from '../world';
 import { EXEC_SCENARIOS, execAsOf, execData, execEdges, execOwner, execState } from './index';
 
@@ -180,13 +188,13 @@ describe(`${PERSONA}: attention follows the week`, () => {
   it('stuck candidates: the staff designer finalist passes 5 days on Wednesday and 8 on Friday', () => {
     expect(attentionArc('people.stuck')).toEqual({ mon: 'calm', tue: 'calm', wed: 'watch', thu: 'watch', fri: 'act' });
   });
-  it('the 1:1 rhythm asks for attention while the finance chief is past 3 weeks, and is calm after Thursday’s 1:1', () => {
+  it('the 1:1 rhythm asks for attention once the head of design is past 3 weeks without one, from Wednesday', () => {
     expect(attentionArc('people.oneonone')).toEqual({
       mon: 'calm',
       tue: 'calm',
       wed: 'watch',
       thu: 'watch',
-      fri: 'calm',
+      fri: 'watch',
     });
   });
   it('team movement turns on Thursday, when a second person in the month gives notice', () => {
@@ -322,43 +330,62 @@ describe(`${PERSONA}: figures shared with other cards come from the same selecto
     );
   });
 
-  it('agrees with the 1:1s the shared week schedules: the finance chief and the chief executive on Thursday, and no other', () => {
-    const oneOnOnes = WEEK_MEETINGS.filter((m) => /1:1/.test(m.title));
-    expect(oneOnOnes.map((m) => [m.day, [...m.attendees].sort()])).toEqual([['thu', ['exec-ceo', 'exec-cfo']]]);
-    const meeting = oneOnOnes[0]!;
+  it('reads the shared 1:1 schedule: every pair’s last 1:1 is the selector’s, on every day', () => {
+    for (const day of EXEC_DAYS)
+      for (const p of oneonone(day).pairs) expect(p.lastAt, `${day} ${p.who.id}`).toBe(lastOneOnOne(p.who.id, day));
+    // the chief executive's 1:1s of the week are meetings of the week, the finance chief's and the head of people's on Thursday
+    const ceoWeek = weekOneOnOnes().filter((o) => o.managerId === 'exec-ceo');
+    const meetings = WEEK_MEETINGS.filter((m) => m.oneOnOne).sort((a, b) => a.start - b.start);
+    expect(meetings.map((m) => [m.day, m.start, m.oneOnOne!.reportId])).toEqual(
+      ceoWeek.map((o) => [o.day, o.start, o.reportId]),
+    );
+    const thu = meetings.filter((m) => m.day === 'thu').map((m) => m.oneOnOne!.reportId);
+    expect(thu).toEqual(['exec-people', 'exec-cfo']);
+    // the finance chief's is held, to the minute, from Friday, and the booking promise for it is kept then
+    const meeting = WEEK_MEETINGS.find((m) => m.id === 'm-one-on-one')!;
     const pair = (day: ExecDay) => oneonone(day).pairs.find((p) => p.who.id === 'exec-cfo')!;
-    // not yet held on Thursday morning; held, to the minute, from Friday
     expect(pair('thu').lastAt!).toBeLessThan(meeting.start);
     expect(pair('fri').lastAt).toBe(meeting.start);
-    expect(execPeople.sinceLast(pair('fri'), dayNow('fri'))).toBe(0);
-    // it is in the week count, and nobody else met their manager in the week
     expect(pair('fri').held[7]).toBe(1);
-    const metThisWeek = (day: ExecDay) =>
-      oneonone(day)
-        .pairs.filter((p) => p.lastAt !== null && p.lastAt >= dayStart('mon'))
-        .map((p) => p.who.id);
-    expect(metThisWeek('thu')).toEqual([]);
-    expect(metThisWeek('fri')).toEqual(['exec-cfo']);
-    // the executive's own meetings include it, so the calendar and this card say the same thing
     expect(meetingsFor('exec-cfo', 'thu').some((m) => m.id === meeting.id)).toBe(true);
-    // and the booking promise for it is kept once it has been held
     const booking = (day: ExecDay) => oneonone(day).bookings.find((b) => b.id === 'bk-cfo')!;
     expect(booking('thu').at).toBe(meeting.start);
     expect(booking('thu').status).toBe('at-risk');
     expect(booking('fri').status).toBe('kept');
   });
 
-  it('the finance chief crosses 3 weeks on Wednesday', () => {
+  it('shows the same 1:1 dates as the chief executive’s direct reports card, for every report on every day', () => {
+    for (const day of EXEC_DAYS) {
+      const ceo = execData('ceo.reports', day) as execCeo.ReportsPulseData;
+      for (const r of ceo.reports) {
+        const pair = oneonone(day).pairs.find((p) => p.who.id === r.who.id)!;
+        expect(pair.manager.id, r.who.id).toBe('exec-ceo');
+        expect(pair.lastAt, `${day} ${r.who.id}`).toBe(r.lastOneOnOne);
+        expect(r.nextOneOnOne, `${day} ${r.who.id}`).toBe(nextOneOnOne(r.who.id, day));
+      }
+    }
+  });
+
+  it('the level bands are agreed in the Thursday 1:1 with the head of people, as the promise says', () => {
+    const p = promisesOn('fri').find((x) => x.id === 'p-comp')!;
+    expect(p.status).toBe('kept');
+    expect(p.text).toContain('level bands');
+    const m = WEEK_MEETINGS.find((x) => x.oneOnOne?.reportId === 'exec-people' && x.day === 'thu')!;
+    expect(m.attendees).toEqual(['exec-ceo', 'exec-people']);
+    expect(m.decisions.join(' ')).toContain('Level bands');
+  });
+
+  it('the head of design crosses 3 weeks on Wednesday', () => {
     const since = (day: ExecDay) =>
       execPeople.sinceLast(
-        oneonone(day).pairs.find((p) => p.who.id === 'exec-cfo')!,
+        oneonone(day).pairs.find((p) => p.who.id === 'exec-design')!,
         dayNow(day),
       );
-    expect(EXEC_DAYS.map(since)).toEqual([20, 21, 22, 23, 0]);
+    expect(EXEC_DAYS.map(since)).toEqual([20, 21, 22, 23, 24]);
     const over = (day: ExecDay) => execPeople.overduePairs(oneonone(day)).map((p) => p.who.id);
-    expect(over('mon')).toEqual(['cmo-report-3', 'cto-report-2']);
-    expect(over('wed')).toContain('exec-cfo');
-    expect(over('fri')).not.toContain('exec-cfo');
+    expect(over('mon')).toEqual(expect.arrayContaining(['cmo-report-3', 'cto-report-2']));
+    expect(over('mon')).not.toContain('exec-design');
+    expect(over('wed')).toContain('exec-design');
   });
 
   it('the counts of 1:1s held each week add up to each pair’s own', () => {

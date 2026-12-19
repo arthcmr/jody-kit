@@ -1,6 +1,7 @@
 // Formatting for the executive cards. Everything goes through the kit's formatters (`formatValue`, `formatDelta`,
 // `formatDate` in charts/core/format.ts); a treatment builds `Fmt` values with the helpers below and never a string.
 import { MISSING, formatDate, formatDelta, formatValue, type ValueUnit } from '../../charts';
+import { dayStartIn, sameDayIn } from '../../internal/zone';
 import type { Delta, ExecUnit, Fmt, Rich, Tone } from './types';
 
 /** Locale and zone a card is drawn in. Both default to the kit's defaults (en-US, the runtime's zone). */
@@ -55,6 +56,8 @@ export const count = (value: number | null): Fmt => ({ value, unit: 'count' });
 export const percent = (value: number | null): Fmt => ({ value, unit: 'percent' });
 /** A number of months. */
 export const months = (value: number | null): Fmt => ({ value, unit: 'months' });
+/** A number of minutes (downtime, a meeting). */
+export const minutes = (value: number | null): Fmt => ({ value, unit: 'minutes' });
 /** A number of days. */
 export const days = (value: number | null): Fmt => ({ value, unit: 'days' });
 /** A multiple (2.1 is 2.1x). */
@@ -63,6 +66,14 @@ export const ratio = (value: number | null): Fmt => ({ value, unit: 'ratio' });
 export const date = (value: number | null): Fmt => ({ value, unit: 'date' });
 /** A month and year, epoch ms ("Jun 2027"). */
 export const monthYear = (value: number | null): Fmt => ({ value, unit: 'monthYear' });
+
+// ---- calendar days in a zone: a card's "today" is the host's local day, never UTC's ----
+
+/** Midnight at the start of the local day `t` falls on in `timeZone` (default the runtime's), epoch ms. */
+export const localDayStart = (t: number, timeZone?: string): number => dayStartIn(t, timeZone);
+
+/** True when two times fall on the same local calendar day in `timeZone` (default the runtime's). */
+export const sameLocalDay = (a: number, b: number, timeZone?: string): boolean => sameDayIn(a, b, timeZone);
 
 /** `part / whole` as a 0 to 1 share, 0 when there is no whole. Clamped. */
 export function shareOf(part: number, whole: number): number {

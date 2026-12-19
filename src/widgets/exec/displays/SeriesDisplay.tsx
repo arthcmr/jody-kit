@@ -8,7 +8,8 @@ const FALLBACK_H = 148;
 
 /**
  * `series`: one or a few lines over time, with the plan drawn in the plan colour. The chart fills the height the card
- * gives it: the legend takes its own row above, and the plot takes the rest.
+ * gives it: the legend takes its own row above, and the plot takes the rest. The value axis starts at zero unless the
+ * view asks to `fit` the data; a series whose last period is not over (`partial`) ends in a dashed segment.
  */
 export function SeriesDisplay({ view, title, locale }: ExecDisplayProps<'series'>) {
   const [ref, box] = useBox<HTMLDivElement>();
@@ -45,7 +46,9 @@ export function SeriesDisplay({ view, title, locale }: ExecDisplayProps<'series'
           series={series}
           x={view.x}
           height={Math.max(MIN_H, box?.h ?? FALLBACK_H)}
-          area={view.series.length === 1 ? 0.08 : false}
+          // a fill measures from zero: drawn only when the axis starts at zero
+          area={view.series.length === 1 && view.yDomain !== 'fit' ? 0.08 : false}
+          yDomain={view.yDomain ?? 'zero'}
           legend={false}
           unit={view.unit}
           currency={view.currency}

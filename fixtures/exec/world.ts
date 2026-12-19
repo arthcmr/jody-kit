@@ -113,6 +113,12 @@ export interface ExecDeal {
   lastActivityAt: number;
   /** `new` logo or `expansion` of a customer. */
   kind: 'new' | 'expansion';
+  /** Where it came from: a marketing channel (`paid-search`, `content`, `webinars`, `events`) or another source
+   * (`outbound`, `partners`, `customer-success`, `referrals`). The marketing chief's funnel and pipeline count the
+   * marketing-sourced ones. */
+  source: string;
+  /** When it became an opportunity, epoch ms. */
+  createdAt: number;
   /** What happens next, in a few words. */
   next?: string;
 }
@@ -250,8 +256,14 @@ function buildWorld(): ExecWorld {
     'proposal',
     'discovery',
   ];
+  // where each deal came from and when it was opened: the key deal from paid search in the autumn, one from the
+  // pricing webinar of January 6, the newest from a partner
+  const sources = ['paid-search', 'content', 'webinars', 'outbound', 'outbound', 'events', 'partners'];
+  const opened = [-70, -48, 7, -35, 2, -20, 9];
   const deals: ExecDeal[] = prospects.slice(0, 7).map((c, i) => ({
     id: `deal-${slugify(c.name)}`,
+    source: sources[i]!,
+    createdAt: jan(opened[i]!) + 11 * 3_600_000,
     name: c.name,
     value: i === 0 ? STORY.dealValue : dr.int(6, 30) * 6000,
     stage: stages[i] as DealStage,
@@ -274,6 +286,8 @@ function buildWorld(): ExecWorld {
     if (!c) continue;
     deals.push({
       id: `deal-${slugify(c.name)}-expansion`,
+      source: k === 0 ? 'customer-success' : 'referrals',
+      createdAt: jan(k === 0 ? -15 : -30) + 11 * 3_600_000,
       name: `${c.name} expansion`,
       value: dr.int(4, 12) * 6000,
       stage: k === 0 ? 'proposal' : 'negotiation',

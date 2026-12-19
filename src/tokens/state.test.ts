@@ -109,6 +109,14 @@ describe('state tokens', () => {
         // the strongest step reads as a mark on the panel
         expect(steps[HEAT_STEPS - 1]!).toBeGreaterThanOrEqual(3);
       });
+
+      it('a value written on any heat step passes AA', () => {
+        for (let i = 1; i <= HEAT_STEPS; i++)
+          expect(
+            contrast(rgbOf(`--heat-ink-${i}`, vars), rgbOf(`--heat-${i}`, vars)),
+            `step ${i}`,
+          ).toBeGreaterThanOrEqual(4.5);
+      });
     });
   }
 

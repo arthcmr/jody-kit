@@ -4,11 +4,11 @@
 // roles, joiners, leavers, how long ago pairs met) is generated here with the kit's seeded streams: invented names,
 // roles, stages, dates and counts. Nothing about pay, health or why anyone left.
 import type { execPeople, Who } from 'jody-kit/exec';
-import { HOUR } from '../../clock';
+import { HOUR, MINUTE } from '../../clock';
 import { pickMany, streamFor } from '../../helpers';
 import { FIRST_NAMES, LAST_NAMES } from '../../people';
-import { decisionsOn, promisesMoving, promisesOn } from '../selectors';
-import { WEEK_MEETINGS, dayNow, dayStart, type ExecDay } from '../week';
+import { decisionsOn, lastOneOnOne, oneOnOneTimes, promisesMoving, promisesOn } from '../selectors';
+import { ONE_ON_ONE_MINUTES, WEEK_MEETINGS, dayNow, dayStart, type ExecDay } from '../week';
 import { EXEC_SEED, EXEC_WORLD, STORY, jan, whoOf } from '../world';
 import type { PersonaData } from './types';
 
@@ -325,48 +325,22 @@ function stuck(day: ExecDay): StuckCandidatesData {
 
 // ---------------------------------------------------------------------------------------------- 1:1 rhythm
 
-/** Days since the last 1:1 on the Monday (counted from 10:00 that many days back) for the pairs the week singles out. */
-const GAPS: Record<string, number> = {
-  // the finance chief and the chief executive: 20 days on Monday, past three weeks on Wednesday, met on Thursday
-  'exec-cfo': 21,
-  // already past three weeks when the week opens
-  'cto-report-2': 23,
-  'cmo-report-3': 24,
-  // crosses three weeks on Thursday
-  'cro-report-4': 20,
-};
 const OWN_WEEKS = ['Nov 24', 'Dec 1', 'Dec 8', 'Dec 15', 'Dec 22', 'Dec 29', 'Jan 5', 'Jan 12'];
 
-/** One-to-one meetings the shared week schedules: a meeting of exactly two people, one the other's manager. */
-const WEEK_ONE_ON_ONES = WEEK_MEETINGS.filter((m) => /1:1/.test(m.title) && m.attendees.length === 2);
-
+/**
+ * Every reporting line with its last 1:1 and how many were held each week, read from the shared 1:1 schedule
+ * (week.ts), so the chief executive's direct reports card shows the same dates.
+ */
 function pairs(day: ExecDay): OneOnOnePair[] {
   const now = dayNow(day);
-  const r = streamFor(EXEC_SEED, 'people:oneonone');
   const weekStarts = OWN_WEEKS.map((_, i) => jan(12 - 7 * (OWN_WEEKS.length - 1 - i)));
   return EXEC_WORLD.people
     .filter((p) => p.managerId)
     .map((p) => {
-      // drawn in a fixed order, whatever the day, so the history is the same every morning
-      const gap = GAPS[p.id] ?? r.int(3, 16);
-      const period = p.managerId === 'exec-ceo' ? 7 : r.pick([7, 7, 14]);
-      const jitter = Array.from({ length: 10 }, () => r.int(-1, 1));
-      const seedLast = dayStart('mon') - gap * DAY + 10 * HOUR;
-      // a 1:1 the week schedules has happened once its meeting has ended
-      const held = WEEK_ONE_ON_ONES.filter(
-        (m) => m.attendees.includes(p.id) && m.attendees.includes(p.managerId!) && m.end <= now,
-      ).map((m) => m.start);
-      const lastAt = Math.max(seedLast, ...held);
-      // walk back from the last one in steps of the pair's rhythm, then count them by week
-      const times: number[] = [lastAt];
-      let t = lastAt;
-      for (let i = 0; t > weekStarts[0]!; i += 1) {
-        t -= (period + jitter[i % jitter.length]!) * DAY;
-        times.push(t);
-      }
+      const held = oneOnOneTimes(p.id).filter((t) => t + ONE_ON_ONE_MINUTES * MINUTE <= now);
       const count = weekStarts.map((s, i) => {
         const end = weekStarts[i + 1] ?? now + DAY;
-        return times.filter((x) => x >= s && x < end && x <= now).length;
+        return held.filter((x) => x >= s && x < end).length;
       });
       return {
         id: `pair-${p.id}`,
@@ -374,7 +348,7 @@ function pairs(day: ExecDay): OneOnOnePair[] {
         manager: whoOf(p.managerId!),
         team: p.team,
         leadership: p.managerId === 'exec-ceo',
-        lastAt,
+        lastAt: lastOneOnOne(p.id, day),
         held: count,
       };
     });
@@ -388,7 +362,7 @@ function bookingStatus(due: number, now: number, held: boolean): PeoplePromise['
 function oneonone(day: ExecDay): OneOnOneData {
   const now = dayNow(day);
   const list = pairs(day);
-  const meeting = WEEK_ONE_ON_ONES[0]!;
+  const meeting = WEEK_MEETINGS.find((m) => m.id === 'm-one-on-one')!;
   const [boss, report] = [whoOf(meeting.attendees[0]!), whoOf(meeting.attendees[1]!)];
   const held = meeting.end <= now;
   const bookings: OneOnOneData['bookings'] = [

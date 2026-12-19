@@ -4,14 +4,18 @@
 // calendar) is generated here from the seeded streams. The company panel and the briefing's areas read the other
 // executives' headline numbers from the shared world, not from their card files.
 import type { PersonaId, PromiseStatus, Rich, Tone, Who, execCeo } from 'jody-kit/exec';
-import { say } from 'jody-kit/exec';
-import { DAY, HOUR, MINUTE, shortDate } from '../../clock';
+import { execHeadlineOf, sameLocalDay, say } from 'jody-kit/exec';
+import { DAY, FIXED_TIME_ZONE, HOUR, MINUTE, shortDate } from '../../clock';
 import { pickMany, streamFor } from '../../helpers';
 import { FIRST_NAMES, LAST_NAMES } from '../../people';
 import {
+  approvalsWaitingOn,
   decisionsOn,
   incidentsOn,
   keyDeal,
+  lastOneOnOne,
+  nextOneOnOne,
+  oneOnOneCadence,
   projectsOn,
   promisesByOwner,
   promisesOn,
@@ -22,6 +26,13 @@ import {
 } from '../selectors';
 import { EXEC_DAYS, WEEK_EVENTS, WEEK_MEETINGS, dayIndex, dayNow, dayStart, seen, type ExecDay } from '../week';
 import { EXEC_SEED, EXEC_WORLD, STORY, execCustomer, execPerson, jan, reportsOf, whoOf } from '../world';
+import { cfoData } from './cfo';
+import { cmoData } from './cmo';
+import { cpoData } from './cpo';
+import { croData } from './cro';
+import { ctoData } from './cto';
+import { designData } from './design';
+import { peopleData } from './people';
 import type { PersonaData } from './types';
 
 type BriefingData = execCeo.BriefingData;
@@ -41,7 +52,8 @@ const onJan = (d: number, hour: number, minute = 0): number => jan(d) + hour * H
 const dueOn = (d: number): number => jan(d) + 17 * HOUR;
 const first = (name: string): string => name.split(/\s+/)[0] ?? name;
 const prevDay = (day: ExecDay): ExecDay | null => EXEC_DAYS[dayIndex(day) - 1] ?? null;
-const sameDay = (day: ExecDay, t: number): boolean => t >= dayStart(day) && t < dayStart(day) + DAY;
+/** True when a time falls on a day of the week, in the company's own zone. */
+const sameDay = (day: ExecDay, t: number): boolean => sameLocalDay(dayNow(day), t, FIXED_TIME_ZONE);
 
 // ---------------------------------------------------------------------------------------------- invented outsiders
 
@@ -73,63 +85,10 @@ const areaOfPerson = (id: string): string => {
 
 // ---------------------------------------------------------------------------------------------- the 1:1 schedule
 
-interface Slot {
-  /** The report's person id. */
-  id: string;
-  /** 0 Monday to 4 Friday. */
-  weekday: number;
-  hour: number;
-  minute: number;
-  /** Every one or two weeks. */
-  every: 1 | 2;
-  /** Which weeks (counted from the week of this board, 0) it falls in when every two weeks. */
-  phase: number;
-  /** Weeks (relative to this one) when it was cancelled. */
-  skip: number[];
+/** The last 1:1 that took place and the next one, as of a morning: the shared schedule (week.ts), as every board reads it. */
+function oneOnOnes(id: string, day: ExecDay): { last: number | null; next: number | null } {
+  return { last: lastOneOnOne(id, day), next: nextOneOnOne(id, day) };
 }
-
-/** Each direct report's 1:1: a weekly or fortnightly slot, some cancelled. The finance chief's is the week's own meeting. */
-const SLOTS: Slot[] = [
-  { id: 'exec-cfo', weekday: 3, hour: 15, minute: 0, every: 1, phase: 0, skip: [-2] },
-  { id: 'exec-cro', weekday: 1, hour: 11, minute: 30, every: 1, phase: 0, skip: [-2] },
-  // the chief technology officer's 1:1 this week gives way to the outage follow-up
-  { id: 'exec-cto', weekday: 2, hour: 16, minute: 0, every: 1, phase: 0, skip: [-2, 0] },
-  { id: 'exec-cpo', weekday: 4, hour: 10, minute: 30, every: 2, phase: 1, skip: [] },
-  { id: 'exec-cmo', weekday: 0, hour: 16, minute: 0, every: 1, phase: 0, skip: [-2] },
-  // the head of design has had no 1:1 since before the holidays: the one on January 5 was cancelled
-  { id: 'exec-design', weekday: 0, hour: 11, minute: 0, every: 2, phase: 1, skip: [-1] },
-  { id: 'exec-people', weekday: 1, hour: 14, minute: 0, every: 1, phase: 0, skip: [-2] },
-  { id: 'ceo-report-1', weekday: 0, hour: 8, minute: 30, every: 1, phase: 0, skip: [-2] },
-];
-
-const SLOT_MINUTES = 30;
-const slotStart = (s: Slot, week: number): number =>
-  monday + (7 * week + s.weekday) * DAY + s.hour * HOUR + s.minute * MINUTE;
-const slotWeeks = (s: Slot): number[] =>
-  Array.from({ length: 17 }, (_, i) => i - 10).filter(
-    (w) => (((w - s.phase) % s.every) + s.every) % s.every === 0 && !s.skip.includes(w),
-  );
-
-/** The last 1:1 that took place and the next one, as of a moment. */
-function oneOnOnes(id: string, now: number): { last: number | null; next: number | null } {
-  const s = SLOTS.find((x) => x.id === id);
-  if (!s) return { last: null, next: null };
-  const starts = slotWeeks(s).map((w) => slotStart(s, w));
-  const done = starts.filter((t) => t + SLOT_MINUTES * MINUTE <= now);
-  const coming = starts.filter((t) => t + SLOT_MINUTES * MINUTE > now);
-  return { last: done.length ? Math.max(...done) : null, next: coming.length ? Math.min(...coming) : null };
-}
-
-/** The 1:1s that fall on a day of the week and were not cancelled. */
-const slotsOnDay = (day: ExecDay): Array<{ slot: Slot; start: number }> =>
-  SLOTS.flatMap((slot) => {
-    const start = slotStart(slot, 0);
-    return slot.skip.includes(0) || (((0 - slot.phase) % slot.every) + slot.every) % slot.every !== 0
-      ? []
-      : sameDay(day, start)
-        ? [{ slot, start }]
-        : [];
-  });
 
 /** What one topic to raise says: a few words each, in a real 1:1 you would not use more. */
 const TOPIC: Record<string, string> = {
@@ -155,7 +114,7 @@ const SHORT: Record<string, string> = {
   'p-forecast': 'Board forecast',
   'p-quote': 'Renewal quote',
   'p-roles': 'Four engineering roles',
-  'p-comp': 'Pay bands for the new roles',
+  'p-comp': 'Level bands for the new roles',
   'p-feedback': 'Pricing proposal feedback',
   'p-postmortem': 'Outage postmortem',
   'p-pricing-page': 'Pricing page refresh',
@@ -182,8 +141,8 @@ const DONE_AT: Record<string, number> = {
   'p-ad-cut': at('thu', 16, 45),
   'p-ai-cap': at('thu', 18, 5),
   'p-forecast': at('thu', 22, 30),
-  'p-roles': at('thu', 14, 0),
-  'p-comp': at('thu', 15, 25),
+  'p-roles': at('thu', 16, 0),
+  'p-comp': at('thu', 14, 25),
   'p-postmortem': at('thu', 15, 20),
   'p-pricing-page': at('thu', 11, 40),
   'p-deck': at('thu', 19, 0),
@@ -199,7 +158,6 @@ const riskCount = (id: string, day: ExecDay): number =>
   promisesByOwner(day, id).filter((p) => p.status === 'late' || p.status === 'at-risk').length;
 const openCount = (id: string, day: ExecDay): number =>
   promisesByOwner(day, id).filter((p) => p.status !== 'kept').length;
-const lastMonthRunway = STORY.lastMonth.cash / STORY.lastMonth.burn;
 
 /** How far over its usual level the most overspent category is this month, with its name. */
 function overspend(day: ExecDay): { label: string; ratio: number } {
@@ -212,7 +170,21 @@ function overspend(day: ExecDay): { label: string; ratio: number } {
   return worst;
 }
 
-/** The headline number of an area on a morning, with its health. The thresholds are the executive's own card rules. */
+/** Each executive's own data file: the company panel reads their headline cards' data from these. */
+const FILES: Partial<Record<PersonaId, PersonaData>> = {
+  cfo: cfoData,
+  cro: croData,
+  cto: ctoData,
+  cpo: cpoData,
+  cmo: cmoData,
+  design: designData,
+  people: peopleData,
+};
+
+/**
+ * The headline number of an area on a morning, with its health: the executive's own headline (JK-76, the registry's
+ * `execHeadlineOf`), read off the data of their own card. The panel and that card can never disagree.
+ */
 function headline(
   persona: PersonaId,
   day: ExecDay,
@@ -226,108 +198,20 @@ function headline(
   targetLabel?: string;
   health: Tone;
 } {
-  const id = `n-${persona}`;
-  const mine = (pid: string) => promisesOn(day).find((p) => p.id === pid);
-  switch (persona) {
-    case 'cfo': {
-      const m = runwayOn(day);
-      const fell = lastMonthRunway - m;
-      const health: Tone = m < 12 || fell >= 3 ? 'crit' : m < STORY.floorMonths || fell >= 1.5 ? 'warn' : 'neutral';
-      return {
-        id,
-        label: 'Months of cash',
-        value: m,
-        unit: 'months',
-        goodWhen: 'up',
-        target: STORY.floorMonths,
-        targetLabel: 'Board floor',
-        health,
-      };
-    }
-    case 'cro': {
-      const r = revenueOn(day);
-      const pct = (r.booked / r.planToDate) * 100;
-      const health: Tone = pct <= 90 ? 'crit' : pct <= 95 ? 'warn' : 'neutral';
-      return {
-        id,
-        label: 'Booked vs plan to date',
-        value: pct,
-        unit: 'percent',
-        goodWhen: 'up',
-        target: 100,
-        targetLabel: 'Plan',
-        health,
-      };
-    }
-    case 'cto': {
-      const slip = projectsOn(day).find((p) => p.id === EXEC_WORLD.keys.project)!.slipDays;
-      return {
-        id,
-        label: 'Delivery slip',
-        value: slip,
-        unit: 'days',
-        goodWhen: 'down',
-        target: 0,
-        targetLabel: 'On date',
-        health: slip > 0 ? 'warn' : 'neutral',
-      };
-    }
-    case 'cpo': {
-      const list = promisesOn(day).filter(
-        (p) => p.moves.some((m) => m.kind === 'customer') && (p.status === 'at-risk' || p.status === 'late'),
-      );
-      const health: Tone = list.some((p) => p.status === 'late') ? 'crit' : list.length ? 'warn' : 'neutral';
-      return {
-        id,
-        label: 'Customer promises at risk',
-        value: list.length,
-        unit: 'count',
-        goodWhen: 'down',
-        target: 0,
-        targetLabel: 'None',
-        health,
-      };
-    }
-    case 'cmo': {
-      const cut = mine('p-ad-cut');
-      return {
-        id,
-        label: 'Paid spend cut',
-        value: cut?.status === 'kept' ? STORY.adCut : 0,
-        unit: 'money',
-        goodWhen: 'up',
-        target: STORY.adCut,
-        targetLabel: 'Promised cut',
-        health: cut?.status === 'late' ? 'crit' : 'neutral',
-      };
-    }
-    case 'design': {
-      const late = promisesByOwner(day, 'exec-design').filter((p) => p.status === 'late').length;
-      return {
-        id,
-        label: 'Sign-offs late',
-        value: late,
-        unit: 'count',
-        goodWhen: 'down',
-        target: 0,
-        targetLabel: 'None',
-        health: late ? 'warn' : 'neutral',
-      };
-    }
-    default: {
-      const roles = decisionsOn(day).length > 0 && mine('p-roles')?.status !== 'kept' ? STORY.hiringRoles : 0;
-      return {
-        id,
-        label: 'Approved roles not yet open',
-        value: roles,
-        unit: 'count',
-        goodWhen: 'down',
-        target: 0,
-        targetLabel: 'None',
-        health: 'neutral',
-      };
-    }
-  }
+  const h = execHeadlineOf(persona);
+  const data = h ? FILES[persona]?.data[h.cardId]?.(day) : undefined;
+  if (!h || data === undefined) throw new Error(`ceo fixtures: no headline for ${persona}`);
+  const r = h.read(data);
+  return {
+    id: `n-${persona}`,
+    label: h.label,
+    value: r.value ?? 0,
+    unit: h.unit,
+    goodWhen: h.goodWhen,
+    target: r.target ?? null,
+    targetLabel: r.targetLabel,
+    health: r.tone === 'good' ? 'neutral' : r.tone,
+  };
 }
 
 /** One sentence on an area on a morning, and the area's health (which counts more than the headline number alone). */
@@ -396,21 +280,26 @@ function areaState(persona: PersonaId, day: ExecDay): { health: Tone; line: Rich
       const cut = p('p-ad-cut');
       const page = p('p-pricing-page');
       const line: Rich =
-        cut?.status === 'kept'
-          ? say`The ${{ value: STORY.adCut, unit: 'money' }} cut to paid spend is done.`
-          : page && page.status !== 'kept' && sameDay(day, page.due)
-            ? 'The pricing page refresh ships today.'
-            : say`A ${{ value: STORY.adCut, unit: 'money' }} cut to paid spend is due ${{ value: cut?.due ?? null, unit: 'date' }}.`;
+        own.health !== 'neutral'
+          ? say`Marketing sourced ${{ value: own.value, unit: 'percent' }} of the open pipeline, under the ${{ value: own.target, unit: 'percent' }} target.`
+          : cut?.status === 'kept'
+            ? say`The ${{ value: STORY.adCut, unit: 'money' }} cut to paid spend is done.`
+            : page && page.status !== 'kept' && sameDay(day, page.due)
+              ? 'The pricing page refresh ships today.'
+              : say`A ${{ value: STORY.adCut, unit: 'money' }} cut to paid spend is due ${{ value: cut?.due ?? null, unit: 'date' }}.`;
       return { health: own.health, line };
     }
     case 'design': {
       const deck = p('p-deck');
+      const oldest = approvalsWaitingOn(day)[0];
       const line: Rich =
-        deck?.status === 'late'
-          ? say`The sales deck sign-off is late. ${deck.why ?? ''}.`
-          : deck?.status === 'kept'
-            ? 'The sales deck is signed off.'
-            : say`The sales deck sign-off is due ${{ value: deck?.due ?? null, unit: 'date' }}.`;
+        own.health !== 'neutral' && oldest
+          ? say`${oldest.title} has waited ${{ value: oldest.waitedDays, unit: 'days' }} for sign-off.`
+          : deck?.status === 'late'
+            ? say`The sales deck sign-off is late. ${deck.why ?? ''}.`
+            : deck?.status === 'kept'
+              ? 'The sales deck is signed off.'
+              : say`The sales deck sign-off is due ${{ value: deck?.due ?? null, unit: 'date' }}.`;
       return { health: own.health, line };
     }
     default: {
@@ -440,7 +329,8 @@ const PREP: Record<string, string> = {
   'm-headcount': 'Runway at four hires',
   'm-incident': 'The outage timeline',
   'm-marketing': 'Paid spend and the cut',
-  'm-one-on-one': 'Late forecast, pay bands',
+  'm-one-on-one': 'Late forecast',
+  'm-1on1-exec-people': 'Level bands for the new roles',
   'm-close': 'The slipped delivery',
   'm-board-prep': 'Forecast and new runway',
 };
@@ -512,21 +402,9 @@ function meetingsToday(day: ExecDay): BriefingData['meetings'] {
     start: m.start,
     end: m.end,
     attendees: m.attendees.filter((a) => a !== CEO).map(whoOf),
-    prep: PREP[m.id],
+    // a 1:1 with a report who has a promise at risk says so
+    prep: PREP[m.id] ?? (m.oneOnOne && riskCount(m.oneOnOne.reportId, day) > 0 ? 'A promise is at risk' : undefined),
   }));
-  const ones = slotsOnDay(day)
-    .filter(({ slot }) => slot.id !== 'exec-cfo') // the finance chief's is the week's own meeting
-    .map(({ slot, start }) => {
-      const risky = riskCount(slot.id, day) > 0;
-      return {
-        id: `oo-${slot.id}`,
-        title: `1:1 with ${execPerson(slot.id).name}`,
-        start,
-        end: start + SLOT_MINUTES * MINUTE,
-        attendees: [whoOf(slot.id)],
-        prep: risky ? 'A promise is at risk' : undefined,
-      };
-    });
   const extras = EXTRA.filter((x) => x.day === day).map((x) => ({
     id: x.id,
     title: x.title,
@@ -535,7 +413,7 @@ function meetingsToday(day: ExecDay): BriefingData['meetings'] {
     attendees: x.attendees,
     prep: x.prep,
   }));
-  return [...week, ...ones, ...extras].sort((a, b) => a.start - b.start);
+  return [...week, ...extras].sort((a, b) => a.start - b.start);
 }
 
 /** The three things to move first each morning: the week's promises, picked for what each day turns on. */
@@ -827,7 +705,19 @@ function oweItems(day: ExecDay): OweData['items'] {
       doneAt: state.status === 'kept' ? o.doneAt : undefined,
     };
   });
-  return [...shared, ...own];
+  // work the head of design sent for sign-off: the same item, at the same age, as on the design board
+  const approvals = approvalsWaitingOn(day, CEO).map((a): OweData['items'][number] => ({
+    id: a.id,
+    text: `Sign off ${a.title.charAt(0).toLowerCase()}${a.title.slice(1)}`,
+    waiting: whoOf(a.designerId),
+    askedAt: a.submittedAt,
+    due: null,
+    // the design board's window: at risk from 3 days, late from 5
+    status: a.waitedDays >= 5 ? 'late' : a.waitedDays >= 3 ? 'at-risk' : 'open',
+    via: 'chat',
+    where: 'Design approvals',
+  }));
+  return [...shared, ...own, ...approvals];
 }
 
 function owe(day: ExecDay): OweData {
@@ -842,8 +732,7 @@ function reportsPulse(day: ExecDay): ReportsPulseData {
   const build = (d: ExecDay) =>
     reportsOf('ceo').map((r) => {
       const promises = promisesByOwner(d, r.id).map((p) => ({ id: p.id, text: p.text, due: p.due, status: p.status }));
-      const { last, next } = oneOnOnes(r.id, dayNow(d));
-      const slot = SLOTS.find((s) => s.id === r.id);
+      const { last, next } = oneOnOnes(r.id, d);
       const topics: execCeo.AgendaTopic[] = [
         ...promises
           .filter((p) => p.status === 'late' || p.status === 'at-risk')
@@ -861,7 +750,7 @@ function reportsPulse(day: ExecDay): ReportsPulseData {
         promises,
         lastOneOnOne: last,
         nextOneOnOne: next,
-        cadenceDays: (slot?.every ?? 1) * 7,
+        cadenceDays: oneOnOneCadence(r.id) ?? 7,
         agenda: topics.slice(0, 4),
       };
     });
@@ -1190,4 +1079,4 @@ export const ceoData: PersonaData = {
 };
 
 /** Helpers a test reads, so it can state what the data must agree with. */
-export const ceoFacts = { oneOnOnes, slotsOnDay, headline, areaState, offCount, SLOTS };
+export const ceoFacts = { oneOnOnes, headline, areaState, offCount };

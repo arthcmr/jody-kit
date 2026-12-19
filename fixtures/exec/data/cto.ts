@@ -12,6 +12,7 @@ import {
   projectsOn,
   promisesMoving,
   promisesOn,
+  INFRA_SPEND_CATEGORIES,
   spendByCategory,
   spendDays,
   type ProjectOnDay,
@@ -282,8 +283,8 @@ function bottlenecks(day: ExecDay): BottlenecksData {
 
 // ---------------------------------------------------------------------------------------------- infra cost
 
-/** The infrastructure categories of the spend source: the same ones the finance chief's unusual-spend card reads. */
-const INFRA = ['cloud', 'ai'];
+/** The infrastructure categories of the spend source: a cut of the finance chief's spend figures. */
+const INFRA = INFRA_SPEND_CATEGORIES;
 
 function infra(day: ExecDay): InfraCostData {
   const cap = WEEK_EVENTS.spendCapped;
@@ -292,7 +293,7 @@ function infra(day: ExecDay): InfraCostData {
     today: dayNow(day),
     days: spendDays(day),
     daysInMonth: STORY.monthDays,
-    categories: spendByCategory(day).filter((c) => INFRA.includes(c.id)),
+    categories: spendByCategory(day, INFRA),
     band: 1.25,
     capped: seen(cap.from, day) ? [cap.categoryId] : [],
     promises: promisesMoving(day, 'cost')

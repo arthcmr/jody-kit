@@ -2,8 +2,8 @@
 // gallery) asks here first: the default width of the kind, and a height that fits the content, so that nothing is cut
 // off by the card. Pure arithmetic over the view's rows and sentences; `fits.test` and the story tests hold it to the
 // real layout. Past `MAX_H` a card stops growing and its body scrolls.
-import { rich } from './format';
-import type { ExecView, ExecViewKind, Rich } from './types';
+import { fmt, rich, type ExecFormatOptions } from './format';
+import type { Cell, ExecView, ExecViewKind, ExecViewOf, Rich } from './types';
 
 /** Default and smallest size of a card, by the kind of view it draws. The default height is for typical content. */
 export const EXEC_KIND_SIZE: Record<ExecViewKind, { w: number; h: number; min: { w: number; h: number } }> = {
@@ -57,6 +57,48 @@ function wrapRows(labels: string[], width: number, extra = 22, gap = 14): number
   return labels.length ? rows : 0;
 }
 
+/** Width of a character of table text (12 px), the padding after a cell, and the widest a text cell is drawn (15em). */
+const TABLE_CHAR = 6.6;
+const TABLE_PAD = 8;
+const TABLE_TEXT_MAX = 180;
+
+const cellText = (c: Cell | undefined, o: ExecFormatOptions): string =>
+  c === undefined
+    ? ''
+    : typeof c === 'string'
+      ? c
+      : 'unit' in c
+        ? fmt(c, o)
+        : c.value
+          ? fmt(c.value, o)
+          : rich(c.text, o);
+
+/**
+ * Which columns of a table fit a width, as indices in order. Each column needs room for its widest cell or heading (a
+ * text column at most 15em: past that it truncates). While they do not fit, the column with the lowest priority (3,
+ * then 2; the right-most first) is left out. Priority 1 columns always stay.
+ */
+export function execTableColumns(view: ExecViewOf<'table'>, width: number, o: ExecFormatOptions = {}): number[] {
+  const need = view.columns.map((c, i) => {
+    const chars = Math.max(c.label.length, ...view.rows.slice(0, 50).map((r) => cellText(r[i], o).length));
+    const px = chars * TABLE_CHAR;
+    return (c.align === 'end' ? px : Math.min(TABLE_TEXT_MAX, px)) + TABLE_PAD;
+  });
+  const keep = view.columns.map((_, i) => i);
+  let total = need.reduce((a, n) => a + n, 0);
+  while (total > width) {
+    let drop = -1;
+    for (const i of keep) {
+      const p = view.columns[i]!.priority ?? 1;
+      if (p > 1 && (drop < 0 || p >= (view.columns[drop]!.priority ?? 1))) drop = i;
+    }
+    if (drop < 0) break;
+    keep.splice(keep.indexOf(drop), 1);
+    total -= need[drop]!;
+  }
+  return keep;
+}
+
 /** Height of a view's content at a body width, in px. */
 function contentHeight(view: ExecView, w: number): number {
   switch (view.kind) {
@@ -82,6 +124,7 @@ function contentHeight(view: ExecView, w: number): number {
     }
     case 'ranked':
       return (
+        (view.summary ? lines(view.summary, w) * 18 + 8 : 0) +
         (view.total ? 40 : 0) +
         view.rows.reduce((a, r) => a + 15 + 19 + (r.sub !== undefined ? 17 : 0) + (r.share !== undefined ? 10 : 0), 0)
       );
@@ -91,15 +134,9 @@ function contentHeight(view: ExecView, w: number): number {
         view.rows.reduce((a, r) => a + 21 + Math.max(lines(r.text, w - 150, 2) * 19 + 19, r.stake ? 58 : 24), 0)
       );
     case 'people':
-      return view.rows.length * 55;
+      return (view.summary ? lines(view.summary, w) * 18 + 8 : 0) + view.rows.length * 55;
     case 'timeline':
-      return (
-        24 +
-        view.lanes.reduce(
-          (a, l) => a + 6 + Math.max(22, lines(l.label, w * 0.34 - 12, 2) * 16 + (l.sub !== undefined ? 15 : 0)),
-          0,
-        )
-      );
+      return 24 + view.lanes.reduce((a, l) => a + 6 + Math.max(22, 16 + (l.sub !== undefined ? 15 : 0)), 0);
     case 'funnel':
       return view.stages.length * 36 + Math.max(0, view.stages.length - 1) * 26;
     case 'stacked':
@@ -129,11 +166,21 @@ function contentHeight(view: ExecView, w: number): number {
     case 'thumbs': {
       const cols = Math.max(2, Math.floor((w + 10) / 106));
       const tile = (w - (cols - 1) * 10) / cols;
+      if (view.layout === 'hero' && view.items.length > 0)
+        return (w * 7) / 16 + 52 + Math.ceil((view.items.length - 1) / cols) * (tile * 0.75 + 52);
       return Math.ceil(view.items.length / cols) * (tile * 0.75 + 52);
     }
     case 'agenda':
       return view.blocks.reduce(
-        (a, b) => a + 34 + (b.items.length ? b.items.reduce((x, it) => x + (it.sub !== undefined ? 48 : 34), 0) : 20),
+        // a block: the gap above it (10) after the first, its heading (22), then its items 4 apart: 32 each, or 49 with a
+        // second line (row padding, a 13 px title, an 11.5 px line); an empty block says so in one line (19)
+        (a, b, i) =>
+          a +
+          (i ? 10 : 0) +
+          22 +
+          (b.items.length
+            ? b.items.reduce((x, it) => x + (it.sub !== undefined ? 49 : 32), 0) + (b.items.length - 1) * 4
+            : 19),
         0,
       );
     case 'split': {
@@ -152,6 +199,8 @@ export interface ExecViewSizeOptions {
   footer?: boolean;
   /** The card shows the take and treatment switch. Default false. */
   switcher?: boolean;
+  /** Tallest size returned. Default `MAX_H`, past which a card's body scrolls. Tests pass Infinity to check the estimate. */
+  maxHeight?: number;
 }
 
 /**
@@ -163,7 +212,7 @@ export function execViewSize(view: ExecView, opts: ExecViewSizeOptions = {}): { 
   const w = opts.width ?? base.w;
   const chrome = HEADER + BODY_PAD + (opts.footer === false ? 0 : FOOTER) + (opts.switcher ? 40 : 0);
   const h = Math.ceil(contentHeight(view, w - SIDE) + chrome + 8);
-  return { w, h: Math.min(MAX_H, Math.max(base.min.h, h)) };
+  return { w, h: Math.min(opts.maxHeight ?? MAX_H, Math.max(base.min.h, h)) };
 }
 
 /** Width of a source card on a board. */

@@ -1,12 +1,11 @@
 // The chief technology officer's four cards: Quarter deliveries, Incidents, Bottlenecks and Infra cost. Per card, a
 // typed and source-agnostic data schema, an attention rule with its thresholds, and four takes with two treatments each.
 // Plain data and pure functions: no JSX, no provider names, no clock, no formatted numbers (docs/exec-cards.md).
-import { count, date, days, money, percent, ratio, say, shareOf, sum } from '../format';
-import { defineExecCard } from '../spec';
+import { count, date, days, minutes, money, percent, ratio, say, shareOf, sum } from '../format';
+import { defineExecCard, defineExecHeadline } from '../spec';
 import type {
   AnyExecCardSpec,
   Cell,
-  Fmt,
   Lane,
   LaneBar,
   PromiseRowData,
@@ -24,8 +23,6 @@ const MINUTE = 60_000;
 const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
 const first = (name: string): string => name.split(/\s+/)[0] ?? name;
 const plural = (n: number, one: string, many = `${one}s`): string => (n === 1 ? one : many);
-/** A number of minutes. */
-const minutes = (value: number | null): Fmt => ({ value, unit: 'minutes' });
 
 const STATUS_TONE: Record<PromiseStatus, Tone> = { open: 'neutral', kept: 'good', 'at-risk': 'warn', late: 'crit' };
 /** Late first, then at risk, then open, then kept. */
@@ -159,19 +156,12 @@ export function deliveryCounts(rows: ReadonlyArray<{ status: DeliveryStatus }>):
   return out;
 }
 
-/** The part of a bar that is done once the bar is cut at the start of the quarter. */
-function visibleProgress(p: DeliveryProject, from: number): number {
-  const s0 = Math.max(p.start, from);
-  const span = p.end - s0;
-  if (!(span > 0)) return clamp01(p.progress);
-  return clamp01((p.start + clamp01(p.progress) * (p.end - p.start) - s0) / span);
-}
-
 const pct = (share: number): number => Math.round(clamp01(share) * 100);
 
 /**
  * Quarter deliveries: each big project marked on track, at risk or late, and who is waiting on it.
- * Attention: `act` when a late project has a customer promise that is at risk or late, or two projects are late;
+ * Attention: `act` when a late project has a customer promise that is late, or at risk with a date the project now
+ * misses, or two projects are late;
  * `watch` when one project is late, or two are at risk; else `calm`. A project is late once its forecast end passes
  * its committed end, and at risk when it is 15 points behind a straight line to that end.
  */
@@ -187,8 +177,13 @@ export const deliveries = defineExecCard<DeliveriesData>({
     const rows = deliveryRows(d);
     const late = rows.filter((r) => r.status === 'late');
     const risk = rows.filter((r) => r.status === 'risk');
+    // a promise rides on a late project while it is late, or at risk with a date the project's forecast end misses
+    // (once the customer has accepted a new date, it no longer does)
     const riding = late.some((r) =>
-      d.promises.some((p) => p.project === r.id && (p.status === 'at-risk' || p.status === 'late')),
+      d.promises.some(
+        (p) =>
+          p.project === r.id && (p.status === 'late' || (p.status === 'at-risk' && (p.due === null || p.due < r.end))),
+      ),
     );
     if (riding || late.length >= 2) return 'act';
     if (late.length >= 1 || risk.length >= 2) return 'watch';
@@ -213,7 +208,7 @@ export const deliveries = defineExecCard<DeliveriesData>({
                 end: Math.max(r.start, r.end),
                 tone: DELIVERY_TONE[r.status],
                 label: DELIVERY_WORD[r.status],
-                progress: visibleProgress(r, d.quarter.start),
+                progress: clamp01(r.progress),
               },
             ];
             if (r.slip > 0)
@@ -385,7 +380,7 @@ export const deliveries = defineExecCard<DeliveriesData>({
           kind: 'table',
           columns: [
             { label: 'Project' },
-            { label: 'Next milestone' },
+            { label: 'Next milestone', priority: 2 },
             { label: 'By', align: 'end' },
             { label: 'Status' },
           ],
@@ -551,7 +546,12 @@ export const incidents = defineExecCard<IncidentsData>({
       b(d) {
         return {
           kind: 'table',
-          columns: [{ label: 'Date' }, { label: 'Incident' }, { label: 'Down', align: 'end' }, { label: 'Postmortem' }],
+          columns: [
+            { label: 'Date', priority: 2 },
+            { label: 'Incident' },
+            { label: 'Downtime', align: 'end' },
+            { label: 'Postmortem', priority: 3 },
+          ],
           rows: newest(d)
             .slice(0, 6)
             .map((i): Cell[] => [
@@ -932,7 +932,8 @@ export const bottlenecks = defineExecCard<BottlenecksData>({
           kind: 'funnel',
           stages: d.reviews.length
             ? [
-                { label: 'Opened', value: now.opened, previous: before.opened },
+                // more opened is more work coming in, not good news: its change is shown unjudged
+                { label: 'Opened', value: now.opened, previous: before.opened, goodWhen: 'none' },
                 { label: 'Reviewed', value: now.reviewed, previous: before.reviewed },
                 { label: 'Approved', value: now.approved, previous: before.approved },
                 { label: 'Merged', value: now.merged, previous: before.merged },
@@ -1345,7 +1346,7 @@ export const infra = defineExecCard<InfraCostData>({
           kind: 'table',
           columns: [
             { label: 'Category' },
-            { label: 'Vendor' },
+            { label: 'Top vendor', priority: 3 },
             { label: 'Over normal', align: 'end' },
             { label: 'Cap' },
           ],
@@ -1366,3 +1367,18 @@ export const infra = defineExecCard<InfraCostData>({
 
 /** The chief technology officer's cards, in the order of the brief. */
 export const CTO_CARDS: AnyExecCardSpec[] = [deliveries, incidents, bottlenecks, infra];
+
+/**
+ * The engineering chief's headline (JK-76): how many of the quarter's deliveries are late, from the deliveries card's
+ * data. `crit` at two late, `warn` at one (the card itself also weighs the customer promises riding on it).
+ */
+export const CTO_HEADLINE = defineExecHeadline(deliveries, {
+  label: 'Deliveries late',
+  unit: 'count',
+  goodWhen: 'down',
+  read(d) {
+    const late = deliveryRows(d).filter((r) => r.status === 'late');
+    const tone: Tone = late.length >= 2 ? 'crit' : late.length === 1 ? 'warn' : 'neutral';
+    return { value: d.projects.length ? late.length : null, tone, target: 0, targetLabel: 'None' };
+  },
+});

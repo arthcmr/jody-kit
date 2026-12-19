@@ -66,5 +66,6 @@ export {
   attentionVar,
   maxAttention,
   heatVar,
+  heatInkVar,
 } from './state';
 export type { StateTone, StatePart, AttentionLevel } from './state';

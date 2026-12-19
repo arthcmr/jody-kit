@@ -153,8 +153,14 @@ describe(`${PERSONA}: attention follows the week`, () => {
       fri: 'act',
     });
   });
-  it('the gallery flips when work ships without a design review: one on Wednesday, two from Thursday', () => {
-    expect(attentionArc('design.gallery')).toEqual({ mon: 'calm', tue: 'calm', wed: 'watch', thu: 'act', fri: 'act' });
+  it('the gallery watches when work ships without a design review: one on Wednesday, two from Thursday (act at three)', () => {
+    expect(attentionArc('design.gallery')).toEqual({
+      mon: 'calm',
+      tue: 'calm',
+      wed: 'watch',
+      thu: 'watch',
+      fri: 'watch',
+    });
   });
   it('friction flips when the onboarding tooltips ship: complaints rise on Wednesday and spike on Thursday', () => {
     expect(attentionArc('design.friction')).toEqual({ mon: 'calm', tue: 'calm', wed: 'watch', thu: 'act', fri: 'act' });

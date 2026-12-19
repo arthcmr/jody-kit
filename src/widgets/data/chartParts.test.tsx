@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DeltaChip, readDelta } from './DeltaChip';
 import { Funnel } from './Funnel';
 import { HeatStrip } from './HeatStrip';
-import { StatusTimeline } from './StatusTimeline';
+import { StatusTimeline, timelineTicks } from './StatusTimeline';
 
 describe('DeltaChip', () => {
   const draw = (value: number, goodWhen?: 'up' | 'down') => {
@@ -200,6 +200,39 @@ describe('HeatStrip', () => {
     expect(container.querySelector('[data-jk-part="legend"]')).toBeNull();
     expect(container).toHaveTextContent('Halcyon');
   });
+  it('shades by the data’s own range: a strip of close values is not all at the top', () => {
+    const close = [5, 6, 6, 7].map((value, i) => ({ label: `Jan ${i + 5}`, value }));
+    const { container, rerender } = render(<HeatStrip label="Waiting" cells={close} />);
+    const bg = () =>
+      [...container.querySelectorAll('[data-jk-part="cell"]')].map((c) => (c as HTMLElement).style.background);
+    expect(bg()).toEqual(['var(--heat-1)', 'var(--heat-3)', 'var(--heat-3)', 'var(--heat-5)']);
+    expect(container.querySelector('[data-jk-part="range"]')).toHaveTextContent('5 to 7');
+    // an explicit domain from zero, when the distance from zero is the point
+    rerender(<HeatStrip label="Waiting" cells={close} domain={[0, 10]} />);
+    expect(bg()).toEqual(['var(--heat-3)', 'var(--heat-4)', 'var(--heat-4)', 'var(--heat-4)']);
+    // all equal: the middle shade, not the top
+    rerender(<HeatStrip label="Waiting" cells={close.map((c) => ({ ...c, value: 4 }))} />);
+    expect(new Set(bg())).toEqual(new Set(['var(--heat-3)']));
+  });
+  it('writes values in the cells when asked, in the step’s own ink, and a cell’s own text in its unit', () => {
+    const { container } = render(
+      <HeatStrip
+        label="Mixed"
+        showValues="auto"
+        cells={[
+          { label: 'Deals', value: 3 },
+          { label: 'At stake', value: 9, text: '$84K' },
+        ]}
+      />,
+    );
+    const cells = [...container.querySelectorAll('[data-jk-part="cell"]')] as HTMLElement[];
+    expect(container.firstElementChild).toHaveAttribute('data-values', 'auto');
+    expect(cells[0]).toHaveTextContent('3');
+    expect(cells[0]!.style.color).toBe('var(--heat-ink-1)');
+    expect(cells[1]).toHaveTextContent('$84K');
+    expect(cells[1]).toHaveAttribute('aria-label', 'At stake: $84K');
+    expect(cells[1]!.style.color).toBe('var(--heat-ink-5)');
+  });
   it('survives no cells, all zeros and one cell', () => {
     const { container, rerender } = render(<HeatStrip label="H" cells={[]} />);
     expect(container.firstElementChild).toHaveAttribute('data-state', 'empty');
@@ -244,8 +277,9 @@ describe('StatusTimeline', () => {
     const rows = within(screen.getByRole('list', { name: 'Deliveries' })).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     const bar = container.querySelector('[data-jk-part="bar"]') as HTMLElement;
-    expect(bar.style.left).toBe('0%');
+    expect(bar.style.left).toBe('min(0%, 100% - 6px)');
     expect(bar.style.width).toBe('50%');
+    expect(bar.style.minWidth).toBe('6px');
     expect(bar).toHaveAttribute('data-tone', 'crit');
     expect(bar).toHaveTextContent('Jan 1 to Jan 11, late');
     expect((bar.firstElementChild as HTMLElement).style.width).toBe('50%');
@@ -257,10 +291,11 @@ describe('StatusTimeline', () => {
     const todayLabel = axis.querySelector('[data-jk-part="today-label"]') as HTMLElement;
     expect(todayLabel).toHaveTextContent('Today');
     expect(todayLabel.style.left).toBe('20%');
-    // ticks at even intervals from the left edge; a date the today marker would run into gives way to it
+    // marks on midnights a week apart (twenty days fit four marks at most); a date the today marker would run into
+    // gives way to it
     const ticks = [...axis.querySelectorAll('[data-jk-part="tick"]')] as HTMLElement[];
-    expect(ticks.map((t) => t.style.left)).toEqual(['0%', '25%', '50%', '75%']);
-    expect(ticks.map((t) => t.textContent)).toEqual(['Jan 1', '', 'Jan 11', 'Jan 16']);
+    expect(ticks.map((t) => t.getAttribute('style'))).toHaveLength(3);
+    expect(ticks.map((t) => t.textContent)).toEqual(['', '', 'Jan 16']);
   });
   it('clips bars to the axis and hides a today line outside it', () => {
     const { container } = render(
@@ -271,13 +306,59 @@ describe('StatusTimeline', () => {
       />,
     );
     const bar = container.querySelector('[data-jk-part="bar"]') as HTMLElement;
-    expect(bar.style.left).toBe('0%');
+    expect(bar.style.left).toBe('min(0%, 100% - 6px)');
     expect(bar.style.width).toBe('100%');
     expect(container.querySelector('[data-jk-part="today"]')).toBeNull();
   });
+  it('shows only the done part inside the axis when a bar starts before it, and keeps a very short bar visible', () => {
+    // 100 days long, 60% done: done to day 60 of its own span, which is day 50 of a 100-day axis starting at day 10
+    const { container } = render(
+      <StatusTimeline
+        {...props}
+        start={t0 + 10 * DAY}
+        end={t0 + 110 * DAY}
+        lanes={[
+          { id: 'x', label: 'Started early', bars: [{ start: t0, end: t0 + 100 * DAY, progress: 0.6 }] },
+          { id: 'y', label: 'An hour', bars: [{ start: t0 + 50 * DAY, end: t0 + 50 * DAY + 3_600_000 }] },
+        ]}
+      />,
+    );
+    const [early, short] = [...container.querySelectorAll('[data-jk-part="bar"]')] as HTMLElement[];
+    // drawn from the axis start to day 90 of the axis: 90% wide; done to day 60 = 50 of the 90 shown
+    expect(early!.style.width).toBe('90%');
+    expect(parseFloat((early!.firstElementChild as HTMLElement).style.width)).toBeCloseTo((50 / 90) * 100, 3);
+    expect(short!.style.minWidth).toBe('6px');
+  });
+  it('marks hours on an axis under two days, so a one-day axis never writes the same date twice', () => {
+    const day = Date.UTC(2026, 0, 14, 8);
+    const { container } = render(
+      <StatusTimeline
+        label="Today"
+        start={day}
+        end={day + 10 * 3_600_000}
+        timeZone="America/Los_Angeles"
+        lanes={[{ id: 'm', label: 'Staff meeting', bars: [{ start: day + 3_600_000, end: day + 2 * 3_600_000 }] }]}
+      />,
+    );
+    const ticks = [...container.querySelectorAll('[data-jk-part="tick"]')].map((t) => t.textContent);
+    // 8 UTC is midnight in Los Angeles: the first mark says the day, the rest the hour
+    expect(ticks).toEqual(['Jan 14', '3 AM', '6 AM', '9 AM']);
+    expect(new Set(ticks.filter(Boolean)).size).toBe(ticks.filter(Boolean).length);
+    expect(container.querySelector('[data-jk-part="bar"]')).toHaveTextContent('Jan 14, 1:00 AM to Jan 14, 2:00 AM');
+  });
+  it('picks round marks for any span: hours, days, weeks, months', () => {
+    const t = Date.UTC(2026, 0, 12, 8);
+    expect(timelineTicks(t, t + 12 * 3_600_000, 4, 'America/Los_Angeles').unit).toBe('hour');
+    expect(timelineTicks(t, t + 5 * DAY, 6, 'America/Los_Angeles')).toEqual({
+      unit: 'day',
+      at: [0, 1, 2, 3, 4].map((i) => t + i * DAY),
+    });
+    expect(timelineTicks(t, t + 60 * DAY, 4, 'UTC').unit).toBe('day');
+    expect(timelineTicks(t, t + 400 * DAY, 4, 'UTC').unit).toBe('month');
+  });
   it('writes months on a long axis, and is empty with no lanes or a backwards axis', () => {
     const { container, rerender } = render(<StatusTimeline {...props} end={t0 + 500 * DAY} lanes={lanes} />);
-    expect(container.querySelector('[data-jk-part="tick"]')).toHaveTextContent('Jan 2026');
+    expect(container.querySelector('[data-jk-part="tick"]')).toHaveTextContent('Jul 2026');
     rerender(<StatusTimeline {...props} lanes={[]} labels={{ empty: 'Nothing on the calendar.' }} />);
     expect(container).toHaveTextContent('Nothing on the calendar.');
     rerender(<StatusTimeline {...props} end={t0 - 1} lanes={lanes} />);

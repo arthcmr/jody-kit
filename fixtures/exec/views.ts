@@ -193,8 +193,10 @@ const NORMAL: { [K in ExecViewKind]: Extract<ExecView, { kind: K }> } = {
       id: `t${i}`,
       title,
       meta: team[i % team.length]!.name,
-      badge: i < 2 ? `${4 + i * 3} d` : undefined,
-      tone: i === 1 ? 'warn' : 'neutral',
+      badge:
+        i < 2
+          ? { label: say`${days(4 + i * 3)}`, tone: i === 1 ? ('warn' as const) : ('neutral' as const) }
+          : undefined,
     })),
   },
   agenda: {
@@ -379,8 +381,7 @@ const EDGE: { [K in ExecViewKind]: Extract<ExecView, { kind: K }> } = {
       id: `t${i}`,
       title: i % 2 ? LONG : 'Hi',
       meta: i % 3 ? LONG : undefined,
-      badge: i % 4 ? undefined : '999 d',
-      tone: 'crit' as const,
+      badge: i % 4 ? undefined : { label: say`${days(999)}`, tone: 'crit' as const },
     })),
   },
   agenda: {

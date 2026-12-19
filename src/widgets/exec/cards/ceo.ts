@@ -485,8 +485,11 @@ export const promiseTracker = defineExecCard<PromiseTrackerData>({
         const gap = (p: TrackedPromise) =>
           p.due === null ? 0 : p.status === 'late' ? daysBetween(p.due, d.today) : daysBetween(d.today, p.due);
         const longest = Math.max(1, ...rows.map(gap));
+        const bad = trouble(d);
         return {
           kind: 'ranked',
+          // "nothing is late" is the answer, not an empty card
+          summary: bad.length ? say`${count(bad.length)} late or at risk.` : 'Nothing is late or at risk.',
           rows: rows.map((p): RankedRowData => ({
             id: p.id,
             label: p.text,
@@ -671,7 +674,8 @@ export const owe = defineExecCard<OweData>({
         const longest = Math.max(1, ...rows.map((i) => waitDays(i, d.today)));
         return {
           kind: 'ranked',
-          total: count(rows.length),
+          summary: rows.length ? undefined : 'Nothing is open. You have kept every promise.',
+          total: rows.length ? count(rows.length) : undefined,
           totalLabel: 'Open promises',
           rows: rows.map((i): RankedRowData => ({
             id: i.id,
@@ -756,6 +760,7 @@ export const owe = defineExecCard<OweData>({
         for (const i of openItems(d)) groups.set(i.waiting.id, [...(groups.get(i.waiting.id) ?? []), i]);
         return {
           kind: 'people',
+          summary: groups.size ? undefined : 'Nobody is waiting on you.',
           rows: [...groups.values()]
             .map((list): PersonPulse => {
               const oldest = [...list].sort((x, y) => x.askedAt - y.askedAt)[0]!;
@@ -1186,7 +1191,8 @@ const numberFmt = (n: PanelNumber): Fmt => fmtOf(n.value, n.unit, n.currency);
 
 /**
  * Company panel: one headline number from each executive, coloured only when it goes off track.
- * Attention: `act` when any number is off track; `watch` when any is at risk; else `calm`.
+ * Attention: `act` when two or more numbers are off track; `watch` when one is off track or any is at risk; else `calm`.
+ * One number off track already makes its owner's own card loud; the panel shouts when the company, not one area, is off.
  */
 export const company = defineExecCard<CompanyPanelData>({
   id: 'ceo.company',
@@ -1196,8 +1202,8 @@ export const company = defineExecCard<CompanyPanelData>({
   sources: ['cards'],
   emptyText: 'One headline number from each executive will show here. Add the other executives’ cards.',
   attention(d) {
-    if (d.numbers.some((n) => n.health === 'crit')) return 'act';
-    return d.numbers.some((n) => n.health === 'warn') ? 'watch' : 'calm';
+    if (d.numbers.filter((n) => n.health === 'crit').length >= 2) return 'act';
+    return d.numbers.some((n) => n.health === 'warn' || n.health === 'crit') ? 'watch' : 'calm';
   },
   takes: [
     {

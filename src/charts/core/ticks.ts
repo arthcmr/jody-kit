@@ -34,6 +34,29 @@ export function niceTicks(min: number, max: number): number[] {
 }
 
 /**
+ * Nice ticks that fit `[min, max]` without reaching for zero: for rates and usage, where a zero baseline would flatten
+ * the change into a straight line. A flat series gets a band around its value. Zero stays in when the data crosses it.
+ */
+export function fitTicks(min: number, max: number): number[] {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+  let lo = min;
+  let hi = max;
+  if (!(hi > lo)) {
+    const pad = Math.abs(hi) * 0.1 || 1;
+    lo -= pad;
+    hi += pad;
+  }
+  const nice = niceStep(hi - lo);
+  const start = Math.floor(clean(lo / nice));
+  const end = Math.ceil(clean(hi / nice));
+  const out: number[] = [];
+  for (let i = start; i <= end; i++) out.push(clean(i * nice));
+  // never a lone interval: give the line room to move
+  if (out.length < 3) out.push(clean((end + 1) * nice));
+  return out;
+}
+
+/**
  * Indices of labels to draw on a category or point axis so none overlap. `widths` are estimated label widths in px,
  * `step` the distance in px between neighbouring positions. Keeps every `k`th label, and always the first.
  */

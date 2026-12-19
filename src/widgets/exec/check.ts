@@ -10,6 +10,7 @@ import {
   type Cell,
   type ExecView,
   type Fmt,
+  type Rich,
   type TreatmentId,
 } from './types';
 
@@ -54,9 +55,11 @@ function checkCell(c: Cell, at: string, out: string[]): void {
   if (typeof c === 'string') return;
   if (!isObj(c)) return void out.push(`${at}: not a cell`);
   if ('unit' in c) return checkFmt(c, at, out);
-  const cell = c as { text?: string; value?: Fmt; tone?: unknown };
+  const cell = c as { text?: Rich; value?: Fmt; tone?: unknown };
   if (cell.value !== undefined) checkFmt(cell.value, `${at}.value`, out);
-  if (cell.value === undefined && typeof cell.text !== 'string') out.push(`${at}: a cell needs text or a value`);
+  if (cell.value === undefined && typeof cell.text !== 'string' && !Array.isArray(cell.text))
+    out.push(`${at}: a cell needs text or a value`);
+  if (cell.text !== undefined) checkRich(cell.text, `${at}.text`, out);
   checkTone(cell.tone, `${at}.tone`, out);
 }
 
@@ -121,6 +124,7 @@ export function checkView(view: ExecView, at = 'view', depth = 0): string[] {
         });
       }
       if (view.total) checkFmt(view.total, `${at}.total`, out);
+      checkRich(view.summary, `${at}.summary`, out);
       break;
     case 'promises':
       if (arr(view.rows, 'rows')) {
@@ -150,6 +154,7 @@ export function checkView(view: ExecView, at = 'view', depth = 0): string[] {
           checkTone(r.tone, `${at}.rows[${i}].tone`, out);
           if (r.value) checkFmt(r.value, `${at}.rows[${i}].value`, out);
         });
+      checkRich(view.summary, `${at}.summary`, out);
       break;
     case 'timeline':
       if (!num(view.start) || !num(view.end) || view.end <= view.start)
@@ -172,6 +177,8 @@ export function checkView(view: ExecView, at = 'view', depth = 0): string[] {
         view.stages.forEach((s, i) => {
           if (!text(s.label)) out.push(`${at}.stages[${i}].label: missing`);
           if (!num(s.value) || s.value < 0) out.push(`${at}.stages[${i}].value: must be zero or more`);
+          if (s.goodWhen !== undefined && !['up', 'down', 'none'].includes(s.goodWhen))
+            out.push(`${at}.stages[${i}].goodWhen: up, down or none`);
         });
       break;
     case 'stacked':
@@ -191,7 +198,13 @@ export function checkView(view: ExecView, at = 'view', depth = 0): string[] {
           if (!text(c.label) && !num(c.at)) out.push(`${at}.cells[${i}]: needs a label or a day`);
           if (!numOrNull(c.value)) out.push(`${at}.cells[${i}].value: not a finite number or null`);
           checkTone(c.tone, `${at}.cells[${i}].tone`, out);
+          checkRich(c.text, `${at}.cells[${i}].text`, out);
         });
+        if (
+          view.domain !== undefined &&
+          !(num(view.domain[0]) && num(view.domain[1]) && view.domain[1] >= view.domain[0])
+        )
+          out.push(`${at}.domain: two finite numbers, low then high`);
         const cols = view.columns ?? view.cols?.length;
         if (cols !== undefined && (!Number.isInteger(cols) || cols < 1)) out.push(`${at}.columns: must be 1 or more`);
         if (view.cols && view.columns !== undefined && view.cols.length !== view.columns)
@@ -201,6 +214,8 @@ export function checkView(view: ExecView, at = 'view', depth = 0): string[] {
       }
       break;
     case 'series':
+      if (view.yDomain !== undefined && view.yDomain !== 'zero' && view.yDomain !== 'fit')
+        out.push(`${at}.yDomain: "zero" or "fit"`);
       if (arr(view.x, 'x') && arr(view.series, 'series'))
         [...view.series, ...(view.plan ? [view.plan] : [])].forEach((s, i) => {
           if (!text(s.label)) out.push(`${at}.series[${i}].label: missing`);
@@ -210,6 +225,11 @@ export function checkView(view: ExecView, at = 'view', depth = 0): string[] {
         });
       break;
     case 'table':
+      if (Array.isArray(view.columns))
+        view.columns.forEach((c, i) => {
+          if (c.priority !== undefined && ![1, 2, 3].includes(c.priority))
+            out.push(`${at}.columns[${i}].priority: 1, 2 or 3`);
+        });
       if (arr(view.columns, 'columns') && arr(view.rows, 'rows'))
         view.rows.forEach((r, i) => {
           if (!Array.isArray(r) || r.length !== view.columns.length)
@@ -218,11 +238,20 @@ export function checkView(view: ExecView, at = 'view', depth = 0): string[] {
         });
       break;
     case 'thumbs':
+      if (view.layout !== undefined && view.layout !== 'grid' && view.layout !== 'hero')
+        out.push(`${at}.layout: grid or hero`);
       if (arr(view.items, 'items')) {
         ids(view.items, `${at}.items`, out);
         view.items.forEach((t, i) => {
           if (!text(t.title)) out.push(`${at}.items[${i}].title: missing`);
-          checkTone(t.tone, `${at}.items[${i}].tone`, out);
+          checkRich(t.meta, `${at}.items[${i}].meta`, out);
+          if (t.badge !== undefined) {
+            if (!isObj(t.badge)) out.push(`${at}.items[${i}].badge: { label, tone }`);
+            else {
+              checkRich(t.badge.label, `${at}.items[${i}].badge.label`, out);
+              checkTone(t.badge.tone, `${at}.items[${i}].badge.tone`, out);
+            }
+          }
         });
       }
       break;
@@ -267,7 +296,7 @@ export function isEmptyView(view: ExecView): boolean {
       return view.rows.length === 0 && !view.summary;
     case 'ranked':
     case 'people':
-      return view.rows.length === 0;
+      return view.rows.length === 0 && !view.summary;
     case 'timeline':
       return view.lanes.length === 0;
     case 'funnel':

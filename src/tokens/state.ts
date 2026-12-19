@@ -38,5 +38,10 @@ export function heatVar(share: number): string {
   return `var(--heat-${Math.min(HEAT_STEPS, Math.floor(s * HEAT_STEPS) + 1)})`;
 }
 
+/** `var(--heat-ink-n)`: the text colour for a value written on the step `heatVar(share)` gives. */
+export function heatInkVar(share: number): string {
+  return heatVar(share).replace('--heat-', '--heat-ink-');
+}
+
 /** The plan, target or reference line of a chart. */
 export const VIZ_PLAN = 'var(--viz-plan)';

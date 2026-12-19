@@ -119,6 +119,8 @@ export function revenueAtRiskShare(d: PromiseWithImpactData): number {
   return (risk / d.monthTarget) * 100;
 }
 
+const STATUS_RANK: Record<PromiseStatus, number> = { late: 0, 'at-risk': 1, open: 2, kept: 3 };
+
 /**
  * Promise with impact: each open promise next to what it moves for the company: a deal as a share of the month's
  * target, cash as months of runway, a delivery as its date and the customers waiting on it.
@@ -158,23 +160,32 @@ export const promiseWithImpact = defineExecCard<PromiseWithImpactData>({
               : open.length
                 ? say`${count(open.length)} open ${open.length === 1 ? 'promise' : 'promises'}, all on track.`
                 : 'Every promise that moves something is kept.',
-          rows: rows.map((p) => ({
-            id: p.id,
-            text: p.text,
-            owner: p.owner,
-            due: p.due,
-            status: p.status,
-            stake: p.impact.value,
-            stakeLabel: p.impact.label,
-            to: p.delivery ? undefined : p.to,
-          })),
+          // the six that matter most (late and at risk first): as many as the card holds; the summary counts them all
+          rows: [...rows]
+            .sort((x, y) => STATUS_RANK[x.status] - STATUS_RANK[y.status])
+            .slice(0, 6)
+            .map((p) => ({
+              id: p.id,
+              text: p.text,
+              owner: p.owner,
+              due: p.due,
+              status: p.status,
+              stake: p.impact.value,
+              stakeLabel: p.impact.label,
+              to: p.delivery ? undefined : p.to,
+            })),
         };
       },
       b(d) {
         const rows = impactRows(d);
         return {
           kind: 'table',
-          columns: [{ label: 'Promise' }, { label: 'Owner' }, { label: 'Moves', align: 'end' }, { label: 'Status' }],
+          columns: [
+            { label: 'Promise' },
+            { label: 'Owner', priority: 3 },
+            { label: 'Moves', align: 'end' },
+            { label: 'Status' },
+          ],
           rows: rows.map((p): Cell[] => [
             p.text,
             p.owner.name,

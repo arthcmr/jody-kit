@@ -109,7 +109,7 @@ export const Week: Story = {
     await expect(cell('cro.target-mon')).not.toHaveAttribute('data-attention');
     await expect(cell('cro.target-tue')).toHaveAttribute('data-attention', 'watch');
     await expect(cell('cro.stalled-tue')).toHaveAttribute('data-attention', 'act');
-    await expect(cell('cro.stalled-thu')).not.toHaveAttribute('data-attention');
+    await expect(cell('cro.stalled-thu')).toHaveAttribute('data-attention', 'watch');
     await expect(cell('cro.risk-mon')).not.toHaveAttribute('data-attention');
     await expect(cell('cro.risk-wed')).toHaveAttribute('data-attention', 'act');
   },

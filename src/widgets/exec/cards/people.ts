@@ -4,7 +4,7 @@
 // Per card: a typed, source-agnostic schema, helpers the takes and the attention rule share, and four takes of two
 // treatments each. Plain data and pure functions: no JSX, no provider names, no clock, no formatted numbers.
 import { count, date, days, percent, say, shareOf, sum } from '../format';
-import { defineExecCard } from '../spec';
+import { defineExecCard, defineExecHeadline } from '../spec';
 import type { AnyExecCardSpec, PromiseRowData, PromiseStatus, Tone, Who } from '../types';
 
 const DAY = 86_400_000;
@@ -277,13 +277,15 @@ export const hiring = defineExecCard<HiringPlanData>({
           kind: 'table',
           columns: [
             { label: 'Role' },
-            { label: 'Team' },
+            { label: 'Team', priority: 2 },
+            { label: 'Recruiter', priority: 3 },
             { label: 'Open', align: 'end' },
             { label: 'Target', align: 'end' },
           ],
           rows: open.map((r) => [
             r.title,
             r.team,
+            r.recruiter ? r.recruiter.name.split(/\s+/)[0]! : 'None yet',
             { value: days(daysOpen(r, d.today)), tone: isLate(r, d.today) ? 'crit' : 'neutral' },
             days(r.targetDays),
           ]),
@@ -1225,3 +1227,17 @@ export const movement = defineExecCard<TeamMovementData>({
 
 /** The people persona's cards, in the order of the brief. */
 export const PEOPLE_CARDS: AnyExecCardSpec[] = [hiring, stuck, oneonone, movement];
+
+/**
+ * The head of people's headline (JK-76): posted roles past their target days, from the hiring plan card's data,
+ * judged by the card's own rule (late roles, approved roles not yet posted, starts behind the plan).
+ */
+export const PEOPLE_HEADLINE = defineExecHeadline(hiring, {
+  label: 'Roles past their target',
+  unit: 'count',
+  goodWhen: 'down',
+  read(d) {
+    const c = hiringCounts(d);
+    return { value: c.late, tone: hiringTone(c), target: 0, targetLabel: 'None' };
+  },
+});

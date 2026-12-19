@@ -4,11 +4,11 @@
 import { createElement } from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ExecCard, execCardsOf, execCeo, isEmptyView, type ExecView } from 'jody-kit/exec';
+import { ExecCard, execCardsOf, execCeo, execDesign, execHeadlineOf, isEmptyView, type ExecView } from 'jody-kit/exec';
 import { FIXED_TIME_ZONE } from '../../clock';
 import { attentionArc, auditPersona, variantsOf } from '../audit';
 import { execSources } from '../connectors';
-import { keyDeal, promisesByOwner, promisesOn, revenueOn, runwayOn } from '../selectors';
+import { keyDeal, promisesByOwner, promisesOn, runwayOn } from '../selectors';
 import { EXEC_DAYS, WEEK_MEETINGS, dayNow, dayStart, type ExecDay } from '../week';
 import { STORY, reportsOf } from '../world';
 
@@ -145,8 +145,9 @@ describe(`${PERSONA}: every variant renders in every state`, () => {
 });
 
 describe(`${PERSONA}: attention follows the week`, () => {
-  it('the briefing is calm on Monday, watchful when the deal stalls, urgent when revenue falls 10% behind, easing on Friday', () => {
-    expect(attentionArc('ceo.briefing')).toEqual({ mon: 'calm', tue: 'watch', wed: 'act', thu: 'act', fri: 'watch' });
+  it('the briefing is calm on Monday, watchful when the deal stalls, urgent from Wednesday when most areas are off', () => {
+    // Friday stays urgent: five areas are still off and the brand refresh has waited six days for my own sign-off
+    expect(attentionArc('ceo.briefing')).toEqual({ mon: 'calm', tue: 'watch', wed: 'act', thu: 'act', fri: 'act' });
   });
   it('the promise tracker turns urgent on Thursday, when the forecast and the sales deck go late', () => {
     expect(attentionArc('ceo.promises')).toEqual({ mon: 'calm', tue: 'watch', wed: 'watch', thu: 'act', fri: 'watch' });
@@ -157,8 +158,14 @@ describe(`${PERSONA}: attention follows the week`, () => {
   it('the pulse: watchful when the design head has gone 21 days without a 1:1, urgent when a late promise joins it', () => {
     expect(attentionArc('ceo.reports')).toEqual({ mon: 'calm', tue: 'watch', wed: 'watch', thu: 'act', fri: 'watch' });
   });
-  it('the company panel: one number slips on Tuesday, one is off track on Wednesday, then three stay at risk', () => {
-    expect(attentionArc('ceo.company')).toEqual({ mon: 'calm', tue: 'watch', wed: 'act', thu: 'watch', fri: 'watch' });
+  it('the company panel: numbers slip from Tuesday, but never two off track at once, so it watches and never shouts', () => {
+    expect(attentionArc('ceo.company')).toEqual({
+      mon: 'calm',
+      tue: 'watch',
+      wed: 'watch',
+      thu: 'watch',
+      fri: 'watch',
+    });
   });
 });
 
@@ -205,13 +212,15 @@ describe(`${PERSONA}: the briefing is different every morning`, () => {
     const health = (day: ExecDay, id: string) => briefing(day).areas.find((a) => a.id === id)!.health;
     expect(health('mon', 'area-cro')).toBe('neutral');
     expect(health('tue', 'area-cro')).toBe('warn');
-    expect(health('wed', 'area-cro')).toBe('crit');
+    expect(health('wed', 'area-cro')).toBe('warn');
     expect(health('thu', 'area-cro')).toBe('neutral');
+    // the brand refresh waits on the chief executive: design is off track from Thursday
+    expect(health('thu', 'area-design')).toBe('crit');
     expect(health('tue', 'area-cpo')).toBe('neutral');
     expect(health('wed', 'area-cpo')).toBe('warn');
     expect(health('tue', 'area-cfo')).toBe('warn');
     expect(briefing('mon').areas.every((a) => a.health === 'neutral')).toBe(true);
-    expect(EXEC_DAYS.map((d) => briefing(d).offYesterday)).toEqual([null, 0, 2, 4, 4]);
+    expect(EXEC_DAYS.map((d) => briefing(d).offYesterday)).toEqual([null, 0, 3, 5, 6]);
   });
 });
 
@@ -229,12 +238,23 @@ describe(`${PERSONA}: figures shared with other cards come from the same selecto
     expect(tracker('thu').promises.find((p) => p.id === 'p-deal')!.status).toBe('kept');
   });
 
-  it('the company panel’s numbers are the week’s: runway, booked against plan, the delivery slip', () => {
+  it('the company panel shows each executive’s own headline, read through the registry from their own card (JK-76)', () => {
+    for (const day of EXEC_DAYS)
+      for (const p of ['cfo', 'cro', 'cto', 'cpo', 'cmo', 'design', 'people'] as const) {
+        const h = execHeadlineOf(p)!;
+        const own = h.read(execData(h.cardId, day));
+        const n = panel(day).numbers.find((x) => x.id === `n-${p}`)!;
+        expect(h.cardId.startsWith(`${p}.`), h.cardId).toBe(true);
+        expect([n.label, n.unit, n.goodWhen], `${day} ${p}`).toEqual([h.label, h.unit, h.goodWhen]);
+        expect(n.value, `${day} ${p}`).toBe(own.value ?? 0);
+        expect(n.health, `${day} ${p}`).toBe(own.tone === 'good' ? 'neutral' : own.tone);
+        expect(n.target ?? null, `${day} ${p}`).toBe(own.target ?? null);
+      }
+    // and the numbers are the week's: the runway is the finance chief's, the slip makes one delivery late
     for (const day of EXEC_DAYS) {
       const n = (id: string) => panel(day).numbers.find((x) => x.id === id)!;
       expect(n('n-cfo').value, day).toBeCloseTo(runwayOn(day), 10);
-      expect(n('n-cro').value, day).toBeCloseTo((revenueOn(day).booked / revenueOn(day).planToDate) * 100, 10);
-      expect(n('n-cto').value, day).toBe(day === 'mon' || day === 'tue' ? 0 : STORY.slipDays);
+      expect(n('n-cto').value, day).toBe(day === 'mon' || day === 'tue' ? 0 : 1);
       expect(n('n-cpo').value, day).toBe(day === 'wed' || day === 'thu' || day === 'fri' ? 2 : 0);
       expect(panel(day).numbers.map((x) => x.who.id)).toEqual(
         ['cfo', 'cro', 'cto', 'cpo', 'cmo', 'design', 'people'].map((p) => `exec-${p}`),
@@ -242,6 +262,25 @@ describe(`${PERSONA}: figures shared with other cards come from the same selecto
     }
     expect(panel('mon').numbers.every((n) => n.previous === null)).toBe(true);
     expect(panel('fri').numbers.find((n) => n.id === 'n-cfo')!.previous).toBeCloseTo(runwayOn('thu'), 10);
+  });
+
+  it('what I owe holds the brand refresh the head of design is waiting on: the same item, at the same age', () => {
+    for (const day of EXEC_DAYS) {
+      const mine = owed(day).items.find((i) => i.id === 'ap-wordmark')!;
+      const theirs = (execData('design.approval', day) as execDesign.ApprovalData).items.find(
+        (i) => i.id === 'ap-wordmark',
+      )!;
+      expect(theirs.approver.id, day).toBe('exec-ceo');
+      expect(mine.askedAt, day).toBe(theirs.submittedAt);
+      expect(execCeo.waitDays(mine, dayNow(day)), day).toBe(execDesign.waitedDays(dayNow(day), theirs.submittedAt));
+    }
+    expect(
+      execCeo.waitDays(
+        owed('thu').items.find((i) => i.id === 'ap-wordmark')!,
+        dayNow('thu'),
+      ),
+    ).toBe(5);
+    expect(owed('thu').items.find((i) => i.id === 'ap-wordmark')!.status).toBe('late');
   });
 
   it('the tracker holds the direct reports’ promises with the week’s owners, due days and statuses', () => {
@@ -283,8 +322,13 @@ describe(`${PERSONA}: figures shared with other cards come from the same selecto
 
   it('what I owe shrinks as promises are kept, and the late feedback stays', () => {
     const open = (day: ExecDay) => execCeo.openItems(owed(day)).length;
-    expect(EXEC_DAYS.map(open)).toEqual([6, 5, 6, 5, 3]);
-    expect(execCeo.openItems(owed('fri')).map((i) => i.id)).toEqual(['p-feedback', 'o-board', 'o-lease']);
+    expect(EXEC_DAYS.map(open)).toEqual([7, 6, 7, 6, 4]);
+    expect(execCeo.openItems(owed('fri')).map((i) => i.id)).toEqual([
+      'p-feedback',
+      'o-board',
+      'o-lease',
+      'ap-wordmark',
+    ]);
     expect(
       execCeo.waitDays(
         owed('mon').items.find((i) => i.id === 'o-lease')!,
@@ -309,7 +353,7 @@ describe(`${PERSONA}: figures shared with other cards come from the same selecto
     const slot = WEEK_MEETINGS.find((m) => m.id === 'm-one-on-one')!.start;
     expect(pulse('thu').reports.find((r) => r.who.id === 'exec-cfo')!.nextOneOnOne).toBe(slot);
     expect(pulse('fri').reports.find((r) => r.who.id === 'exec-cfo')!.lastOneOnOne).toBe(slot);
-    expect(ceoFacts.oneOnOnes('exec-cfo', dayNow('thu')).last).toBe(slot - 7 * 86_400_000);
+    expect(ceoFacts.oneOnOnes('exec-cfo', 'thu').last).toBe(slot - 7 * 86_400_000);
   });
 
   it('the design head has not had a 1:1 for 20 days on Monday and 21 on Tuesday: the cancelled one is why', () => {

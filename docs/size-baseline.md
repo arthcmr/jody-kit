@@ -163,14 +163,14 @@ Measured on Dec 18, 2026 (PT) with `npm run size` after `npm run build`: gzip of
 | `jody-kit/charts` | 17.95 | 19.8 kB |
 | `jody-kit/table` | 14.96 | 16.5 kB |
 | `jody-kit/chat` | 19.19 | 21.2 kB |
-| `jody-kit/board` | 56.83 | 62.6 kB |
+| `jody-kit/board` | 65.15 | 71.7 kB |
 | `jody-kit/board/core` | 48.25 | 53.1 kB |
 | `jody-kit/board/handles` | 46.38 | 51.1 kB |
 | `jody-kit/board/boot` | 2.67 | 3 kB |
 | `jody-kit/board/compat` | 2.67 | 3 kB |
 | `jody-kit/board/full` | 224.30 | 246.8 kB |
 | `jody-kit/items` | 71.73 | 79 kB |
-| `jody-kit/widgets` | 83.65 | 92.1 kB |
+| `jody-kit/widgets` | 92.86 | 102.2 kB |
 | `jody-kit/media/model` | 2.15 | 2.4 kB |
 | `jody-kit/agent` | 7.38 | 8.2 kB |
 | `jody-kit/surfaces` | 21.63 | 23.8 kB |
@@ -186,3 +186,4 @@ What the numbers say:
 - **`icons`** (31.0 kB) is large because it ships the 84 cursor glyph paths and the brand marks; a consumer that imports a few icons pays for those only.
 - **`board/full`** (224 kB) is everything: it is the lazy chunk, never the boot path. In the jody-stack consumer it is a separate dynamic chunk.
 - **jody-stack consumer, boot headroom:** the app's boot + first render is 106.0 KB against the 120 KB gate, so the kit may add about 14.0 KB. `npm run test:consumers` builds a jody-app-shaped app (boot entry calling `paintBoot`, `Button` and `applyTheme` on first render) and counts only jody-kit's own code in the initial chunks (a build plugin minifies and gzips each kit module): **1.1 kB** in the boot entry and **2.2 kB** in boot + first render, so it passes with room to spare. That figure is the kit's contribution, not the consumer's total (which is mostly React).
+- **Sync to jody-app 12424b6 (Dec 18, 2026 PT):** two budgets were raised to the new measured size plus 10%. `board` went from 56.83 to 65.15 kB (drag and wheel modes, pan inertia, edge pan, dock hits and presses, section drop-in, the step slot layer) and `widgets` from 83.65 to 92.86 kB (timer and music cards with their bodies, the Slack thread, inbox account tabs). The other rows keep their first measurements; every other subpath is still under its budget.

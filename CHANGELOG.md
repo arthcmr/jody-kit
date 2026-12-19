@@ -8,6 +8,7 @@ The kit now targets jody-app at commit `12424b6` (decisions D-93 to D-123; the f
 
 ### Added
 
+- `jody-kit/widgets`: a recipe may carry the optional fields Jody's mind reads to know the widget library: `use_when`, `shows`, `tags` (`RECIPE_TAGS`, `RecipeTag`), `singleton`, `accepts` and `params`. `validateRecipe` accepts and checks them, in step with jody-app `shared/schema/recipe.schema.json` (app decision D-140). Recipes without them validate as before.
 - Tailwind preset: `kitPreset.createPreset({ components: false })` for a boot stylesheet that draws no kit markup (JK-62). The default export is unchanged.
 - `Board` props `dragMode` (`'select'` or `'pan'`, default `'select'`) and `wheelMode` (`'scroll'` or `'zoom'`, default `'scroll'`), applied at once; the board root carries `data-drag-mode`. The kit stores neither. Select cursor over the empty inside of a zone (`--cursor-select`). Stories `board-modes-and-moving-around` and `board-cursor-rules`.
 - Capabilities `handles` (`{ set, minZoom }`), `solid` and `resize.noEdges`; `dock.width` is optional. Presets: `card()` and `media()` declare `dock: {}`, `note()` declares the sticky handle set with sizing handles hidden below 76% zoom (`STICKY_MIN_ZOOM`), sections declare `noEdges: ['n']` and the section handle set, `frame`, `linkset` and `calendar` are `solid`.

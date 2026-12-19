@@ -23,6 +23,34 @@ export type AiTier = (typeof AI_TIERS)[number];
 export const RECIPE_NEEDS = ['gdrive', 'gcal', 'gmail', 'page'] as const;
 export type RecipeNeed = (typeof RECIPE_NEEDS)[number];
 
+/**
+ * The words a recipe can be tagged with so Jody's mind can match it to a moment (jody-mind `WIDGET_TAGS`): kinds of
+ * matter, then rhythms, then kinds of content.
+ */
+export const RECIPE_TAGS = [
+  'customer',
+  'deal',
+  'hiring',
+  'board_meeting',
+  'fundraise',
+  'launch',
+  'incident',
+  'people',
+  'daily',
+  'weekly',
+  'meeting_prep',
+  'follow_up',
+  'first_week',
+  'calendar',
+  'mail',
+  'files',
+  'tasks',
+  'goals',
+  'metrics',
+  'links',
+] as const;
+export type RecipeTag = (typeof RECIPE_TAGS)[number];
+
 /** A tool call the recipe reads from. */
 export interface RecipeSource {
   tool: string;
@@ -62,6 +90,18 @@ export interface WidgetRecipe {
   empty: { disconnected: string; empty: string };
   default_size: { w: number; h: number } & Record<string, unknown>;
   needs?: RecipeNeed[];
+  /** When the widget earns its place, in plain words. Up to 160 characters. Read by Jody's mind. */
+  use_when?: string;
+  /** What it shows, in a few words. Up to 100 characters. */
+  shows?: string;
+  /** Up to 8 of `RECIPE_TAGS`. */
+  tags?: RecipeTag[];
+  /** At most one of these on a board. Absent means true. */
+  singleton?: boolean;
+  /** A JSON Schema for the data Jody's mind may set on a refresh. Absent means it may not. */
+  accepts?: Record<string, unknown>;
+  /** A JSON Schema for the parameters an add may pass. Absent means none. */
+  params?: Record<string, unknown>;
 }
 
 /** One validation problem, with a JSON-pointer-like path ("/sources/0/tool"). */
@@ -76,7 +116,24 @@ export type RecipeResult =
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-const TOP = ['key', 'name', 'description', 'renderer', 'sources', 'refresh', 'ai', 'empty', 'default_size', 'needs'];
+const TOP = [
+  'key',
+  'name',
+  'description',
+  'renderer',
+  'sources',
+  'refresh',
+  'ai',
+  'empty',
+  'default_size',
+  'needs',
+  'use_when',
+  'shows',
+  'tags',
+  'singleton',
+  'accepts',
+  'params',
+];
 const REQUIRED = ['key', 'name', 'renderer', 'sources', 'refresh', 'empty', 'default_size'];
 
 /**
@@ -184,6 +241,21 @@ export function validateRecipe(input: unknown): RecipeResult {
           err(`/needs/${i}`, `must be one of ${RECIPE_NEEDS.join(', ')}`);
       });
   }
+
+  if ('use_when' in r) str(r.use_when, '/use_when', 160);
+  if ('shows' in r) str(r.shows, '/shows', 100);
+  if ('tags' in r) {
+    if (!Array.isArray(r.tags)) err('/tags', 'must be an array');
+    else {
+      if (r.tags.length > 8) err('/tags', 'must have at most 8 items');
+      r.tags.forEach((t, i) => {
+        if (!(RECIPE_TAGS as readonly unknown[]).includes(t))
+          err(`/tags/${i}`, `must be one of ${RECIPE_TAGS.join(', ')}`);
+      });
+    }
+  }
+  if ('singleton' in r && typeof r.singleton !== 'boolean') err('/singleton', 'must be a boolean');
+  for (const k of ['accepts', 'params']) if (k in r && !isObj(r[k])) err(`/${k}`, 'must be an object');
 
   return errors.length ? { ok: false, errors } : { ok: true, recipe: r as unknown as WidgetRecipe, errors: [] };
 }

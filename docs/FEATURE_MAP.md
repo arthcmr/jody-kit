@@ -218,7 +218,7 @@ The batteries-included layer (JK-46). `src/board/full/` holds `index.ts`, `FullB
 | Export | Story id | Tests | Status |
 | :-- | :-- | :-- | :-- |
 | `CardFrame` and parts (`CardFrameHeader`, `Tabs`, `Body`, `Footer`, `Skeleton`, `Notice`, `StateView`); variants `card`, `docked`, `flat` and `tile` (the timer and music look: icon tile, subtitle, one `action`) | `widgets-data-cardframe` (`Tile`) | `CardFrame.test.tsx` | done |
-| `WidgetView`, recipes (`validateRecipe`, renderers registry, actions) | `widgets-data-*` | `WidgetView.test.tsx`, `recipe.test.ts`, `widgetMenu.test.tsx` | done |
+| `WidgetView`, recipes (`validateRecipe`, `RECIPE_TAGS`, renderers registry, actions) | `widgets-data-*` | `WidgetView.test.tsx`, `recipe.test.ts`, `widgetMenu.test.tsx` | done |
 | `Timeline`, `Meetings`, `Inbox` (an account tab strip: `InboxAccount`, `inboxAccountName`, `inboxAccountsSample`), `Brief`, `Checklist`, `ListWidget`, `NoteWidget`, `LinksWidget`, `Kpi`, `ProgressWidget`, `TableWidget` | `widgets-data-<kind>` (`widgets-data-inbox`: `TwoAccounts`, `AccountActions`) | `widgets.test.tsx`, `CardFrame.test.tsx` (inbox accounts) | done |
 | `FilesWidget` | `widgets-data-files` | `FilesWidget.test.tsx` | done |
 | `TableCard`, `VizCard` | `widgets-data-tablecard`, `widgets-data-vizcard` | `tableViz.test.tsx` | done |

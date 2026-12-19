@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RENDERER_NAMES, validateRecipe } from './recipe';
+import { RECIPE_TAGS, RENDERER_NAMES, validateRecipe } from './recipe';
 
 const good = {
   key: 'inbox_today',
@@ -35,6 +35,27 @@ describe('validateRecipe', () => {
           refresh: { cron: '0 9 * * *', on_events: ['mail'] },
         }).ok,
       ).toBe(true);
+  });
+
+  it("accepts the fields Jody's mind reads, and checks them", () => {
+    const more = {
+      ...good,
+      use_when: 'when mail is piling up',
+      shows: 'Unread mail that needs you',
+      tags: ['daily', 'mail'],
+      singleton: false,
+      accepts: { type: 'object', properties: { note: { type: 'string' } } },
+      params: { type: 'object' },
+    };
+    expect(validateRecipe(more).ok).toBe(true);
+    expect(paths({ ...good, use_when: 'x'.repeat(161) })).toEqual(['/use_when']);
+    expect(paths({ ...good, shows: 'x'.repeat(101) })).toEqual(['/shows']);
+    expect(paths({ ...good, tags: ['daily', 'weather'] })).toEqual(['/tags/1']);
+    expect(paths({ ...good, tags: 'daily' })).toEqual(['/tags']);
+    expect(paths({ ...good, tags: Array.from({ length: 9 }, () => 'daily') })).toEqual(['/tags']);
+    expect(paths({ ...good, singleton: 'yes' })).toEqual(['/singleton']);
+    expect(paths({ ...good, accepts: [], params: 'x' })).toEqual(['/accepts', '/params']);
+    expect(RECIPE_TAGS).toHaveLength(20);
   });
 
   it('rejects non-objects', () => {

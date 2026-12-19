@@ -15,7 +15,7 @@
    Padding hooks     data-pad="x" | "y" | "rows" on the parts a card wants padded by --card-pad
    Scroll fade       [data-more] on a scrolling card body, with html[data-fade='on']
    Docked windows    [data-docked] on the docked wrapper (item wrapper or sidebar slot)
-   Runtime flags     html.jk-restns, .jk-nohov, .jk-nohs, .jk-joining, .jk-docking, .jk-dragging, .jk-hovtools, .jk-far
+   Runtime flags     html.jk-restns, .jk-nohov, .jk-nohs, .jk-joining, .jk-docking, .jk-stepping, .jk-sectioning, .jk-dragging, .jk-hovtools, .jk-far
    Design variables  html[data-rest], html[data-hover] (words: shadow inner; `stroke` is ignored, D-95), html[data-fade], --rad-*, --card-*, --sh-*,
                      --ts-*, set by applyDesignVars (src/tokens/designVars.ts)
    Original jd-* names are in comments after each rule. */
@@ -485,10 +485,10 @@ html:not(.jk-nohs) [data-jk='board'] [data-jk='board-item'][data-held] > [data-j
 [data-jk='board'] [data-jk='board-item'][style*='--jd-lift-o'] > [data-jk-part='body'] {
   transform-origin: var(--jd-lift-o, 50% 50%);
 }
-/* was html.jd-joining */
+/* The held card's look over a slot lives here, on the body, and only here: the board writes the --jd-join-*, --jd-dock-*, --jd-step-* and --jd-sec-* values (session heldLook, SessionState.heldFx) and puts no join scale or lean on the wrapper; the handles overlay draws the same numbers. Fallbacks are the shipped look (joinScale 0.85, joinTilt -1.5). was html.jd-joining */
 html.jk-joining [data-jk='board'] [data-lifted] > [data-jk-part='body'] {
-  transform: translate(var(--jd-join-x, 0px), var(--jd-join-y, 0px)) scale(var(--jd-join-s, 0.96))
-    rotate(var(--jd-join-r, -3deg));
+  transform: translate(var(--jd-join-x, 0px), var(--jd-join-y, 0px)) scale(var(--jd-join-s, 0.85))
+    rotate(var(--jd-join-r, -1.5deg));
 }
 
 /* D-95: over a task, the sticky you hold sits in its step slot, smaller and tilted, like over a connect area (html.jk-stepping; the board writes --jd-step-x, --jd-step-y, --jd-step-s). was html.jd-stepping */

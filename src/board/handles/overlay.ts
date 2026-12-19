@@ -316,9 +316,10 @@ export function createOverlay(
       liftIds.add(pressedId);
       if (pressedG) for (const id of groups.get(pressedG) ?? []) liftIds.add(id);
     }
-    const joinIds = new Set<string>(
-      st.intent?.kind === 'join' || st.intent?.kind === 'dock' ? Object.keys(st.boxes) : [],
-    );
+    // the held card's look over a slot (join, dock, step, section): the session's own numbers (SessionState.heldFx), the
+    // ones the board puts on the card's body, so the handles sit on the card whatever the slot fits it to
+    const held = st.heldFx ?? null;
+    const heldIds = new Set<string>(held?.ids ?? []);
 
     // ---- geometry
     const geoCache = new Map<string, Geo | null>();
@@ -366,15 +367,18 @@ export function createOverlay(
         if (b) {
           let w = b.w * z;
           let h = b.h * z;
-          const cx = cam.x + (b.x + b.w / 2) * z;
-          const cy = cam.y + (b.y + b.h / 2) * z;
+          let cx = cam.x + (b.x + b.w / 2) * z;
+          let cy = cam.y + (b.y + b.h / 2) * z;
           let tilt = 0;
           let s = 1;
-          // the board lifts a held card (data-held) and shrinks / tilts a card about to join: the handles follow
+          // the board lifts a held card (its wrapper) and, over a slot, shrinks, leans and slides its body: the handles
+          // follow (the body's slide is inside the lifted wrapper, so it is lifted too)
           if (!red && liftIds.has(id)) s *= 1 + (runtime.settings.liftScale - 1) * clamp01(st.held);
-          if (joinIds.has(id)) {
-            s *= numOr(look, 'joinScale', 1);
-            tilt += num(look, 'joinTilt', 0);
+          if (held && heldIds.has(id)) {
+            cx += held.dx * z * s;
+            cy += held.dy * z * s;
+            s *= held.s;
+            tilt += held.tilt;
           }
           w *= s;
           h *= s;
@@ -1158,7 +1162,11 @@ export function createOverlay(
         }
       }
     } else if (it?.kind === 'nest') {
-      const pg = geo(it.parentId);
+      // a stack parent (a task's steps): the board draws the step slot itself (D-95), and a step moved inside its own
+      // thread shows only the held card's corners (D-97): no ring, no slot here in either case
+      const parent = store.getItem(it.parentId);
+      const stack = !!parent && runtime.capsOf(parent).nest?.layout === 'stack';
+      const pg = stack ? null : geo(it.parentId);
       if (pg) {
         const tr = pg.tilt ? `rotate(${pg.tilt} ${pg.cx} ${pg.cy})` : null;
         prevSvg.push({

@@ -1,4 +1,6 @@
 // The session contract the handles overlay reads: pressed, phase, hover, active, and the board's own fallbacks.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -151,19 +153,47 @@ describe('pressed contract', () => {
     expect(rt().getState().phase).toBe('hover');
   });
 
-  it('a join preview shrinks and tilts the carried card like the overlay does', () => {
+  it('a join preview shrinks and tilts the carried card once (body CSS only), as the state tells the overlay', () => {
     const { rt, root, el } = setup([mk('a', 100, 100), mk('b', 400, 100)]);
     ptr(root, 'pointerDown', 450, 150);
     // pull b next to a's right edge
     for (const x of [440, 420, 400, 380, 360, 340, 330]) ptr(root, 'pointerMove', x, 150);
     const st = rt().getState();
     expect(st.intent?.kind).toBe('join');
-    expect(el('b').style.transform).toContain('rotate(-1.5deg)');
-    expect(el('b').style.transform).toMatch(/scale\(0\.8\d*\)/);
+    expect(el('b').hasAttribute('data-lifted')).toBe(true);
+    // what the card gets in all: the wrapper's transform times the body's (lab-look.css under html.jk-joining)
+    const wrap = fxIn(el('b').style.transform);
+    const body = bodyFx('jk-joining');
+    expect(wrap.s * body.s).toBeCloseTo(0.85, 3);
+    expect(wrap.tilt + body.tilt).toBeCloseTo(-1.5, 3);
+    expect(wrap).toEqual({ s: 1, tilt: 0 });
+    expect(st.heldFx).toMatchObject({ kind: 'join', s: 0.85, tilt: -1.5, ids: ['b'] });
     ptr(root, 'pointerUp', 330, 150);
     expect(el('b').style.transform).not.toContain('scale');
+    expect(rt().getState().heldFx ?? null).toBeNull();
+    expect(document.documentElement.classList.contains('jk-joining')).toBe(false);
   });
 });
+
+/** Scale and tilt in an inline transform (`scale(s)`, `rotate(deg)`; 1 and 0 when absent). */
+function fxIn(t: string): { s: number; tilt: number } {
+  const s = /scale\(([-\d.]+)\)/.exec(t);
+  const r = /rotate\(([-\d.]+)deg\)/.exec(t);
+  return { s: s ? Number(s[1]) : 1, tilt: r ? Number(r[1]) : 0 };
+}
+/** The body transform lab-look.css gives a lifted card under `html.<flag>`, its var()s read from the html element. */
+function bodyFx(flag: string): { s: number; tilt: number } {
+  const css = readFileSync(resolve(import.meta.dirname, '../../styles/lab-look.css'), 'utf8');
+  const rule = new RegExp(
+    `html\\.${flag} \\[data-jk='board'\\] \\[data-lifted\\] > \\[data-jk-part='body'\\] \\{([^}]*)\\}`,
+  ).exec(css);
+  if (!rule || !document.documentElement.classList.contains(flag)) return { s: 1, tilt: 0 };
+  const hs = document.documentElement.style;
+  const t = rule[1]!.replace(/var\((--[\w-]+),\s*([^)]+)\)/g, (_, k: string, d: string) =>
+    (hs.getPropertyValue(k) || d).trim(),
+  );
+  return fxIn(t);
+}
 
 describe('overlay fallbacks', () => {
   it('no selection or focus outline while an overlay is registered', () => {

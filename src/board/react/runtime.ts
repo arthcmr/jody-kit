@@ -22,6 +22,7 @@ import type {
   Txn,
 } from '../core/types';
 import type { AnyWidgetDef } from './defs';
+import type { HeldFx } from './itemStyle';
 
 /** Board tools, as in jody-app's dock. */
 export type Tool = 'select' | 'pan' | 'draw' | 'sticky' | 'section' | 'text';
@@ -78,9 +79,8 @@ export interface SessionState {
    */
   focused: string | null;
   /**
-   * Items taking part in the gesture, with their previewed boxes (world units). While `intent` is a join or a dock, the
-   * cards in `boxes` are drawn shrunk by `settings.look.joinScale` and tilted by `look.joinTilt` (about their middle),
-   * by the board on the wrappers and by the overlay on their handles, so the two line up.
+   * Items taking part in the gesture, with their previewed boxes (world units). Over a slot (join, dock, step, section)
+   * the held cards are drawn smaller and leaning as `heldFx` says.
    */
   boxes: Readonly<Record<string, Box>>;
   /** What releasing would do. */
@@ -113,6 +113,11 @@ export interface SessionState {
   parted?: Readonly<Record<string, Box>> | null;
   /** Items in the gesture (the carried set while dragging, the resized set while resizing). */
   active?: readonly string[];
+  /**
+   * The held card's look over a slot while a join, dock, step or section intent is shown (null otherwise): the board
+   * draws it on the card's body, the overlay on its handles, from this one value.
+   */
+  heldFx?: HeldFx | null;
 }
 
 export interface CameraApi {

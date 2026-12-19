@@ -371,6 +371,69 @@ describe('intent previews', () => {
     set({ intent: null });
     expect(q('unlink-pill').length).toBe(0);
   });
+  it('nest into a stack parent (steps): no ring and no slot, over the task or moved inside its own thread (D-95, D-97)', () => {
+    const stack: Capabilities = { nest: { accepts: () => true, layout: 'stack', carry: true } };
+    const { set, q, d } = mount({
+      items: [
+        card('t', 0, 0, 160, 112, { type: 'sticky' }),
+        card('s0', 0, 120, 160, 44, { type: 'sticky', parent: { id: 't', order: 0 } }),
+        card('n', 300, 0, 160, 112, { type: 'sticky' }),
+      ],
+      caps: (it) => (it.id === 't' ? stack : {}),
+    });
+    const previews = () =>
+      ['nest-ring', 'nest-slot', 'join-slot', 'join-seam', 'join-pill', 'drop-line', 'drop-ring'].flatMap(q).length;
+    set({
+      ...drag('n'),
+      held: 1,
+      intent: { kind: 'nest', parentId: 't', index: 0, slot: { x: 0, y: 120, w: 160, h: 44 } },
+    });
+    expect(previews()).toBe(0);
+    set({
+      ...drag('s0'),
+      held: 1,
+      intent: { kind: 'nest', parentId: 't', index: 0, slot: { x: 0, y: 120, w: 160, h: 44 } },
+    });
+    expect(previews()).toBe(0);
+    // the held card's own corners stay
+    expect(d('corners')).not.toBe('');
+  });
+  it('the held card over a slot: its handles take the session look (heldFx), the fit and the slide included', () => {
+    // camera x 50, y 50, z 0.9; b's middle is at world (200, 150)
+    const cases: Array<[SessionState['intent'], NonNullable<SessionState['heldFx']>]> = [
+      [
+        { kind: 'dock', side: 'left', col: 0, row: 0, rect: { x: 12, y: 12, w: 150, h: 276 } },
+        { kind: 'dock', s: 0.4, tilt: -1.5, dx: -100, dy: 20, ids: ['b'] },
+      ],
+      [
+        { kind: 'nest', parentId: 't', index: 0, slot: { x: 0, y: 300, w: 160, h: 44 } },
+        { kind: 'step', s: 0.25, tilt: -1.5, dx: -120, dy: 172, ids: ['b'] },
+      ],
+      [
+        { kind: 'drop', targetId: 't', preview: {} },
+        { kind: 'section', s: 0.85, tilt: -1.5, dx: 0, dy: 0, ids: ['b'] },
+      ],
+    ];
+    for (const [intent, heldFx] of cases) {
+      const { set, root, d } = mount({ items: [card('t', 0, 260, 160, 112), card('b', 100, 80, 200, 140)] });
+      set({ ...drag('b'), boxes: { b: { x: 100, y: 80, w: 200, h: 140 } }, held: 1, intent, heldFx });
+      const cx = 50 + (200 + heldFx.dx) * 0.9;
+      const cy = 50 + (150 + heldFx.dy) * 0.9;
+      const tr = root.querySelector('[data-jk-part="handles"]')!.getAttribute('transform') ?? '';
+      const m = /rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)/.exec(tr)!;
+      expect(Number(m[1])).toBeCloseTo(-1.5, 3);
+      expect(Number(m[2])).toBeCloseTo(cx, 1);
+      expect(Number(m[3])).toBeCloseTo(cy, 1);
+      // the corners hug a card heldFx.s times its size: no wider than it plus their reach, centred on it
+      const xs = (d('corners').match(/-?\d+(\.\d+)?/g) ?? []).map(Number).filter((_, i) => i % 2 === 0);
+      const w = 200 * 0.9 * heldFx.s;
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(w + 40);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(w - 40);
+      expect((Math.max(...xs) + Math.min(...xs)) / 2).toBeCloseTo(cx, 0);
+      cleanup.forEach((f) => f());
+      cleanup = [];
+    }
+  });
   it('guides and the marquee', () => {
     const { set, q } = mount();
     set({

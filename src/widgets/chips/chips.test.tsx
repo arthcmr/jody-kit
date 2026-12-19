@@ -28,8 +28,7 @@ describe('TimerBody add buttons', () => {
     const user = userEvent.setup();
     const add = vi.fn();
     render(<TimerBody seconds={60} running={false} onAddMinutes={add} />);
-    for (const n of [1, 5, 10])
-      await user.click(screen.getByRole('button', { name: `Add ${n} min` }));
+    for (const n of [1, 5, 10]) await user.click(screen.getByRole('button', { name: `Add ${n} min` }));
     expect(add.mock.calls).toEqual([[1], [5], [10]]);
   });
   it('onAddMinute stays an alias for one minute', async () => {

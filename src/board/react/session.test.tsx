@@ -637,6 +637,23 @@ describe('docking (C2, D-94, D-95, D-97)', () => {
     ptr(root, 'pointerUp', 790, 300);
   });
 
+  it('the held look over the dock is one value: the state the overlay reads is what the body CSS gets', () => {
+    const { root, ref } = setupDock([mk('a', 100, 100, { w: 600, h: 500 })]);
+    ptr(root, 'pointerDown', 150, 150);
+    ptr(root, 'pointerMove', 400, 300);
+    ptr(root, 'pointerMove', 790, 300);
+    const fx = ref.current!.getState().heldFx!;
+    const v = (k: string) => parseFloat(html().style.getPropertyValue(k));
+    expect(fx).toMatchObject({ kind: 'dock', ids: ['a'] });
+    expect(fx.s).toBe(v('--jd-dock-s'));
+    expect(fx.dx).toBe(v('--jd-dock-x'));
+    expect(fx.dy).toBe(v('--jd-dock-y'));
+    expect(fx.tilt).toBe(v('--jd-dock-r'));
+    expect(fx.s).toBeLessThan(Number(DEFAULT_LOOK.joinScale));
+    ptr(root, 'pointerUp', 790, 300);
+    expect(ref.current!.getState().heldFx).toBeNull();
+  });
+
   it('no new column once there are two (both sides together)', () => {
     const { root, store } = setupDock([
       mk('a', 100, 100),
@@ -793,6 +810,26 @@ describe('steps (D-94, D-95, D-97)', () => {
     expect(elOf('s0').getAttribute('data-step-shift')).toBe('closed');
     expect(html().classList.contains('jk-stepping')).toBe(false);
     ptr(root, 'pointerUp', 600, 400);
+  });
+
+  it('over the step slot the state carries the same fit and slide as --jd-step-*; a reorder in its thread none', () => {
+    const { root, ref } = setupDock([st('t', 0, 0), step('s0', 0), step('s1', 1), st('n', 500, 0)]);
+    ptr(root, 'pointerDown', 560, 50);
+    ptr(root, 'pointerMove', 300, 100);
+    ptr(root, 'pointerMove', 80, 140);
+    const fx = ref.current!.getState().heldFx!;
+    const v = (k: string) => parseFloat(html().style.getPropertyValue(k));
+    expect(fx).toMatchObject({ kind: 'step', ids: ['n'] });
+    expect(fx.s).toBe(v('--jd-step-s'));
+    expect(fx.dx).toBe(v('--jd-step-x'));
+    expect(fx.dy).toBe(v('--jd-step-y'));
+    ptr(root, 'pointerUp', 600, 400);
+    ptr(root, 'pointerDown', 80, 190);
+    ptr(root, 'pointerMove', 80, 160);
+    ptr(root, 'pointerMove', 80, 140);
+    expect(ref.current!.getState().intent?.kind).toBe('nest');
+    expect(ref.current!.getState().heldFx ?? null).toBeNull();
+    ptr(root, 'pointerUp', 80, 140);
   });
 
   it('a step moved inside its own thread gets no stepping look', () => {

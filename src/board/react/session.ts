@@ -40,7 +40,7 @@ import { specAccepts } from '../core/nest';
 import { prefersReducedMotion } from '../../internal/motion';
 import type { BoardController } from './createRuntime';
 import type { GuideLineView, Hit, Modifiers } from './runtime';
-import { autoHeightOf, placeEl, transformOf, type ItemFx } from './itemStyle';
+import { autoHeightOf, placeEl, transformOf, type HeldFx, type ItemFx } from './itemStyle';
 import { edgePanSettingsOf, glideSettingsOf } from './motionSettings';
 
 type Mode = 'move' | 'resize' | 'split' | 'band' | 'pan' | 'draw' | 'create' | 'pinch' | 'hold' | 'tap' | 'dock';
@@ -407,8 +407,8 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     heldRaf = requestAnimationFrame(step);
   }
   // ------------------------------------------------------------------ gesture look on the cards (same rules as the overlay)
-  // The handles overlay scales a held card's handles by liftScale x held, and shrinks / tilts the carried cards by
-  // look.joinScale / look.joinTilt while a join or dock is previewed. The wrappers get the same transform so both line up.
+  // The handles overlay scales a held card's handles by liftScale x held; the wrappers get the same scale so both line
+  // up. The look over a slot (join, dock, step, section) is not on the wrapper: it is on the body (heldLook, HeldFx).
   const numLook = (k: string, d: number) => {
     const v = Number((S().look as Record<string, unknown>)[k]);
     return Number.isFinite(v) ? v : d;
@@ -425,10 +425,6 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
     let s = 1;
     let tilt = 0;
     if (!prefersReducedMotion() && lift.includes(id)) s *= 1 + (S().liftScale - 1) * Math.min(1, Math.max(0, st.held));
-    if (st.intent?.kind === 'join' && id in st.boxes) {
-      s *= numLook('joinScale', 1);
-      tilt += numLook('joinTilt', 0);
-    }
     return s !== 1 || tilt ? { s, tilt } : undefined;
   }
   function paintFx(ids: readonly string[]) {
@@ -1203,10 +1199,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
         });
     gs.intent = intent;
     const dockPv = gs.dock as DockPreview | null;
-    const h = html();
-    h?.classList.toggle('jk-joining', intent?.kind === 'join');
-    h?.classList.toggle('jk-docking', intent?.kind === 'dock');
-    heldLook(gs, intent, leadBox);
+    const heldFx = heldLook(gs, intent, leadBox);
     const boxes = Object.fromEntries(c.transient);
     c.setState({
       phase: 'drag',
@@ -1218,6 +1211,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       parted: Object.keys(parted).length ? parted : null,
       dockLayout: dockPv ? (dockPv.layout as Record<string, Box>) : null,
       active: gs.ids,
+      heldFx,
     });
     paintFx(gs.ids);
     emit({ kind: 'move', boxes, intent });
@@ -1225,19 +1219,34 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
   }
 
   /**
-   * The held card's look over a slot (CSS on its body, `lab-look.css`): over the dock it sits in its slot (D-92, D-95:
-   * `--jd-dock-*`, the app's DockSlot), over a task it sits in the step slot (D-95: `--jd-step-*`, html.jk-stepping), over
-   * a section it could enter it is a little smaller and tilted (D-96: `--jd-sec-*`, html.jk-sectioning). A step moved
-   * inside its own thread gets none of it (D-97).
+   * The held card's look over a slot, one mechanism for all four (CSS on its body, `lab-look.css`; the wrapper keeps only
+   * the press lift): over a connect area it is smaller and leans (Dec 15: `--jd-join-*`, html.jk-joining, the app's
+   * JoinPreview); over the dock it sits in its slot (D-92, D-95: `--jd-dock-*`, the app's DockSlot); over a task it sits
+   * in the step slot (D-95: `--jd-step-*`, html.jk-stepping); over a section it could enter it is a little smaller and
+   * leans (D-96: `--jd-sec-*`, html.jk-sectioning). A step moved inside its own thread gets none of it (D-97). Returns
+   * the same numbers for the state (`SessionState.heldFx`), which the overlay reads to put the handles on the card.
    */
-  function heldLook(gs: Gesture, intent: Intent | null, lb: Box) {
+  function heldLook(gs: Gesture, intent: Intent | null, lb: Box): HeldFx | null {
     const h = html();
-    if (!h) return;
-    const css = h.style;
+    const css = h?.style;
     const scale = numLook('joinScale', 0.85);
     const tilt = numLook('joinTilt', 0);
     const snap = Math.max(0, Math.min(100, numLook('joinSnap', 100))) / 100;
-    if (intent?.kind === 'dock') {
+    // the lifted cards: a moving zone and what it carries take no lifted look (D-110)
+    const ids = gs.ids.some((id) => {
+      const it = c.item(id);
+      return !!it && c.isZone(it);
+    })
+      ? []
+      : gs.ids;
+    let fx: HeldFx | null = null;
+    if (intent?.kind === 'join') {
+      fx = { kind: 'join', s: scale, tilt, dx: 0, dy: 0, ids };
+      css?.setProperty('--jd-join-s', String(scale));
+      css?.setProperty('--jd-join-r', `${tilt}deg`);
+      css?.setProperty('--jd-join-x', '0px');
+      css?.setProperty('--jd-join-y', '0px');
+    } else if (intent?.kind === 'dock') {
       // screen px: the slot is in screen space, the card's body moves in world units (divide by the zoom)
       const cam = c.cam.get();
       const z = cam.z || 1;
@@ -1248,34 +1257,46 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       const fit = Math.max(0.2, Math.min(scale, (r.w - room * 2) / cw, (r.h - room * 2) / ch));
       const cx = cam.x + (lb.x + lb.w / 2) * z;
       const cy = cam.y + (lb.y + lb.h / 2) * z;
-      css.setProperty('--jd-dock-x', `${(((r.x + r.w / 2 - cx) * snap) / z).toFixed(1)}px`);
-      css.setProperty('--jd-dock-y', `${(((r.y + r.h / 2 - cy) * snap) / z).toFixed(1)}px`);
-      css.setProperty('--jd-dock-s', fit.toFixed(3));
-      css.setProperty('--jd-dock-r', `${tilt}deg`);
+      const dx = Number((((r.x + r.w / 2 - cx) * snap) / z).toFixed(1));
+      const dy = Number((((r.y + r.h / 2 - cy) * snap) / z).toFixed(1));
+      const s = Number(fit.toFixed(3));
+      fx = { kind: 'dock', s, tilt, dx, dy, ids };
+      css?.setProperty('--jd-dock-x', `${dx}px`);
+      css?.setProperty('--jd-dock-y', `${dy}px`);
+      css?.setProperty('--jd-dock-s', String(s));
+      css?.setProperty('--jd-dock-r', `${tilt}deg`);
     }
     const lead = c.item(gs.lead!);
     const nest = intent?.kind === 'nest' ? intent : null;
     const reorder = !!nest && lead?.parent?.id === nest.parentId;
-    const stepping = !!nest && !reorder;
-    h.classList.toggle('jk-stepping', stepping);
-    if (stepping) {
+    if (nest && !reorder) {
       // world units; the app keeps 4 px round the card inside the 44 px step slot (Sticky.jsx DropSlot)
       const r = nest.slot;
       const fit = Math.max(0.2, Math.min(scale, (r.w - 8) / lb.w, (r.h - 8) / lb.h));
-      css.setProperty('--jd-step-x', `${(r.x + r.w / 2 - (lb.x + lb.w / 2)).toFixed(1)}px`);
-      css.setProperty('--jd-step-y', `${(r.y + r.h / 2 - (lb.y + lb.h / 2)).toFixed(1)}px`);
-      css.setProperty('--jd-step-s', fit.toFixed(3));
-      css.setProperty('--jd-dock-r', `${tilt}deg`);
+      const dx = Number((r.x + r.w / 2 - (lb.x + lb.w / 2)).toFixed(1));
+      const dy = Number((r.y + r.h / 2 - (lb.y + lb.h / 2)).toFixed(1));
+      const s = Number(fit.toFixed(3));
+      fx = { kind: 'step', s, tilt, dx, dy, ids };
+      css?.setProperty('--jd-step-x', `${dx}px`);
+      css?.setProperty('--jd-step-y', `${dy}px`);
+      css?.setProperty('--jd-step-s', String(s));
+      css?.setProperty('--jd-dock-r', `${tilt}deg`);
     }
     shiftSteps(gs, nest);
     // D-96: over a section the held cards could enter (not the one they started in)
     const sec = intent?.kind === 'drop' ? c.item(intent.targetId) : null;
-    const sectioning = !!sec && isSection(sec) && sec.id !== gs.startSection;
-    h.classList.toggle('jk-sectioning', sectioning);
-    if (sectioning) {
-      css.setProperty('--jd-sec-s', String(scale));
-      css.setProperty('--jd-sec-r', `${tilt}deg`);
+    if (sec && isSection(sec) && sec.id !== gs.startSection) {
+      fx = { kind: 'section', s: scale, tilt, dx: 0, dy: 0, ids };
+      css?.setProperty('--jd-sec-s', String(scale));
+      css?.setProperty('--jd-sec-r', `${tilt}deg`);
     }
+    // the app's --jd-join-t (joinTiltMs, shipped 0): how long the body takes to take the look
+    css?.setProperty('--jd-join-t', `${Math.max(0, numLook('joinTiltMs', 0))}ms`);
+    h?.classList.toggle('jk-joining', fx?.kind === 'join');
+    h?.classList.toggle('jk-docking', fx?.kind === 'dock');
+    h?.classList.toggle('jk-stepping', fx?.kind === 'step');
+    h?.classList.toggle('jk-sectioning', fx?.kind === 'section');
+    return fx && ids.length ? fx : null;
   }
 
   /** D-95: the steps from the drop slot down part one place (`data-step-shift="open"`), and slide back when it closes. */
@@ -1824,6 +1845,7 @@ export function attachSession(c: BoardController, root: HTMLElement, world: HTML
       parted: null,
       dockLayout: null,
       active: [],
+      heldFx: null,
     });
     // drop the lift / join look: back to the plain rest transform (the gesture's ids are not transient any more)
     if (gs) paintFx([...new Set([...own, ...(gs.lead ? [gs.lead] : [])])]);
